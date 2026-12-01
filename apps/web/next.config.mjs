@@ -154,6 +154,29 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/video-zeilkamp",
+        destination:
+          "/actueel/vN3kR8pW-meevaren-op-zeilkamp-de-leukste-week-van-het-jaar",
+        permanent: true,
+      },
+      {
+        source: "/videozeilkamp",
+        destination:
+          "/actueel/vN3kR8pW-meevaren-op-zeilkamp-de-leukste-week-van-het-jaar",
+        permanent: true,
+      },
+      {
+        source: "/meevaren-op-zeilkamp",
+        destination:
+          "/actueel/vN3kR8pW-meevaren-op-zeilkamp-de-leukste-week-van-het-jaar",
+        permanent: true,
+      },
+      {
+        source: "/zeilkamp",
+        destination: "https://www.youtube.com/watch?v=Z4rPlsm5vGg",
+        permanent: false,
+      },
+      {
         source: "/aansluiten",
         destination: "/voor-vaarlocaties",
         permanent: true,

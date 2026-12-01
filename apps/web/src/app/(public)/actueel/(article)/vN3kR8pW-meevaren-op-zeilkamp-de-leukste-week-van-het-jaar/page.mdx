@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { ArticleLayout } from "../_components/news-article";
+import featuredImage from "./opengraph-image.jpg";
+
+export const article = {
+  date: "2026-12-01T11:00:00Z",
+  category: "consument",
+  title: "Meevaren op Zeilkamp: 20 minuten van de leukste week van het jaar",
+  description:
+    "Een kijkje in een week op zeilkamp: het zeilen én het kampleven, nieuwe vriendschappen en hoe instructeurs achter de schermen het verschil maken.",
+  featuredImage,
+};
+
+export const metadata = {
+  title: article.title,
+  description: article.description,
+  alternates: {
+    canonical:
+      "/actueel/vN3kR8pW-meevaren-op-zeilkamp-de-leukste-week-van-het-jaar",
+  },
+  openGraph: {
+    title: article.title,
+    description: article.description,
+    url: "/actueel/vN3kR8pW-meevaren-op-zeilkamp-de-leukste-week-van-het-jaar",
+    type: "article",
+  },
+};
+
+export default (props) => <ArticleLayout article={article} {...props} />;
+
+Rond 1 december begint bij Nederlandse zeilscholen het boekingsseizoen voor komende zomer. Vandaag brengen we onze korte documentaire *Meevaren op Zeilkamp* uit: twintig minuten meekijken met een echte kampweek, op het water en daarbuiten.
+
+Zet de video op volledig scherm, geluid aan, en kijk mee.
+
+<div className="relative aspect-video w-full overflow-hidden rounded-xl mt-6">
+  <iframe
+    src="https://www.youtube-nocookie.com/embed/Z4rPlsm5vGg"
+    title="Meevaren op Zeilkamp: 20 minuten van de leukste week van het jaar"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowFullScreen
+    className="absolute inset-0 w-full h-full"
+  />
+</div>
+
+## Waarom we deze film maakten
+
+Wie vroeger zelf op zeilkamp is geweest, weet precies wat zo'n week bijzonder maakt, en merkt meteen hoe lastig het is om dat uit te leggen aan iemand die het nooit heeft meegemaakt. In de eerste halve minuut van de film doet een van de jongeren een rake poging:
+
+> "Een soort sleepover van een week lang, met mensen die je aan het begin niet kent en aan het einde gewoon beste vrienden mee bent."
+
+Voor ouders die overwegen hun kind voor het eerst op zeilkamp te sturen, roept dat juist heel praktische vragen op. Hoe gaat het als mijn kind alleen komt? Hoeveel wordt er gezeild, en hoeveel is spel en gezelligheid? En wie let erop als het een dag stevig waait?
+
+In plaats van die vragen op papier te beantwoorden, vroegen we filmmaker Ruben van Peursem om afgelopen zomer een paar dagen mee te lopen. Om het echte ritme van een kampweek te vangen: de schattenjacht, de bonte avond en de discoboot, maar ook de spanning bij harde wind, een dag waarop de wind wegvalt, vermoeide gezichten aan het ontbijt en het afscheid op de steiger.
+
+## Serieus achter de schermen, licht op het water
+
+Een mooi moment in de film zit rond minuut dertien, als een cursist vertelt hoe het halen van een <Link href="/diplomalijn/consument">NWD-diploma</Link> werkt:
+
+> "Je werkt natuurlijk wel ergens naartoe, maar dat heb je zelf niet echt door. Je instructeur regelt dat allemaal. Zelf ben je vooral lol aan het maken."
+
+Dat klinkt vanzelfsprekend, maar dat is het niet. Dat een kind een week lang vooral lol maakt, en ondertussen toch echt leert zeilen, gebeurt alleen als instructeurs het overzicht houden. Ze bereiden hun dag goed voor, zien op het water wie een zetje in zelfvertrouwen nodig heeft en grijpen in als het nodig is.
+
+## Eén zeilschool, veel verschillende plekken
+
+*Meevaren op Zeilkamp* is opgenomen bij Zeilschool Het Molenhuis in Woudsend. Dat is één week, op één van de NWD-vaarscholen. Het Nationaal Watersportdiploma is geen keten, maar een vereniging van zelfstandige vaarscholen door heel Nederland, in allerlei smaken. Sommige locaties zijn grote jeugdkampen met overnachting en avondprogramma, andere zijn kleinschalige familiebedrijven, dagkampen in de buurt, of gericht op wind- en kitesurfen. Elke school heeft een eigen sfeer en eigen tradities.
+
+Wat ze delen, is dat ze achter de schermen serieus werk maken van veilig lesgeven, met instructeurs die weten wat ze doen en betrouwbaar materiaal, vastgelegd in onze <Link href="/vaarlocaties/kwaliteitsgarantie">kwaliteitsgarantie</Link>. Zodat duizenden kinderen elke zomer met plezier het water op kunnen.
+
+## Op zoek naar een vaarschool voor komende zomer?
+
+Nu de inschrijvingen voor komende zomer op gang komen, is dit een mooi moment om samen met je kind te kijken wat past. Op onze <Link href="/vaarlocaties">locatiepagina</Link> vind je alle NWD-vaarscholen door heel Nederland. Meer lezen over waar wij als vereniging voor staan kan in <Link href="/vereniging/manifest">ons manifest</Link>.
+
+*Met dank aan Zeilschool Het Molenhuis, alle cursisten en instructeurs die we mochten volgen, [Ruben van Peursem](https://www.rubenvpmedia.nl/) (camera, regie en edit) en [Maurits Misana](https://www.buchungapp.com/) (creative director).*
+
+*Meevaren op Zeilkamp is de tweede aflevering in onze videoserie langs NWD-vaarscholen. Eerder voeren we een dag mee op de Waddenzee bij Zeilschool Krekt Sailing. <Link href="/actueel/Yo6fTAV9-even-helemaal-weg-een-dag-meezeilen-op-de-waddenzee">Bekijk die video hier</Link>.*
