@@ -164,7 +164,7 @@ export function MoveStudentAllocationDialog({
           <Field>
             <Label>Cohort</Label>
             <Combobox
-              name="cohortId"
+              name="cohort"
               options={cohorts}
               value={selectedCohort}
               defaultValue={cohorts.find(
