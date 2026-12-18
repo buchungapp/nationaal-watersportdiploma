@@ -1,4 +1,5 @@
 export * as AiCorpus from "./ai-corpus/index.ts";
+export * as Api from "./api/index.ts";
 export * as ApiKey from "./api-key/index.ts";
 export * as Certificate from "./certificate/index.ts";
 export * as Cohort from "./cohort/index.ts";
