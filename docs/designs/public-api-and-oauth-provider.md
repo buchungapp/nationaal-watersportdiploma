@@ -450,7 +450,15 @@ account, so none is expected; confirm before step 3 that
 
 1. Before the day: sender domain verified at the mail provider (SPF, DKIM); the five
    environment variables set in Vercel.
-2. Apply M1 in production. The old build keeps working.
+2. Apply M1 in production. The old build keeps working. Run it with a lock
+   timeout, `PGOPTIONS='-c lock_timeout=5s'` in the environment of the migration
+   command: 0040 drops a foreign key on `public.user`, and 0041 enables row-level
+   security on every table in `public` that does not have it yet. Each takes a
+   short exclusive lock, and the migrator holds all locks until the run commits.
+   Without a timeout, one long-running query on such a table makes the migration
+   wait while other requests queue behind it. With the timeout the whole run rolls
+   back and can be started again. Five seconds is a judgement: longer than an
+   ordinary query here, short enough that queued requests do not pile up.
 3. Merge and deploy A2. From this moment every user is logged out once and logs in
    with a code from the new sender. No Supabase session survives, and none is needed.
 4. Run the sync statement (`packages/db/scripts/sync-better-auth-users.sql`) once
@@ -1164,12 +1172,32 @@ change feed is later work and would be a new endpoint, not a change to this one.
   per-request check on the app and the connection closes that for our API.
 - **`effect/http-api` may break in a minor release.** Pinned; the committed
   `openapi.json` test catches contract drift.
-- **A certificate `id` leads to a first name.** The public diploma page is addressed
-  by the certificate id and, without the number and issue date, shows the holder's
-  first name, the course and the school. An app receives `id` with either scope, so
-  `certificates:read` alone is not free of personal data. The Personal data guide
-  says so. Closing it would mean changing the public page or giving the API its own
+- **A certificate `id` leads to a first name and to completed modules.** The public
+  diploma page is addressed by the certificate id and, without the number and issue
+  date, shows the holder's first name, the course, the school and the completed
+  modules. An app receives `id` with either scope, so `certificates:read` alone is
+  not free of personal data. With `certificate_holders:read` the app also has the
+  number and the issue date, which open the full page: that adds the place of birth
+  and the PDF, neither of which the API returns. The Personal data guide says so;
+  the sentence on the connect page does not mention modules or place of birth.
+  Closing it would mean changing the public page or giving the API its own
   certificate ids; neither is part of v1.
+- **An approval can be submitted again.** The signed connect request stays valid
+  for 10 minutes and nothing records that it was decided. An administrator can
+  submit the same request again after approving, declining or disconnecting, and
+  an administrator of several schools can submit it for another of their schools
+  than the one the screen showed. Both need that administrator's own session: the
+  action refuses cross-site requests, and the role for the submitted school is
+  checked on every submission. Closing it takes a single-use record per request on
+  our side, bound to the session and the chosen school; not built in v1.
+- **On the API host, two rules run before the host rewrite.** Next.js applies
+  redirects and the proxy before `beforeFiles` rewrites, so on the `api.` host a
+  legacy redirect path answers with that redirect and `/secretariaat/…` with the
+  login redirect, instead of the API's 404. No data is involved.
+- **A deployment alias can answer as the provider.** Any host that reaches the web
+  app serves the OAuth endpoints while the tokens and the metadata name the
+  canonical issuer. Whether Vercel's deployment addresses reach production with
+  the provider on is still to check; the fix is a host check at the handler.
 - **Soft-deleted persons are not filtered** from certificates, as in #506 and the
   existing list.
 - **The login rate limit is per IP address, not per email address.** Someone
