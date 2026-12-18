@@ -1,3 +1,4 @@
+import { errorLogFields, isDatabaseError } from "@nawadi/core";
 import { after } from "next/server";
 import { createSafeActionClient } from "next-safe-action";
 import { z } from "zod";
@@ -10,17 +11,32 @@ import {
 import { DEFAULT_SERVER_ERROR_MESSAGE } from "./utils";
 
 export const actionClientWithMeta = createSafeActionClient({
-  handleServerError(e) {
+  defineMetadataSchema() {
+    return z.object({
+      name: z.string(),
+    });
+  },
+  // Defined after `defineMetadataSchema`: the metadata type is inferred from
+  // that, and reading `metadata` here first would fix it as undefined.
+  //
+  // A thrown error's message is shown to the user: actions throw Dutch
+  // messages for that on purpose. Not a database error's (also inside a
+  // CoreError): it carries the failed SQL and its values. The browser gets
+  // the generic message and the log the error's class and code.
+  handleServerError(e, { metadata }) {
+    if (isDatabaseError(e)) {
+      console.error("[server action] database error", {
+        action: metadata?.name,
+        ...errorLogFields(e),
+      });
+      return DEFAULT_SERVER_ERROR_MESSAGE;
+    }
+
     if (e instanceof Error) {
       return e.message;
     }
 
     return DEFAULT_SERVER_ERROR_MESSAGE;
-  },
-  defineMetadataSchema() {
-    return z.object({
-      name: z.string(),
-    });
   },
 }).use(async ({ next, metadata }) => {
   after(async () => {

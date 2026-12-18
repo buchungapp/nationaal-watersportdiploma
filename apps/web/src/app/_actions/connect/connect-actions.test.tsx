@@ -32,28 +32,35 @@ vi.mock("next/headers", () => ({
   headers: async () => mocks.requestHeaders,
 }));
 vi.mock("~/lib/auth/server", () => ({ getSession: mocks.getSession }));
-vi.mock("@nawadi/core", () => ({
-  Api: {
-    readConnectRequest: mocks.readConnectRequest,
-    approveConnectRequest: mocks.approveConnectRequest,
-    denyConnectRequest: mocks.denyConnectRequest,
-    ConnectRequestError: mocks.ConnectRequestError,
-  },
-  // As core's `isImpersonating`: the cookie's presence is enough.
-  Auth: {
-    isImpersonating: (headers: Headers) =>
-      (headers.get("cookie") ?? "")
-        .split(";")
-        .some((part) => part.trim().startsWith("impersonated_user_id=")),
-  },
-  Location: { list: vi.fn() },
-  User: {
-    Person: {
-      list: mocks.listPersons,
-      listLocationsByRole: mocks.listLocationsByRole,
+vi.mock("@nawadi/core", async (importOriginal) => {
+  // The shared action client's error handling, as it is.
+  const { isDatabaseError, errorLogFields } =
+    await importOriginal<typeof import("@nawadi/core")>();
+  return {
+    isDatabaseError,
+    errorLogFields,
+    Api: {
+      readConnectRequest: mocks.readConnectRequest,
+      approveConnectRequest: mocks.approveConnectRequest,
+      denyConnectRequest: mocks.denyConnectRequest,
+      ConnectRequestError: mocks.ConnectRequestError,
     },
-  },
-}));
+    // As core's `isImpersonating`: the cookie's presence is enough.
+    Auth: {
+      isImpersonating: (headers: Headers) =>
+        (headers.get("cookie") ?? "")
+          .split(";")
+          .some((part) => part.trim().startsWith("impersonated_user_id=")),
+    },
+    Location: { list: vi.fn() },
+    User: {
+      Person: {
+        list: mocks.listPersons,
+        listLocationsByRole: mocks.listLocationsByRole,
+      },
+    },
+  };
+});
 // The shared action client imports these; nothing here reaches them.
 vi.mock("~/lib/nwd", () => ({ getUserOrThrow: vi.fn() }));
 vi.mock("~/lib/posthog", () => ({
