@@ -21,7 +21,7 @@ import { SCOPES, SECURITY_SCHEME } from "./scopes.ts";
  */
 export const securityScheme = {
   type: "oauth2",
-  description: `An access token from the client credentials grant: POST to the token URL with grant_type=client_credentials and resource=${AUDIENCE}, then send it as Authorization: Bearer <token>. Each operation lists the scope the connection must have.`,
+  description: `An access token from the client credentials grant: POST to the token URL with grant_type=client_credentials and resource=${AUDIENCE}, then send it in the Authorization header with the Bearer scheme. Each operation lists the scope the connection must have.`,
   flows: {
     clientCredentials: {
       tokenUrl: TOKEN_URL,
