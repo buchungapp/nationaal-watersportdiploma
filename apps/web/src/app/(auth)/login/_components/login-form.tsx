@@ -2,19 +2,19 @@
 
 import clsx from "clsx";
 import { OTPInput } from "input-otp";
-import {
-  type InferUseActionHookReturn,
-  useAction,
-} from "next-safe-action/hooks";
-import { type PropsWithChildren, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { type PropsWithChildren, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { loginAction } from "~/app/_actions/auth/login-action";
-import { verifyAction } from "~/app/_actions/auth/verify-action";
-import { useFormInput } from "~/app/_actions/hooks/useFormInput";
+import { z } from "zod";
+import { completeLoginAction } from "~/app/_actions/auth/complete-login-action";
 import Spinner from "~/app/_components/spinner";
 import { Button } from "~/app/(dashboard)/_components/button";
 import { Field, Label } from "~/app/(dashboard)/_components/fieldset";
 import { Input } from "~/app/(dashboard)/_components/input";
+import { authClient } from "~/lib/auth/client";
+
+// Both forms call Better Auth's HTTP endpoints from the browser, so every code
+// request and sign-in passes its rate limiter.
 
 export function SubmitButton({ children }: PropsWithChildren) {
   const { pending } = useFormStatus();
@@ -25,31 +25,60 @@ export function SubmitButton({ children }: PropsWithChildren) {
   );
 }
 
-function loginErrorMessage(
-  error: InferUseActionHookReturn<typeof loginAction>["result"],
-) {
-  if (error.serverError) {
-    return error.serverError;
+type AuthClientError = { status: number; code?: string };
+
+const TOO_MANY_REQUESTS =
+  "Te veel pogingen. Probeer het over een minuut opnieuw.";
+const SOMETHING_WENT_WRONG = "Er is iets misgegaan. Probeer het opnieuw.";
+
+function loginErrorMessage(error: AuthClientError) {
+  if (error.status === 429) {
+    return TOO_MANY_REQUESTS;
   }
 
-  if (error.validationErrors) {
+  if (error.status === 400) {
     return "Ongeldig e-mailadres";
   }
 
-  return null;
+  return SOMETHING_WENT_WRONG;
 }
 
 export function EmailForm({
+  next,
   ...formProps
-}: Exclude<React.ComponentProps<"form">, "action">) {
-  const { execute, result, input } = useAction(loginAction);
+}: { next?: string } & Exclude<React.ComponentProps<"form">, "action">) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { getInputValue } = useFormInput(input);
+  async function requestCode() {
+    setErrorMessage(null);
 
-  const errorMessage = loginErrorMessage(result);
+    const parsed = z.string().trim().email().safeParse(email);
+    if (!parsed.success) {
+      setErrorMessage("Ongeldig e-mailadres");
+      return;
+    }
+
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
+      email: parsed.data,
+      type: "sign-in",
+    });
+
+    if (error) {
+      setErrorMessage(loginErrorMessage(error));
+      return;
+    }
+
+    const params = new URLSearchParams({ email: parsed.data });
+    if (next) {
+      params.set("next", next);
+    }
+    router.push(`/login/code?${params.toString()}`);
+  }
 
   return (
-    <form action={execute} {...formProps}>
+    <form action={requestCode} {...formProps}>
       <Field>
         <Label>E-mailadres</Label>
         <Input
@@ -57,7 +86,8 @@ export function EmailForm({
           type="email"
           autoComplete="email"
           required
-          defaultValue={getInputValue("email")}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
         />
       </Field>
 
@@ -89,33 +119,60 @@ function OTPInputWithPending({ children }: PropsWithChildren) {
   return pending ? <Spinner className="text-black" /> : children;
 }
 
-function verifyErrorMessage(
-  error: InferUseActionHookReturn<typeof verifyAction>["result"],
-) {
-  if (error.serverError) {
-    return error.serverError;
+function verifyErrorMessage(error: AuthClientError) {
+  switch (error.code) {
+    case "INVALID_OTP":
+      return "Onjuiste pincode. Probeer het opnieuw.";
+    case "OTP_EXPIRED":
+      return "Deze pincode is verlopen. Vraag een nieuwe pincode aan.";
+    case "TOO_MANY_ATTEMPTS":
+      return "Te veel onjuiste pogingen. Vraag een nieuwe pincode aan.";
   }
 
-  if (error.validationErrors) {
-    return "Ongeldige OTP";
+  if (error.status === 429) {
+    return TOO_MANY_REQUESTS;
   }
 
-  return null;
+  return SOMETHING_WENT_WRONG;
 }
 
 export function OtpForm({
   email,
+  next,
   ...formProps
-}: { email: string } & Exclude<React.ComponentProps<"form">, "action">) {
+}: { email: string; next?: string } & Exclude<
+  React.ComponentProps<"form">,
+  "action"
+>) {
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { execute, result } = useAction(verifyAction.bind(null, email));
+  async function verifyCode(formData: FormData) {
+    setErrorMessage(null);
 
-  const errorMessage = verifyErrorMessage(result);
+    const otp = formData.get("otp");
+    if (typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
+      setErrorMessage("Ongeldige OTP");
+      return;
+    }
+
+    const { error } = await authClient.signIn.emailOtp({ email, otp });
+
+    if (error) {
+      setErrorMessage(verifyErrorMessage(error));
+      return;
+    }
+
+    // Redirects on success; only a failure returns.
+    const result = await completeLoginAction({ next });
+    if (result?.serverError || result?.validationErrors) {
+      setErrorMessage(SOMETHING_WENT_WRONG);
+    }
+  }
 
   return (
-    <form ref={formRef} action={execute} {...formProps}>
+    <form ref={formRef} action={verifyCode} {...formProps}>
       <button type="submit" className="hidden" ref={submitButtonRef} />
       <OTPInputWithPending>
         <OTPInput

@@ -1,12 +1,19 @@
 import { constants } from "@nawadi/lib";
 import Logo from "~/app/_components/brand/logo";
+import { safeNextPath } from "~/lib/auth/next-path";
 import { EmailForm } from "./_components/login-form";
 import SessionCheck from "./_components/session-check";
 
-export default function Page() {
+export default async function Page(props: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const searchParams = await props.searchParams;
+  // Where to go after logging in; anything but a path on this site is dropped.
+  const next = safeNextPath(searchParams.next) ?? undefined;
+
   return (
     <>
-      <SessionCheck />
+      <SessionCheck next={next} />
       <div className="mx-auto w-full lg:w-96 max-w-sm">
         <div>
           <Logo className="w-auto h-20 text-white" />
@@ -21,7 +28,7 @@ export default function Page() {
 
         <div className="mt-8">
           <div>
-            <EmailForm className="space-y-6" />
+            <EmailForm next={next} className="space-y-6" />
           </div>
         </div>
       </div>

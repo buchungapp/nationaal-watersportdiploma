@@ -9,9 +9,9 @@ import {
   type MessageLike,
 } from "~/app/(dashboard)/(account)/profiel/[handle]/leercoach/_lib/compaction";
 import { SUMMARIZATION_MODEL } from "~/lib/ai-models";
+import { getSession } from "~/lib/auth/server";
 import { leercoachEnabled } from "~/lib/flags";
 import { captureAiTurn, flushAiTelemetry } from "~/lib/posthog-ai";
-import { createClient } from "~/lib/supabase/server";
 
 // Compaction endpoint — collapses older messages into a single
 // Haiku-generated summary so long leercoach sessions stay under the
@@ -123,10 +123,7 @@ export async function POST(
     );
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = (await getSession())?.user;
   if (!user) {
     return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
   }
