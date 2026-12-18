@@ -61,6 +61,12 @@ export function CommonProviders({ children }: { children?: React.ReactNode }) {
 
 // Ties PostHog to the logged-in user. The distinct id is the user's uuid, the
 // same id as under the previous login.
+//
+// Keep `authClient.useSession()` here, mounted on every page through
+// CommonProviders: with `session.deferSessionRefresh` it is what renews a
+// session that is due (the browser POSTs to /api/auth/get-session and receives
+// the renewed cookie). Server-side reads never renew it, so without this an
+// active user is logged out 30 days after logging in.
 function SessionProvider({ children }: PropsWithChildren) {
   const { data: session, isPending } = authClient.useSession();
   const posthog = usePostHog();

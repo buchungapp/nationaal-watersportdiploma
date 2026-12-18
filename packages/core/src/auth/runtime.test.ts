@@ -90,3 +90,131 @@ test("three wrong codes invalidate the code", () =>
     }
     await assert.rejects(auth.api.signInEmailOTP({ body: { email, otp } }));
   }));
+
+// Helpers for the HTTP handler, which is where the rate limiter runs.
+const BASE = "http://localhost:3000/api/auth";
+
+function post(
+  path: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+) {
+  return getBetterAuth().handler(
+    new Request(`${BASE}${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "http://localhost:3000",
+        "x-forwarded-for": "203.0.113.7",
+        ...headers,
+      },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+/** Requests a code through the API and returns the code from the log. */
+async function requestCode(email: string) {
+  const info = mock.method(console, "info", () => {});
+  try {
+    await getBetterAuth().api.sendVerificationOTP({
+      body: { email, type: "sign-in" },
+    });
+  } finally {
+    info.mock.restore();
+  }
+  return info.mock.calls.map(
+    (call) => /: (\d{6})$/.exec(String(call.arguments[0]))?.[1],
+  );
+}
+
+async function moveCodeBack(email: string, seconds: number) {
+  const query = useQuery();
+  const [row] = await query
+    .select()
+    .from(s.betterAuthVerification)
+    .where(eq(s.betterAuthVerification.identifier, `sign-in-otp-${email}`));
+  assert.ok(row);
+  await query
+    .update(s.betterAuthVerification)
+    .set({ expiresAt: new Date(row.expiresAt.getTime() - seconds * 1000) })
+    .where(eq(s.betterAuthVerification.id, row.id));
+}
+
+test("an old session is renewed, with a new cookie, by the browser's session request", () =>
+  withTestTransaction(async () => {
+    const email = `sessie.${randomUUID()}@example.com`;
+    const [otp] = await requestCode(email);
+    assert.ok(otp);
+
+    const signIn = await post("/sign-in/email-otp", { email, otp });
+    assert.strictEqual(signIn.status, 200);
+    const cookie = signIn.headers
+      .getSetCookie()
+      .map((value) => value.split(";")[0])
+      .join("; ");
+    assert.match(cookie, /session_token=/);
+
+    // Two days old: past Better Auth's one-day `updateAge`.
+    const query = useQuery();
+    const twoDays = 2 * 24 * 60 * 60 * 1000;
+    const [session] = await query
+      .select()
+      .from(s.betterAuthSession)
+      .where(
+        eq(
+          s.betterAuthSession.userId,
+          (
+            await query
+              .select({ id: s.betterAuthUser.id })
+              .from(s.betterAuthUser)
+              .where(eq(s.betterAuthUser.email, email))
+          )[0]?.id ?? "",
+        ),
+      );
+    assert.ok(session);
+    const oldExpiresAt = new Date(session.expiresAt.getTime() - twoDays);
+    await query
+      .update(s.betterAuthSession)
+      .set({
+        expiresAt: oldExpiresAt,
+        updatedAt: new Date(session.updatedAt.getTime() - twoDays),
+      })
+      .where(eq(s.betterAuthSession.id, session.id));
+
+    // A server-side read (pages, the proxy) writes nothing.
+    const serverRead = await getBetterAuth().api.getSession({
+      headers: new Headers({ cookie }),
+    });
+    assert.ok(serverRead);
+    assert.strictEqual(
+      serverRead.session.expiresAt.getTime(),
+      oldExpiresAt.getTime(),
+    );
+
+    // The browser's GET reports that a renewal is due...
+    const get = await getBetterAuth().handler(
+      new Request(`${BASE}/get-session`, { headers: { cookie } }),
+    );
+    const body = (await get.json()) as { needsRefresh?: boolean };
+    assert.strictEqual(body.needsRefresh, true);
+
+    // ...and its POST renews the session and sends a new cookie.
+    const refresh = await post("/get-session", {}, { cookie });
+    assert.strictEqual(refresh.status, 200);
+    assert.ok(
+      refresh.headers
+        .getSetCookie()
+        .some(
+          (value) =>
+            /session_token=/.test(value) && /Max-Age=2592000/.test(value),
+        ),
+      "the renewal sets the session cookie for another 30 days",
+    );
+    const [renewed] = await query
+      .select()
+      .from(s.betterAuthSession)
+      .where(eq(s.betterAuthSession.id, session.id));
+    assert.ok(renewed && renewed.expiresAt > session.expiresAt);
+  }));
+

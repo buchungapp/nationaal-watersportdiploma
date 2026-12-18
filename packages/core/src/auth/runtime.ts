@@ -29,7 +29,9 @@ const AUTH_RATE_LIMIT_WINDOW_SECONDS = 60;
 const AUTH_RATE_LIMIT_MAX = 100;
 /**
  * Sessions last 30 days and are renewed while in use (#450). Renewal happens
- * at most once a day, Better Auth's default `updateAge`.
+ * at most once a day, Better Auth's default `updateAge`, and only through the
+ * browser's session request (`deferSessionRefresh`), the one response that
+ * can also renew the cookie.
  */
 const SESSION_EXPIRES_IN_SECONDS = 30 * 24 * 60 * 60;
 
@@ -150,6 +152,12 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         expiresIn: AUTH_OTP_EXPIRES_IN_SECONDS,
         allowedAttempts: OTP_ALLOWED_ATTEMPTS,
         storeOTP: "hashed",
+      // A server-side `getSession` (pages, the proxy) can extend the session
+      // in the database but cannot set the cookie, so the cookie would still
+      // expire on its first date. With this, server reads only report
+      // `needsRefresh`, and the browser's `useSession` (mounted on every page
+      // by CommonProviders) renews over HTTP and receives the new cookie.
+      deferSessionRefresh: true,
         rateLimit: {
           window: OTP_RATE_LIMIT_WINDOW_SECONDS,
           max: OTP_RATE_LIMIT_MAX,
