@@ -1,0 +1,29 @@
+---
+title: Versioning
+description: What can change within v1, and how to write code that keeps working.
+---
+
+The version of the API is part of every address: `https://api.nationaalwatersportdiploma.nl/v1`. Within v1, changes are additive: what works today keeps working.
+
+## What can be added within v1
+
+- New fields in responses, such as a new property on a certificate.
+- New operations.
+- New optional query parameters.
+- New scopes.
+
+## Write code that keeps working
+
+- **Ignore fields you do not know.** Do not reject a response because it has a property your code does not expect. Validate the fields you use, not the absence of others.
+- **Treat ids as opaque.** Ids are UUIDs today. Compare them as strings; do not derive meaning from them.
+- **Treat cursors as opaque.** Pass `nextCursor` back unchanged. Do not read, build or store its contents for any other purpose. See [Pagination](/docs/api/pagination).
+- **Treat the access token as opaque.** Do not decode it. See [Authenticate](/docs/api/authenticate).
+- **Act on the error `code`, not on the `message`.** Messages can change at any time. See [Errors](/docs/api/errors).
+- **Handle an error code you do not know by its HTTP status**, so new behaviour does not break your error handling.
+- **Accept both forms of a certificate.** Holder data and the certificate number are present or absent depending on the scopes of the connection, and a school can change those by connecting again. See [Certificates](/docs/api/certificates).
+
+Query parameters work the other way: the API refuses one it does not know. Send only the parameters listed in the [reference](/docs/api/reference).
+
+## The OpenAPI document
+
+The [reference](/docs/api/reference) is generated from the OpenAPI 3.1 document of the API. Download it from [`/openapi.json`](/openapi.json) on this site, or from `https://api.nationaalwatersportdiploma.nl/v1/openapi.json`, to generate a client or to compare versions.

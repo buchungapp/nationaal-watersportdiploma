@@ -1,0 +1,54 @@
+---
+title: Pagination
+description: Page through long lists with limit, cursor and nextCursor.
+---
+
+`GET /v1/certificates` returns its results in pages. Each response has the items of one page and a `nextCursor`. To get the next page, send the same request again with `cursor` set to that `nextCursor`. When `nextCursor` is `null`, you have the last page.
+
+## Parameters
+
+| Parameter | Meaning |
+| --- | --- |
+| `limit` | Items per page, 1 to 100. Default 20. |
+| `cursor` | The `nextCursor` of the previous page, unchanged. At most 4,096 characters. |
+
+## Example
+
+The first page, with a filter:
+
+```bash title="Request"
+curl "https://api.nationaalwatersportdiploma.nl/v1/certificates?limit=100&issuedAfter=2026-01-01T00:00:00Z" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "NWD-Connection: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+```
+
+The response ends with a cursor (items shortened here):
+
+{/* schema: CertificatePage */}
+```json title="Response"
+{
+  "items": [],
+  "nextCursor": "eyJ2IjoxLCJpc3N1ZWRBdCI6IjIwMjYtMDUtMDFUMDk6MzA6MDAuMTIzNDU2WiIsImlkIjoiMGI3ZjhhNDYtMmYwYy00YjhlLTlkMWEtM2M1ZTdmOWExYjJjIiwiZiI6ImYyMjRiNjQ1ZGNjYTUzOWIifQ"
+}
+```
+
+The next page sends the cursor with the **same** `issuedAfter`:
+
+```bash title="Request"
+curl "https://api.nationaalwatersportdiploma.nl/v1/certificates?limit=100&issuedAfter=2026-01-01T00:00:00Z&cursor=eyJ2IjoxLCJpc3N1ZWRBdCI6IjIwMjYtMDUtMDFUMDk6MzA6MDAuMTIzNDU2WiIsImlkIjoiMGI3ZjhhNDYtMmYwYy00YjhlLTlkMWEtM2M1ZTdmOWExYjJjIiwiZiI6ImYyMjRiNjQ1ZGNjYTUzOWIifQ" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "NWD-Connection: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+```
+
+Repeat until `nextCursor` is `null`.
+
+## Rules
+
+- **Send the same filters with every page.** A cursor belongs to the `issuedAfter` and `issuedBefore` of the first page. Used with other filters, it is refused with [`validation_failed`](/docs/api/errors#validation_failed). `limit` may differ between pages.
+- **Pass the cursor unchanged.** It is opaque: do not read it, build it or change it. Its format can change.
+- **A cursor marks a position**: the last certificate of the page it came from. A certificate that becomes visible later with an `issuedAt` before that position is not on the pages after it. See [Staying in step](/docs/api/staying-in-step).
+- **The order is fixed:** by `issuedAt`, oldest first, then by `id`. Paging returns each certificate once.
+
+## When it fails
+
+A cursor that is malformed, longer than 4,096 characters, or used with other filters is refused with `400` [`validation_failed`](/docs/api/errors#validation_failed). Start again from the first page with the filters you want.

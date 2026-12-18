@@ -1,3 +1,10 @@
 {
-  "pages": ["---Get Started---", "index", "---Development---", "...development"]
+  "pages": [
+    "---Get Started---",
+    "index",
+    "---API---",
+    "...api",
+    "---Development---",
+    "...development"
+  ]
 }
