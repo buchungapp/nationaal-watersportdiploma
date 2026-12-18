@@ -5,21 +5,14 @@ import { PostHogProvider, usePostHog } from "posthog-js/react";
 import type { PropsWithChildren } from "react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Provider as BalancerProvider } from "react-wrap-balancer";
-import { BASE_URL } from "~/constants";
 import { authClient } from "~/lib/auth/client";
+import { posthogClientConfig } from "~/lib/posthog-client";
 import { invariant } from "~/utils/invariant";
 
 if (typeof window !== "undefined") {
-  const currentUrl = new URL(BASE_URL);
-  currentUrl.pathname = "/ingest";
-
   invariant(process.env.NEXT_PUBLIC_POSTHOG_KEY, "Missing PostHog key");
 
-  posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, {
-    ui_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-    api_host: `${currentUrl.toString().replace(/\/$/, "")}`,
-    capture_pageview: false, // Disable automatic pageview capture, as we capture manually
-  });
+  posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY, posthogClientConfig());
 }
 
 function PHProvider({ children }: { children: React.ReactNode }) {
