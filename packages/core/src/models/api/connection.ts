@@ -7,7 +7,7 @@ import { schema as s } from "@nawadi/db";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { useQuery } from "../../contexts/index.ts";
+import { useQuery, withTransaction } from "../../contexts/index.ts";
 import {
   possibleSingleRow,
   singleRow,
@@ -98,11 +98,13 @@ export const approve = wrapCommand(
 );
 
 /**
- * Disconnects. The connection must be live and belong to `locationId`; any
- * current admin of that location may do this, whoever connected. Takes
- * effect on the next API request. Better Auth's consents for the connection
- * are removed too, so an authorization code issued for it can no longer be
- * exchanged.
+ * Disconnects. The connection must belong to `locationId`; any current admin
+ * of that location may do this, whoever connected. Takes effect on the next
+ * API request. Better Auth's consents for the connection are removed in the
+ * same transaction, so an authorization code issued for it can no longer be
+ * exchanged, and a failure leaves the connection live rather than half
+ * revoked. Disconnecting an already disconnected connection changes nothing
+ * and returns it, so a retry succeeds.
  */
 export const revoke = wrapCommand(
   "api.connection.revoke",
@@ -112,34 +114,40 @@ export const revoke = wrapCommand(
       locationId: z.string().uuid(),
       userId: z.string().uuid(),
     }),
-    async (input) => {
-      const query = useQuery();
-      const connection = await query
-        .update(s.apiConnection)
-        .set({
-          revokedAt: sql`now()`,
-          revokedByUserId: input.userId,
-          updatedAt: sql`now()`,
-        })
-        .where(
-          and(
-            eq(s.apiConnection.id, input.id),
-            eq(s.apiConnection.locationId, input.locationId),
-            isNull(s.apiConnection.revokedAt),
-          ),
-        )
-        .returning(connectionColumns)
-        .then(possibleSingleRow);
-      if (!connection) {
-        throw new Error("No live connection with this id at this location");
-      }
+    async (input) =>
+      // Inside a caller's transaction this joins it (withTransaction).
+      withTransaction(async () => {
+        const query = useQuery();
+        const belongsHere = and(
+          eq(s.apiConnection.id, input.id),
+          eq(s.apiConnection.locationId, input.locationId),
+        );
+        const connection =
+          (await query
+            .update(s.apiConnection)
+            .set({
+              revokedAt: sql`now()`,
+              revokedByUserId: input.userId,
+              updatedAt: sql`now()`,
+            })
+            .where(and(belongsHere, isNull(s.apiConnection.revokedAt)))
+            .returning(connectionColumns)
+            .then(possibleSingleRow)) ??
+          (await query
+            .select(connectionColumns)
+            .from(s.apiConnection)
+            .where(belongsHere)
+            .then(possibleSingleRow));
+        if (!connection) {
+          throw new Error("No connection with this id at this location");
+        }
 
-      await query
-        .delete(s.betterAuthOauthConsent)
-        .where(eq(s.betterAuthOauthConsent.referenceId, connection.id));
+        await query
+          .delete(s.betterAuthOauthConsent)
+          .where(eq(s.betterAuthOauthConsent.referenceId, connection.id));
 
-      return connection;
-    },
+        return connection;
+      }),
   ),
 );
 

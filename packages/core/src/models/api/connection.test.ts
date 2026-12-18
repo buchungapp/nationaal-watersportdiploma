@@ -94,10 +94,14 @@ test("approve creates, then reuses, the live connection; revoke ends it", () =>
     });
     assert.ok(revoked.revokedAt);
     assert.deepStrictEqual(await Connection.listForLocation(locationId), []);
-    // Only once.
-    await assert.rejects(
-      Connection.revoke({ id: first.id, locationId, userId }),
-    );
+    // A retry changes nothing and succeeds.
+    const retried = await Connection.revoke({
+      id: first.id,
+      locationId,
+      userId: randomUUID(),
+    });
+    assert.strictEqual(retried.id, first.id);
+    assert.deepStrictEqual(retried.revokedAt, revoked.revokedAt);
 
     const third = await Connection.approve({
       appId: app.id,

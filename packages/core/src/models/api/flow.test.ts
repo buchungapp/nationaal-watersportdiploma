@@ -260,6 +260,12 @@ after(async () => {
     await query.execute(
       sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_consent()`,
     );
+    await query.execute(
+      sql`DROP TRIGGER IF EXISTS c1_flow_test_fail_consent_delete ON better_auth.oauth_consent`,
+    );
+    await query.execute(
+      sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_consent_delete()`,
+    );
     const appIds = query
       .select({ id: s.apiApp.id })
       .from(s.apiApp)
@@ -945,6 +951,74 @@ test("a disconnected connection is dead; connecting again gives a new id", () =>
     const rows = await connectionRows(fixtures.locationB);
     assert.strictEqual(rows.length, 2);
     assert.strictEqual(rows.filter((row) => row.revokedAt === null).length, 1);
+  }));
+
+test("a disconnect is one transaction: if removing the consent fails, the connection stays live", () =>
+  withDb(async () => {
+    const locationD = await createLocation("d");
+    const connected = await connect(fixtures.admin1, locationD);
+    const connectionId = connected.connectionId;
+    assert.match(connectionId, /^[0-9a-f-]{36}$/);
+    const consents = () =>
+      useQuery()
+        .select({ id: s.betterAuthOauthConsent.id })
+        .from(s.betterAuthOauthConsent)
+        .where(eq(s.betterAuthOauthConsent.referenceId, connectionId));
+    assert.strictEqual((await consents()).length, 1);
+
+    const query = useQuery();
+    await query.execute(sql`
+      CREATE FUNCTION public.c1_flow_test_fail_consent_delete() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'consent delete refused by the flow test';
+      END;
+      $$`);
+    await query.execute(
+      sql.raw(`
+      CREATE TRIGGER c1_flow_test_fail_consent_delete
+      BEFORE DELETE ON better_auth.oauth_consent
+      FOR EACH ROW WHEN (OLD.reference_id = '${connectionId}')
+      EXECUTE FUNCTION public.c1_flow_test_fail_consent_delete()`),
+    );
+    try {
+      await assert.rejects(
+        Connection.revoke({
+          id: connectionId,
+          locationId: locationD,
+          userId: fixtures.admin1.id,
+        }),
+      );
+    } finally {
+      await query.execute(
+        sql`DROP TRIGGER c1_flow_test_fail_consent_delete ON better_auth.oauth_consent`,
+      );
+      await query.execute(
+        sql`DROP FUNCTION public.c1_flow_test_fail_consent_delete()`,
+      );
+    }
+
+    const afterFailure = await Connection.resolve({
+      id: connectionId,
+      oauthClientId: fixtures.app.clientId,
+    });
+    assert.strictEqual(afterFailure?.live, true);
+    assert.strictEqual((await consents()).length, 1);
+
+    // The retry succeeds, and so does a second one.
+    const revoked = await Connection.revoke({
+      id: connectionId,
+      locationId: locationD,
+      userId: fixtures.admin1.id,
+    });
+    assert.ok(revoked.revokedAt);
+    assert.deepStrictEqual(await consents(), []);
+    const again = await Connection.revoke({
+      id: connectionId,
+      locationId: locationD,
+      userId: fixtures.admin2.id,
+    });
+    assert.deepStrictEqual(again.revokedAt, revoked.revokedAt);
   }));
 
 test("9. deleting the approving user leaves the connection in place", () =>
