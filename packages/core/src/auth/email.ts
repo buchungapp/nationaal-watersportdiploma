@@ -9,12 +9,63 @@ function getResend(apiKey: string) {
   return resend;
 }
 
+/** The stable event name of the log line for a code email that failed. */
+export const AUTH_OTP_EMAIL_FAILED_EVENT = "auth_otp_email_failed";
+
 /**
  * Sends a login code. Without `RESEND_API_KEY` outside production the code is
  * written to the server log and nothing is sent, so local development works
  * without a mail account. In production a missing key is an error.
+ *
+ * Never throws. The code request answers 200 whatever the mail provider does
+ * (the response must not depend on it), so a failure is made visible as one
+ * structured error log line instead: `auth_otp_email_failed` with the
+ * provider's error code and message, without the code or the address.
  */
 export async function sendAuthOtpEmail(args: {
+  email: string;
+  otp: string;
+  expiresInMinutes: number;
+}) {
+  try {
+    await send(args);
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: AUTH_OTP_EMAIL_FAILED_EVENT,
+        ...describeFailure(error, args),
+      }),
+    );
+  }
+}
+
+class AuthOtpEmailError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "AuthOtpEmailError";
+  }
+}
+
+function describeFailure(
+  error: unknown,
+  args: { email: string; otp: string },
+): { code: string; message: string } {
+  const code = error instanceof AuthOtpEmailError ? error.code : "exception";
+  const raw = error instanceof Error ? error.message : String(error);
+  // A provider message could quote what it was sent; keep both secrets out.
+  const message = raw
+    .split(args.email)
+    .join("[address]")
+    .split(args.otp)
+    .join("[code]");
+  return { code, message };
+}
+
+async function send(args: {
   email: string;
   otp: string;
   expiresInMinutes: number;
@@ -23,7 +74,10 @@ export async function sendAuthOtpEmail(args: {
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("RESEND_API_KEY is not configured");
+      throw new AuthOtpEmailError(
+        "configuration",
+        "RESEND_API_KEY is not configured",
+      );
     }
     console.info(
       `[auth] RESEND_API_KEY is not set; login code for ${args.email}: ${args.otp}`,
@@ -33,7 +87,10 @@ export async function sendAuthOtpEmail(args: {
 
   const from = process.env.AUTH_EMAIL_FROM;
   if (!from) {
-    throw new Error("AUTH_EMAIL_FROM is not configured");
+    throw new AuthOtpEmailError(
+      "configuration",
+      "AUTH_EMAIL_FROM is not configured",
+    );
   }
 
   const { subject, html, text } = await renderOtpCodeEmail({
@@ -54,8 +111,6 @@ export async function sendAuthOtpEmail(args: {
   });
 
   if (error) {
-    throw new Error(`Sending the login code failed: ${error.message}`, {
-      cause: error,
-    });
+    throw new AuthOtpEmailError(error.name, error.message);
   }
 }
