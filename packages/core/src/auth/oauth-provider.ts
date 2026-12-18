@@ -22,8 +22,10 @@ import { jwt } from "better-auth/plugins/jwt";
 
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
-export function isOAuthProviderEnabled() {
-  return process.env.OAUTH_PROVIDER_ENABLED === "1";
+export function isOAuthProviderEnabled(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+) {
+  return environment.OAUTH_PROVIDER_ENABLED === "1";
 }
 
 /**
@@ -57,6 +59,13 @@ export function isOAuthScope(value: string): value is OAuthScope {
  */
 export const GRANT_CLAIM = `${AUDIENCE}/grant`;
 export const GRANT_CLAIM_CLIENT_CREDENTIALS = "client_credentials";
+
+/**
+ * Access tokens are signed with EdDSA over Ed25519: the jwt() plugin's
+ * default, stated here so the API's verifier pins the same value.
+ */
+export const ACCESS_TOKEN_ALGORITHM = "EdDSA";
+const ACCESS_TOKEN_CURVE = "Ed25519";
 
 /**
  * Every client is owned by NWD, not by the staff member who created it.
@@ -190,7 +199,12 @@ function createOAuthProviderPlugins() {
   return [
     // EdDSA (Ed25519), the plugin's default. No `set-auth-jwt` header on
     // session reads: nothing uses session JWTs.
-    jwt({ disableSettingJwtHeader: true }),
+    jwt({
+      disableSettingJwtHeader: true,
+      jwks: {
+        keyPairConfig: { alg: ACCESS_TOKEN_ALGORITHM, crv: ACCESS_TOKEN_CURVE },
+      },
+    }),
     oauthProvider({
       scopes: [...OAUTH_SCOPES],
       grantTypes: ["authorization_code", "client_credentials"],

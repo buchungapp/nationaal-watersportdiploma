@@ -1,8 +1,13 @@
 // Login on Better Auth. Nothing uses this yet: the application still logs in
 // through Supabase Auth until the switch (docs/designs/
 // public-api-and-oauth-provider.md, A2).
+export {
+  type ApiAccessToken,
+  verifyApiAccessToken,
+} from "./api-access-token.ts";
 export { sendAuthOtpEmail } from "./email.ts";
 export {
+  ACCESS_TOKEN_ALGORITHM,
   CONNECT_PAGE,
   GRANT_CLAIM,
   GRANT_CLAIM_CLIENT_CREDENTIALS,
