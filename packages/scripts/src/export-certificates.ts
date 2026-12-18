@@ -1,9 +1,10 @@
 #!/usr/bin/env tsx
 import { useDatabase, withDatabase } from "@nawadi/core";
 import "dotenv/config";
-import { mkdir, open, unlink } from "node:fs/promises";
+import { link, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
 import {
+  assertWrittenOutsideRepository,
   CertificateExportError,
   defaultExportPath,
   getCoursesWithMultipleAgeGroups,
@@ -38,13 +39,22 @@ async function writeExport(
     }
 
     const checkedOutput = await guardOutputPath(output);
-    const file = await open(checkedOutput, "wx", 0o600);
+    // Write a private temporary file first, so the final path never holds a
+    // partial export. link() publishes it and fails if the path exists.
+    const temporary = `${checkedOutput}.${process.pid}.tmp`;
+    const file = await open(temporary, "wx", 0o600);
     try {
       try {
         await file.writeFile(content, "utf8");
       } finally {
         await file.close();
       }
+      await link(temporary, checkedOutput);
+    } finally {
+      await unlink(temporary);
+    }
+    try {
+      await assertWrittenOutsideRepository(checkedOutput);
     } catch (error) {
       await unlink(checkedOutput);
       throw error;

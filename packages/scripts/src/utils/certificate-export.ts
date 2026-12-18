@@ -66,6 +66,15 @@ function utcTimestamp(value: string) {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+// Output keeps the stored microseconds, always as six digits, so the text
+// sorts like the instants. parseDate relies on utcTimestamp's millisecond shape.
+function utcTimestampWithMicros(value: string) {
+  const utc = utcTimestamp(value);
+  if (!utc) return null;
+  const micros = /\.(\d{1,6})/.exec(value)?.[1]?.padEnd(6, "0") ?? "000000";
+  return `${utc.slice(0, 19)}.${micros}Z`;
+}
+
 function parseDate(value: string, option: string) {
   if (!value.startsWith("0000") && date.safeParse(value).success) {
     return `${value}T00:00:00.000Z`;
@@ -83,8 +92,14 @@ function parseDate(value: string, option: string) {
     );
   }
 
-  // Keep sub-millisecond precision for the database bounds.
+  // Keep sub-millisecond precision for the database bounds. PostgreSQL
+  // stores microseconds and would round anything finer, moving the bound.
   const fraction = /\.(\d{3}\d+)/.exec(value)?.[1];
+  if (fraction && /[1-9]/.test(fraction.slice(6))) {
+    throw new CertificateExportError(
+      `${option} cannot be more precise than microseconds.`,
+    );
+  }
   if (fraction)
     return `${utc.slice(0, -4)}${fraction.replace(/0+$/, "").padEnd(3, "0")}Z`;
   return utc;
@@ -187,12 +202,7 @@ async function entryExists(file: string) {
 // Resolve from the script's location so invocation from another directory is safe.
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
-export async function guardOutputPath(output: string, root = repositoryRoot) {
-  const absolute = path.resolve(output);
-  const canonical = path.join(
-    await resolveOutputDirectory(path.dirname(absolute)),
-    path.basename(absolute),
-  );
+async function assertOutsideRepository(canonical: string, root: string) {
   const relative = path.relative(await realpath(root), canonical);
   if (
     relative === "" ||
@@ -204,6 +214,24 @@ export async function guardOutputPath(output: string, root = repositoryRoot) {
       "Refusing to write an export inside the git working tree.",
     );
   }
+}
+
+// Checks where a written file really is, after a directory on its path may
+// have been replaced between the guard and the write.
+export async function assertWrittenOutsideRepository(
+  file: string,
+  root = repositoryRoot,
+) {
+  await assertOutsideRepository(await realpath(file), root);
+}
+
+export async function guardOutputPath(output: string, root = repositoryRoot) {
+  const absolute = path.resolve(output);
+  const canonical = path.join(
+    await resolveOutputDirectory(path.dirname(absolute)),
+    path.basename(absolute),
+  );
+  await assertOutsideRepository(canonical, root);
   if (await entryExists(canonical)) {
     throw new CertificateExportError(
       "Refusing to overwrite an existing output file.",
@@ -235,7 +263,8 @@ export function mapCertificate(row: CertificateExportRow) {
   const degree = { ...withTitle(row.degree), rank: row.degree.rank };
   const result = certificateResourceSchema.safeParse({
     id: row.id,
-    issuedAt: row.issuedAt === null ? null : utcTimestamp(row.issuedAt),
+    issuedAt:
+      row.issuedAt === null ? null : utcTimestampWithMicros(row.issuedAt),
     title: `${course.title} ${degree.title}`,
     location: {
       id: row.location.id,
