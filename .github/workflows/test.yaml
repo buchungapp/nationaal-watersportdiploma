@@ -38,8 +38,11 @@ jobs:
           --filter @nawadi/core
           --filter @nawadi/scripts
           --filter @nawadi/api-contract
+          --filter @nawadi/api
       - name: Effect diagnostics
         run: pnpm --filter @nawadi/api-contract check:effect-diagnostics
+      - name: Effect diagnostics (runtime)
+        run: pnpm --filter @nawadi/api check:effect-diagnostics
 
   test:
     strategy:
