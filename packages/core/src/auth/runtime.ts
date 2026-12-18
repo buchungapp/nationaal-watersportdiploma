@@ -8,6 +8,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 
 import { useQuery } from "../contexts/query.ts";
 import { sendAuthOtpEmail } from "./email.ts";
+import { oauthProviderSettings } from "./oauth-provider.ts";
 
 // Values from docs/designs/public-api-and-oauth-provider.md, section 4.
 
@@ -78,15 +79,18 @@ export function resolveTrustedAuthOrigins() {
 
 export function createBetterAuthOptions(args?: { query?: Query }) {
   const query = args?.query ?? useQuery();
+  // The OAuth provider (track C); adds nothing unless OAUTH_PROVIDER_ENABLED=1.
+  const provider = oauthProviderSettings();
 
   return {
     database: drizzleAdapter(query, {
       provider: "pg",
-      schema: betterAuthSchema,
+      schema: { ...betterAuthSchema, ...provider.schema },
     }),
     baseURL: getAuthBaseUrl(),
     secret: getAuthSecret(),
     trustedOrigins: resolveTrustedAuthOrigins(),
+    ...provider.options,
     emailAndPassword: {
       enabled: false,
     },
@@ -153,7 +157,7 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
           });
         },
       }),
-      // The OAuth provider plugin (track C) is added here.
+      ...provider.plugins,
     ],
   } satisfies BetterAuthOptions;
 }
