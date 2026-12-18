@@ -13,7 +13,11 @@
 import assert from "node:assert";
 import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 import { after, before, mock, test } from "node:test";
-import { AUDIENCE } from "@nawadi/api-contract";
+import {
+  AUDIENCE,
+  AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  CONNECT_REQUEST_LIFETIME_SECONDS,
+} from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -24,13 +28,18 @@ import {
   runAsConnectApproval,
   UNSERVED_METADATA_KEYS,
 } from "../../auth/oauth-provider.ts";
-import { getBetterAuth, handleAuthRequest } from "../../auth/runtime.ts";
+import {
+  AUTH_OTP_EXPIRES_IN_SECONDS,
+  getBetterAuth,
+  handleAuthRequest,
+} from "../../auth/runtime.ts";
 import { useQuery, withDatabase } from "../../contexts/index.ts";
 import {
   App,
   approveConnectRequest,
   Connection,
   denyConnectRequest,
+  readConnectRequest,
 } from "./index.ts";
 import {
   authorizeQuery,
@@ -43,6 +52,7 @@ import {
   createTestUser,
   exchangeCode as exchangeCodeAs,
   pkce,
+  randomIp,
   redirectLocation,
   STAFF_EMAIL,
   startConnect as startConnectAs,
@@ -193,6 +203,16 @@ async function expectOAuthError(
     `expected ${status} ${error}, got ${response.status} ${body.error} (fields: ${Object.keys(body).join(", ")})`,
   );
   assert.strictEqual(body.error, error);
+}
+
+/** Runs `job` with the clock (`Date` only) stopped at `now`. */
+async function atClock<T>(now: number, job: () => Promise<T>) {
+  mock.timers.enable({ apis: ["Date"], now });
+  try {
+    return await job();
+  } finally {
+    mock.timers.reset();
+  }
 }
 
 async function removeUsersByEmail(emails: string[]) {
@@ -1219,6 +1239,84 @@ test("prompt and max_age end in a defined state: login and max_age are refused, 
       location(anonymous).searchParams.get("error"),
       "login_required",
     );
+  }));
+
+test("one address may send 20 token requests and 30 authorize requests a minute", () =>
+  withDb(async () => {
+    // One new address for this run: the limiter's counts are stored in the
+    // database and outlive a run.
+    const ip = randomIp();
+    const token = () =>
+      call("/oauth2/token", {
+        ip,
+        headers: basic(fixtures.app),
+        form: { grant_type: "client_credentials", resource: AUDIENCE },
+      });
+    for (let request = 1; request <= 20; request++) {
+      assert.strictEqual((await token()).status, 200, `token ${request}`);
+    }
+    const refusedToken = await token();
+    assert.strictEqual(refusedToken.status, 429);
+    assert.ok(Number(refusedToken.headers.get("x-retry-after")) > 0);
+
+    // Counted per path: the token requests above do not count here.
+    const authorize = () =>
+      call("/oauth2/authorize", {
+        ip,
+        headers: browser(fixtures.admin1.headers),
+        query: authorizeQuery(fixtures.app, pkce().challenge),
+      });
+    for (let request = 1; request <= 30; request++) {
+      assert.strictEqual(
+        (await authorize()).status,
+        302,
+        `authorize ${request}`,
+      );
+    }
+    assert.strictEqual((await authorize()).status, 429);
+
+    // Another address is not affected.
+    assert.strictEqual((await clientCredentials(fixtures.app)).status, 200);
+  }));
+
+test("a code and the signed connect request are valid for the contract's lifetimes", () =>
+  withDb(async () => {
+    // The connect request outlives a login by email code on the way.
+    assert.ok(CONNECT_REQUEST_LIFETIME_SECONDS > AUTH_OTP_EXPIRES_IN_SECONDS);
+
+    const started = await startConnect(fixtures.admin1);
+    const signed = new URLSearchParams(started.oauthQuery);
+    const signedAt = Number(signed.get("ba_iat"));
+    assert.strictEqual(
+      Number(signed.get("exp")) - Math.floor(signedAt / 1000),
+      CONNECT_REQUEST_LIFETIME_SECONDS,
+    );
+    const requestValidAt = (seconds: number) =>
+      atClock(signedAt + seconds * 1000, () =>
+        readConnectRequest(started.oauthQuery),
+      );
+    assert.ok(await requestValidAt(CONNECT_REQUEST_LIFETIME_SECONDS - 5));
+    assert.strictEqual(
+      await requestValidAt(CONNECT_REQUEST_LIFETIME_SECONDS + 5),
+      null,
+    );
+
+    // Two codes: each works once.
+    const location = await createLocation("lifetimes");
+    const before = Date.now();
+    const early = await connect(fixtures.admin1, location);
+    const late = await connect(fixtures.admin1, location);
+    const after = Date.now();
+    const exchanged = await atClock(
+      before + (AUTHORIZATION_CODE_LIFETIME_SECONDS - 5) * 1000,
+      () => exchangeCode(early.code, early.verifier),
+    );
+    assert.strictEqual(exchanged.status, 200);
+    const expired = await atClock(
+      after + (AUTHORIZATION_CODE_LIFETIME_SECONDS + 5) * 1000,
+      () => exchangeCode(late.code, late.verifier),
+    );
+    await expectOAuthError(expired, 400, "invalid_grant");
   }));
 
 test("9. deleting the approving user leaves the connection in place", () =>
