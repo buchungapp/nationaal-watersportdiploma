@@ -12,7 +12,7 @@
 
 import assert from "node:assert";
 import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { AUDIENCE } from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
@@ -24,7 +24,7 @@ import {
   runAsConnectApproval,
   UNSERVED_METADATA_KEYS,
 } from "../../auth/oauth-provider.ts";
-import { getBetterAuth } from "../../auth/runtime.ts";
+import { getBetterAuth, handleAuthRequest } from "../../auth/runtime.ts";
 import { useQuery, withDatabase } from "../../contexts/index.ts";
 import {
   App,
@@ -260,6 +260,12 @@ after(async () => {
     );
     await query.execute(
       sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_consent()`,
+    );
+    await query.execute(
+      sql`DROP TRIGGER IF EXISTS c1_flow_test_fail_token ON better_auth.oauth_access_token`,
+    );
+    await query.execute(
+      sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_token()`,
     );
     await query.execute(
       sql`DROP TRIGGER IF EXISTS c1_flow_test_fail_consent_delete ON better_auth.oauth_consent`,
@@ -817,6 +823,74 @@ test("7. client credentials with resource give a verified JWT for the API; witho
     });
     assert.ok(asUser.status >= 400 && asUser.status < 500);
     assert.ok(!(await asUser.text()).includes("access_token"));
+  }));
+
+test("a database error in the HTTP handler is logged by class and code, without the query's values", () =>
+  withDb(async () => {
+    const clientId = fixtures.app.clientId;
+    assert.match(clientId, /^[A-Za-z0-9]+$/);
+    const query = useQuery();
+    await query.execute(sql`
+      CREATE FUNCTION public.c1_flow_test_fail_token() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'token write refused by the flow test';
+      END;
+      $$`);
+    await query.execute(
+      sql.raw(`
+      CREATE TRIGGER c1_flow_test_fail_token
+      BEFORE INSERT ON better_auth.oauth_access_token
+      FOR EACH ROW WHEN (NEW.client_id = '${clientId}')
+      EXECUTE FUNCTION public.c1_flow_test_fail_token()`),
+    );
+    const lines: unknown[][] = [];
+    const record = (...args: unknown[]) => {
+      lines.push(args);
+    };
+    const spies = [
+      mock.method(console, "error", record),
+      mock.method(console, "warn", record),
+      mock.method(console, "info", record),
+      mock.method(console, "log", record),
+    ];
+    let response: Response;
+    try {
+      // Without `resource` the token is opaque and stored: the insert fails.
+      response = await handleAuthRequest(
+        new Request(`${BASE}/api/auth/oauth2/token`, {
+          method: "POST",
+          headers: {
+            ...basic(fixtures.app),
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": `10.200.${randomBytes(1)[0]}.${randomBytes(1)[0]}`,
+          },
+          body: new URLSearchParams({
+            grant_type: "client_credentials",
+          }).toString(),
+        }),
+      );
+    } finally {
+      for (const spy of spies) spy.mock.restore();
+      await query.execute(
+        sql`DROP TRIGGER c1_flow_test_fail_token ON better_auth.oauth_access_token`,
+      );
+      await query.execute(sql`DROP FUNCTION public.c1_flow_test_fail_token()`);
+    }
+
+    assert.strictEqual(response.status, 500);
+    assert.strictEqual(await response.text(), "");
+    const written = JSON.stringify(lines);
+    assert.ok(lines.length > 0, "nothing was logged");
+    for (const forbidden of [
+      "Failed query",
+      "params",
+      "refused by the flow test",
+      clientId,
+    ]) {
+      assert.ok(!written.includes(forbidden), `${forbidden}: ${written}`);
+    }
+    assert.ok(written.includes("P0001"), written);
   }));
 
 test("8. a token from the code grant, requested with resource, does not carry the grant claim", () =>
