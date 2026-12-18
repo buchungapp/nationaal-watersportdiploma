@@ -138,6 +138,7 @@
   },
   "devDependencies": {
     "@nawadi/api": "workspace:*",
+    "@nawadi/api-contract": "workspace:*",
     "@nawadi/core": "workspace:*",
     "@nawadi/db": "workspace:*",
     "@nawadi/lib": "workspace:*",
