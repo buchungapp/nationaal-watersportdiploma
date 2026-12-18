@@ -23,10 +23,14 @@ curl -X POST https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token \
 | Parameter | Value |
 | --- | --- |
 | `grant_type` | `client_credentials` |
-| `resource` | `https://api.nationaalwatersportdiploma.nl`, exactly. Without it you get a token the API refuses. |
-| `scope` | The scopes NWD approved for your app, separated by spaces. Asking for a scope your app was not approved for is refused. |
+| `resource` | `https://api.nationaalwatersportdiploma.nl`, exactly: no trailing slash, no path. |
+| `scope` | Optional. The scopes you want, separated by spaces. Leave it out to get every scope NWD approved for your app. |
 
-The client id and secret go in an HTTP Basic `Authorization` header, which is what `curl -u` sends.
+Send the parameters as a form (`application/x-www-form-urlencoded`), which is what `curl -d` sends. A JSON body is refused with `415`.
+
+**Send `resource`.** Without it, the token endpoint still answers `200`, but with a token that is not meant for the API: every API request with it is refused with `401` [`unauthorized`](/docs/api/errors#unauthorized). Any other value is refused with `400` and `invalid_target`.
+
+**Send your client id and secret with HTTP Basic**, in the `Authorization` header, which is what `curl -u` sends. NWD registers every app for this method only. The [authorization server metadata](/docs/api#addresses) also lists `client_secret_post` and other methods, but a client id and secret sent as form parameters are refused with `400` and `invalid_client`.
 
 {/* schema: oauth-token */}
 ```json title="Response"
@@ -34,13 +38,38 @@ The client id and secret go in an HTTP Basic `Authorization` header, which is wh
   "access_token": "EXAMPLE_ACCESS_TOKEN",
   "token_type": "Bearer",
   "expires_in": 3600,
+  "expires_at": 1777626000,
   "scope": "certificates:read certificate_holders:read"
 }
 ```
 
-`expires_in` is the lifetime of the token in seconds: one hour.
+`expires_in` is the lifetime of the token in seconds: 3600, one hour. `expires_at` is the moment it expires, in seconds since 1 January 1970 (UTC).
 
 The token is opaque to your app. Do not read or decode its contents; its format can change.
+
+## When the token request fails [#token-errors]
+
+The token endpoint answers errors in the OAuth format (RFC 6749, section 5.2), not in the envelope of the API:
+
+{/* schema: oauth-error */}
+```json title="Response"
+{
+  "error": "invalid_client",
+  "error_description": "invalid client_secret"
+}
+```
+
+Act on `error`. `error_description` is for you, the developer, and can change at any time.
+
+| Answer | Cause | What to do |
+| --- | --- | --- |
+| `401` `invalid_client`, with `WWW-Authenticate: Basic` | The client id or secret is wrong, NWD replaced your secret, or NWD suspended your app | Check the credentials. If they are right, contact NWD. |
+| `400` `invalid_client` | The client id and secret were sent as form parameters, or the client id without a secret | Send them with HTTP Basic. |
+| `400` `invalid_request` | No client id at all, or `grant_type` is missing | Fix the request. |
+| `400` `invalid_scope` | A scope that does not exist, or that NWD did not approve for your app | Ask only for approved scopes, or leave `scope` out. |
+| `400` `invalid_target` | `resource` is not exactly `https://api.nationaalwatersportdiploma.nl` | Fix `resource`. |
+| `400` `unsupported_grant_type` | `grant_type` is not `client_credentials` or `authorization_code` | Fix `grant_type`. |
+| `429` | Too many token requests from your IP address. The `X-Retry-After` header says how many seconds to wait | Keep your token until it expires. |
 
 ## Keep the token until it expires
 
@@ -90,13 +119,15 @@ So ask for every scope your app was approved for when you request a token, and t
 | --- | --- | --- |
 | The token expired | `401` [`unauthorized`](/docs/api/errors#unauthorized) | Request a new token. |
 | The token was requested without `resource`, or came from connecting a school | `401` [`unauthorized`](/docs/api/errors#unauthorized) | Request a token with the client credentials grant and `resource`. |
-| NWD suspended your app | `401` [`unauthorized`](/docs/api/errors#unauthorized) on every request; no new tokens | Contact NWD. |
-| NWD replaced your client secret | The token endpoint refuses the old secret | Use the new secret. |
+| NWD suspended your app | `401` [`unauthorized`](/docs/api/errors#unauthorized) on every request; the token endpoint answers `401` `invalid_client` | Contact NWD. |
+| NWD replaced your client secret | The token endpoint answers `401` `invalid_client` to the old secret | Use the new secret. |
 | The school disconnected your app | `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | Stop calling for that connection. |
 
 Your app has one client secret at a time. A new secret replaces the old one at once, so NWD agrees the moment with you beforehand.
 
-Tokens of a suspended app stay valid until they expire, but the API checks your app and the connection on every request and refuses them straight away.
+Tokens of a suspended app stay valid until they expire, but the API checks your app and the connection on every request and refuses them straight away. When NWD lifts the suspension, those tokens work again until they expire.
+
+Disconnecting one school does not affect your token: it keeps working for your other connections.
 
 ## Keep the secret on your server
 
