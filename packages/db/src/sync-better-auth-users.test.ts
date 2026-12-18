@@ -1,0 +1,196 @@
+import assert from "node:assert";
+import { randomUUID } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import pg from "pg";
+import { createDatabase, migrateDatabase } from "./database.ts";
+import { projectRoot } from "./root.ts";
+
+const pgUri =
+  process.env.PGURI ??
+  "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+
+function readSyncStatement() {
+  const file = readFileSync(
+    path.join(projectRoot, "scripts", "sync-better-auth-users.sql"),
+    "utf8",
+  );
+  const start = file.indexOf("INSERT INTO better_auth");
+  assert.ok(start >= 0, "sync script has no INSERT statement");
+  return file.slice(start).trim();
+}
+
+const syncStatement = readSyncStatement();
+
+async function withRollback(job: (client: pg.Client) => Promise<void>) {
+  const database = createDatabase({ connectionString: pgUri, max: 1 });
+  try {
+    await migrateDatabase(database);
+  } finally {
+    await database.$client.end();
+  }
+
+  const client = new pg.Client({ connectionString: pgUri });
+  await client.connect();
+  try {
+    await client.query("BEGIN");
+    await job(client);
+  } finally {
+    await client.query("ROLLBACK");
+    await client.end();
+  }
+}
+
+async function seedAuthUser(
+  client: pg.Client,
+  row: {
+    id: string;
+    email: string | null;
+    confirmed?: boolean;
+    deleted?: boolean;
+  },
+) {
+  await client.query(
+    `INSERT INTO auth.users (id, email, email_confirmed_at, created_at, updated_at, deleted_at)
+     VALUES ($1, $2, CASE WHEN $3 THEN now() END, now() - interval '1 year', now() - interval '1 day',
+             CASE WHEN $4 THEN now() END)`,
+    [row.id, row.email, row.confirmed ?? true, row.deleted ?? false],
+  );
+}
+
+async function seedPublicUser(
+  client: pg.Client,
+  row: { id: string; email: string; displayName?: string },
+) {
+  await client.query(
+    `INSERT INTO "user" (auth_user_id, email, display_name) VALUES ($1, $2, $3)`,
+    [row.id, row.email, row.displayName ?? null],
+  );
+}
+
+async function betterAuthUser(client: pg.Client, id: string) {
+  const { rows } = await client.query<{
+    id: string;
+    email: string;
+    name: string;
+    email_verified: boolean;
+  }>(
+    `SELECT id, email, name, email_verified FROM better_auth."user" WHERE id = $1`,
+    [id],
+  );
+  return rows[0];
+}
+
+async function countBetterAuthUsers(client: pg.Client) {
+  const { rows } = await client.query<{ count: string }>(
+    `SELECT count(*) FROM better_auth."user"`,
+  );
+  return Number(rows[0]?.count);
+}
+
+test("the expand migration runs the same sync statement as the script", () => {
+  const migrationsFolder = path.join(projectRoot, "migrations");
+  const containing = readdirSync(migrationsFolder).filter(
+    (name) =>
+      name.endsWith(".sql") &&
+      readFileSync(path.join(migrationsFolder, name), "utf8").includes(
+        syncStatement,
+      ),
+  );
+  assert.strictEqual(containing.length, 1);
+});
+
+test("sync copies Supabase Auth accounts into better_auth.user", () =>
+  withRollback(async (client) => {
+    const withProfile = randomUUID();
+    const unconfirmed = randomUUID();
+    const withoutPublicUser = randomUUID();
+    const deleted = randomUUID();
+    const withoutEmail = randomUUID();
+
+    await seedAuthUser(client, {
+      id: withProfile,
+      email: `Anna.${withProfile}@Example.com`,
+    });
+    await seedPublicUser(client, {
+      id: withProfile,
+      email: `anna.${withProfile}@example.com`,
+      displayName: "Anna de Vries",
+    });
+    await seedAuthUser(client, {
+      id: unconfirmed,
+      email: `bob.${unconfirmed}@example.com`,
+      confirmed: false,
+    });
+    await seedPublicUser(client, {
+      id: unconfirmed,
+      email: `bob.${unconfirmed}@example.com`,
+    });
+    await seedAuthUser(client, {
+      id: withoutPublicUser,
+      email: `kees.${withoutPublicUser}@example.com`,
+    });
+    await seedAuthUser(client, {
+      id: deleted,
+      email: `gone.${deleted}@example.com`,
+      deleted: true,
+    });
+    await seedAuthUser(client, { id: withoutEmail, email: null });
+
+    await client.query(syncStatement);
+
+    assert.deepStrictEqual(await betterAuthUser(client, withProfile), {
+      id: withProfile,
+      email: `anna.${withProfile}@example.com`,
+      name: "Anna de Vries",
+      email_verified: true,
+    });
+    assert.deepStrictEqual(await betterAuthUser(client, unconfirmed), {
+      id: unconfirmed,
+      email: `bob.${unconfirmed}@example.com`,
+      name: `bob.${unconfirmed}`,
+      email_verified: false,
+    });
+    assert.deepStrictEqual(await betterAuthUser(client, withoutPublicUser), {
+      id: withoutPublicUser,
+      email: `kees.${withoutPublicUser}@example.com`,
+      name: `kees.${withoutPublicUser}`,
+      email_verified: true,
+    });
+    assert.strictEqual(await betterAuthUser(client, deleted), undefined);
+    assert.strictEqual(await betterAuthUser(client, withoutEmail), undefined);
+
+    // A second run after an address change updates the row and adds nothing.
+    const countBefore = await countBetterAuthUsers(client);
+    await client.query(`UPDATE auth.users SET email = $2 WHERE id = $1`, [
+      withProfile,
+      `Anna.New.${withProfile}@Example.com`,
+    ]);
+
+    await client.query(syncStatement);
+
+    assert.strictEqual(await countBetterAuthUsers(client), countBefore);
+    assert.strictEqual(
+      (await betterAuthUser(client, withProfile))?.email,
+      `anna.new.${withProfile}@example.com`,
+    );
+  }));
+
+test("sync skips an account whose address Better Auth holds under another id", () =>
+  withRollback(async (client) => {
+    const existing = randomUUID();
+    const late = randomUUID();
+    const email = `late.${late}@example.com`;
+
+    await client.query(
+      `INSERT INTO better_auth."user" (id, email, name) VALUES ($1, $2, 'late')`,
+      [existing, email],
+    );
+    await seedAuthUser(client, { id: late, email: email.toUpperCase() });
+
+    await client.query(syncStatement);
+
+    assert.strictEqual(await betterAuthUser(client, late), undefined);
+    assert.strictEqual((await betterAuthUser(client, existing))?.email, email);
+  }));
