@@ -2,8 +2,7 @@
 import { useQuery } from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
 import { and, asc, eq, gte, isNull, lt, sql } from "@nawadi/db/drizzle";
-import { canViewFinancialReport } from "~/lib/authorization";
-import { getUserOrThrow } from "~/lib/nwd";
+import { requireFinancialReportViewer } from "~/lib/staff-access";
 import { amsterdamPeriodToUtcBounds } from "./period";
 
 // A program whose degree rank is >= this is an instructor (kaderopleiding)
@@ -24,17 +23,6 @@ const INSTRUCTEUR_MIN_RANG = 5;
 // │ FK-joined WITHOUT their own deleted_at filter, so a later-retired program  │
 // │ still classifies a certificate it issued (historical billing is stable).   │
 // └──────────────────────────────────────────────────────────────────────────┘
-
-async function assertCanViewFinancialReport() {
-  // Redirects anonymous users to /login. Authorization is enforced HERE (inside
-  // the server action), not only on the page render, because a server action is
-  // an independently callable endpoint.
-  const user = await getUserOrThrow();
-  if (!canViewFinancialReport(user.email)) {
-    throw new Error("Geen toegang tot de penningmeester-rapportage.");
-  }
-  return user;
-}
 
 function periodConditions(fromUtc: string, toUtcExclusive: string) {
   return and(
@@ -71,7 +59,7 @@ export async function listCertificateCountsByLocation(
   from: string,
   to: string,
 ): Promise<LocationCertificateCounts[]> {
-  const user = await assertCanViewFinancialReport();
+  const user = await requireFinancialReportViewer();
   const { fromUtc, toUtcExclusive } = amsterdamPeriodToUtcBounds(from, to);
   const query = useQuery();
 
@@ -138,7 +126,7 @@ export async function listCertificateDetailByLocation(
   from: string,
   to: string,
 ): Promise<CertificateDetailRow[]> {
-  await assertCanViewFinancialReport();
+  await requireFinancialReportViewer();
   const { fromUtc, toUtcExclusive } = amsterdamPeriodToUtcBounds(from, to);
   const query = useQuery();
 
