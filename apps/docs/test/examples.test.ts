@@ -19,6 +19,9 @@ import {
   PAGE_LIMIT_DEFAULT,
   PAGE_LIMIT_MAX,
   PAGE_LIMIT_MIN,
+  RATE_LIMIT_PER_APP,
+  RATE_LIMIT_PER_CONNECTION,
+  RATE_LIMIT_WINDOW_SECONDS,
   SCOPE_NAMES,
   TOKEN_URL,
   Uuid,
@@ -208,4 +211,79 @@ test("the paging limits in the guides are the contract's", () => {
     pagination.prose,
     new RegExp(CURSOR_MAX_LENGTH.toLocaleString("en-US")),
   );
+});
+
+function pageAt(url: string) {
+  const page = apiPages.find((candidate) => candidate.url === url);
+  assert.ok(page, `no page at ${url}`);
+  return page;
+}
+
+/** The single match of `pattern` in `text`, as numbers (thousands separators removed). */
+function numbersIn(text: string, pattern: RegExp, where: string) {
+  const matches = [
+    ...text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`)),
+  ];
+  assert.equal(matches.length, 1, `${where}: expected one match of ${pattern}`);
+  return (matches[0] ?? [])
+    .slice(1)
+    .map((group) => Number(group.replace(/,/g, "")));
+}
+
+test("the token lifetime in the guides is the contract's", () => {
+  const authenticate = pageAt("/docs/api/authenticate");
+  const [stated] = numbersIn(
+    authenticate.prose,
+    /`expires_in` is the lifetime of the token in seconds: (\d+)/,
+    authenticate.url,
+  );
+  assert.equal(stated, ACCESS_TOKEN_LIFETIME_SECONDS);
+  // Every `expires_in` in a JSON example is checked in checkTokenResponse.
+});
+
+test("the rate limits in the guides are the contract's", () => {
+  const page = pageAt("/docs/api/rate-limits");
+  const where = page.url;
+  assert.deepEqual(
+    numbersIn(page.prose, /^\| Per connection \| ([\d,]+) \|$/m, where),
+    [RATE_LIMIT_PER_CONNECTION],
+  );
+  assert.deepEqual(
+    numbersIn(
+      page.prose,
+      /^\| Per app, across all its connections \| ([\d,]+) \|$/m,
+      where,
+    ),
+    [RATE_LIMIT_PER_APP],
+  );
+  const window =
+    RATE_LIMIT_WINDOW_SECONDS === 60
+      ? "one minute"
+      : `${RATE_LIMIT_WINDOW_SECONDS} seconds`;
+  assert.match(page.prose, new RegExp(`fixed windows of ${window}`));
+  const [perConnection, certificates, pageSize] = numbersIn(
+    page.prose,
+    /([\d,]+) requests a minute is up to ([\d,]+) certificates a minute at (\d+) per page/,
+    where,
+  );
+  assert.equal(perConnection, RATE_LIMIT_PER_CONNECTION);
+  assert.equal(pageSize, PAGE_LIMIT_MAX);
+  assert.equal(certificates, RATE_LIMIT_PER_CONNECTION * PAGE_LIMIT_MAX);
+
+  // The example headers.
+  const headers = page.codeBlocks.map((block) => block.code).join("\n");
+  assert.deepEqual(numbersIn(headers, /^X-RateLimit-Limit: (\d+)$/m, where), [
+    RATE_LIMIT_PER_CONNECTION,
+  ]);
+  const [remaining] = numbersIn(
+    headers,
+    /^X-RateLimit-Remaining: (\d+)$/m,
+    where,
+  );
+  assert.ok(remaining !== undefined && remaining < RATE_LIMIT_PER_CONNECTION);
+  for (const [, seconds] of headers.matchAll(
+    /^(?:X-RateLimit-Reset|Retry-After): (\d+)$/gm,
+  )) {
+    assert.ok(Number(seconds) <= RATE_LIMIT_WINDOW_SECONDS, seconds);
+  }
 });
