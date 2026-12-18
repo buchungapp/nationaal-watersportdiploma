@@ -5,6 +5,7 @@ export {
   verifyApiAccessToken,
 } from "./api-access-token.ts";
 export { sendAuthOtpEmail } from "./email.ts";
+export { authServerMetadataResponse } from "./metadata.ts";
 export {
   ACCESS_TOKEN_ALGORITHM,
   CONNECT_PAGE,
