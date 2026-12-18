@@ -9,7 +9,8 @@
 // For those pages the query string and fragment are removed wherever an
 // address appears in an event: the pageview, PostHog's automatic properties
 // ($current_url, $referrer, $initial_current_url, ...) and the page and
-// network addresses in session replay events.
+// network addresses in session replay events. Request traces use the same
+// list (lib/trace-url.ts).
 
 const PAGES_WITHOUT_QUERY = [
   /^\/koppelen\/?$/,
@@ -22,7 +23,11 @@ const PLACEHOLDER_ORIGIN = "https://placeholder.invalid";
 /** Events are plain data; deeper than this is not an address we produce. */
 const MAX_DEPTH = 32;
 
-function isPageWithoutQuery(pathname: string) {
+/**
+ * Whether the page at `pathname` keeps its query string out of analytics and
+ * traces (lib/trace-url.ts).
+ */
+export function isPageWithoutQuery(pathname: string) {
   return PAGES_WITHOUT_QUERY.some((pattern) => pattern.test(pathname));
 }
 
