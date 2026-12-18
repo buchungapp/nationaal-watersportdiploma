@@ -172,6 +172,40 @@ test("after the cooldown a request re-sends the same code", () =>
     assert.ok(result.token);
   }));
 
+test("ten code requests a minute per address, and submitting has its own limit", () =>
+  withTestTransaction(async () => {
+    const email = `school.${randomUUID()}@example.com`;
+    const ip = `198.51.100.${Math.floor(Math.random() * 250) + 1}`;
+
+    const info = mock.method(console, "info", () => {});
+    const statuses: number[] = [];
+    try {
+      for (let i = 0; i < 11; i++) {
+        const response = await post(
+          "/email-otp/send-verification-otp",
+          { email, type: "sign-in" },
+          { "x-forwarded-for": ip },
+        );
+        statuses.push(response.status);
+      }
+    } finally {
+      info.mock.restore();
+    }
+    assert.deepStrictEqual(statuses, [...Array(10).fill(200), 429]);
+    // The cooldown: one mail for the ten accepted requests.
+    assert.strictEqual(info.mock.callCount(), 1);
+
+    const otp = /: (\d{6})$/.exec(
+      String(info.mock.calls[0]?.arguments[0]),
+    )?.[1];
+    const signIn = await post(
+      "/sign-in/email-otp",
+      { email, otp },
+      { "x-forwarded-for": ip },
+    );
+    assert.strictEqual(signIn.status, 200);
+  }));
+
 test("an old session is renewed, with a new cookie, by the browser's session request", () =>
   withTestTransaction(async () => {
     const email = `sessie.${randomUUID()}@example.com`;
@@ -249,3 +283,16 @@ test("an old session is renewed, with a new cookie, by the browser's session req
     assert.ok(renewed && renewed.expiresAt > session.expiresAt);
   }));
 
+test("session requests have a limit above the general one", () =>
+  withTestTransaction(async () => {
+    const statuses = new Set<number>();
+    for (let i = 0; i < 101; i++) {
+      const response = await getBetterAuth().handler(
+        new Request(`${BASE}/get-session`, {
+          headers: { "x-forwarded-for": "192.0.2.44" },
+        }),
+      );
+      statuses.add(response.status);
+    }
+    assert.deepStrictEqual([...statuses], [200]);
+  }));
