@@ -1,0 +1,115 @@
+import assert from "node:assert";
+import { randomBytes } from "node:crypto";
+import test from "node:test";
+import { withTestTransaction } from "../contexts/index.ts";
+import * as Api from "../models/api/index.ts";
+import { createBetterAuthOptions, getBetterAuth } from "./runtime.ts";
+import { isImpersonating, isSystemAdmin } from "./staff.ts";
+
+// Test-only values, read when an instance is created.
+process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
+process.env.BETTER_AUTH_SECRET ??= randomBytes(32).toString("base64url");
+delete process.env.RESEND_API_KEY;
+
+const providerPaths = [
+  ["GET", "/oauth2/authorize?response_type=code&client_id=x"],
+  ["POST", "/oauth2/token"],
+  ["POST", "/oauth2/consent"],
+  ["POST", "/oauth2/continue"],
+  ["GET", "/jwks"],
+  ["GET", "/.well-known/oauth-authorization-server"],
+] as const;
+
+function request(method: string, path: string) {
+  return getBetterAuth().handler(
+    new Request(`http://localhost:3000/api/auth${path}`, {
+      method,
+      headers: { "x-forwarded-for": "10.0.0.1" },
+    }),
+  );
+}
+
+test("with OAUTH_PROVIDER_ENABLED unset, Better Auth is the login-only instance", () =>
+  withTestTransaction(async () => {
+    delete process.env.OAUTH_PROVIDER_ENABLED;
+    const options = createBetterAuthOptions();
+    assert.deepStrictEqual(
+      options.plugins.map((plugin) => plugin.id),
+      ["email-otp"],
+    );
+    assert.strictEqual("disabledPaths" in options, false);
+    assert.strictEqual("logger" in options, false);
+
+    const auth = getBetterAuth();
+    assert.strictEqual("oauth2Continue" in auth.api, false);
+    assert.strictEqual("adminCreateOAuthClient" in auth.api, false);
+    for (const [method, path] of providerPaths) {
+      const response = await request(method, path);
+      assert.strictEqual(response.status, 404, `${method} ${path}`);
+    }
+    // The login endpoints are untouched.
+    const ok = await request("GET", "/ok");
+    assert.strictEqual(ok.status, 200);
+
+    await assert.rejects(
+      Api.App.create({
+        headers: new Headers(),
+        name: "Uit",
+        vendorName: "Uit BV",
+        contactEmail: "api@uit.example",
+        redirectUris: ["https://uit.example/callback"],
+        maxScopes: ["certificates:read"],
+      }),
+      /OAUTH_PROVIDER_ENABLED/,
+    );
+  }));
+
+test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", () =>
+  withTestTransaction(async () => {
+    process.env.OAUTH_PROVIDER_ENABLED = "1";
+    try {
+      const options = createBetterAuthOptions();
+      assert.deepStrictEqual(
+        options.plugins.map((plugin) => plugin.id),
+        ["email-otp", "jwt", "oauth-provider"],
+      );
+      assert.ok("disabledPaths" in options);
+      assert.ok(options.disabledPaths?.includes("/oauth2/register"));
+      assert.ok("logger" in options);
+
+      const auth = getBetterAuth();
+      assert.strictEqual(typeof auth.api.oauth2Continue, "function");
+      const metadata = await request(
+        "GET",
+        "/.well-known/oauth-authorization-server",
+      );
+      // Under the issuer path. RFC 8414's address at the host root
+      // (/.well-known/oauth-authorization-server/api/auth) is a route in
+      // apps/web that uses the plugin's helper.
+      assert.strictEqual(metadata.status, 200);
+      assert.strictEqual(
+        ((await metadata.json()) as { issuer: string }).issuer,
+        "http://localhost:3000/api/auth",
+      );
+      const register = await request("POST", "/oauth2/register");
+      assert.strictEqual(register.status, 404);
+    } finally {
+      delete process.env.OAUTH_PROVIDER_ENABLED;
+    }
+  }));
+
+test("staff and impersonation checks", () => {
+  assert.strictEqual(isSystemAdmin("info@nationaalwatersportdiploma.nl"), true);
+  assert.strictEqual(isSystemAdmin("someone@example.com"), false);
+  assert.strictEqual(isSystemAdmin(undefined), false);
+
+  assert.strictEqual(
+    isImpersonating(new Headers({ cookie: "a=1; impersonated_user_id=x" })),
+    true,
+  );
+  assert.strictEqual(
+    isImpersonating(new Headers({ cookie: "not_impersonated_user_id=x" })),
+    false,
+  );
+  assert.strictEqual(isImpersonating(new Headers()), false);
+});
