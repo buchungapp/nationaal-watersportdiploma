@@ -9,9 +9,12 @@ import { cache } from "react";
  * per request. Ignores impersonation: use `getUserOrThrow` for the user the
  * page acts as.
  */
-export const getSession = cache(async () =>
-  Auth.getBetterAuth().api.getSession({ headers: await headers() }),
-);
+export const getSession = cache(async () => {
+  // The request first: a build has none, so prerendering stops here, before
+  // the auth configuration and its secret are needed.
+  const requestHeaders = await headers();
+  return Auth.getBetterAuth().api.getSession({ headers: requestHeaders });
+});
 
 /** As `getSession`, but sends a visitor without a session to the login. */
 export async function requireSession() {
