@@ -273,16 +273,45 @@ const nextConfig = {
     ];
   },
   async rewrites() {
-    return [
-      {
-        source: "/ingest/static/:path*",
-        destination: "https://eu-assets.i.posthog.com/static/:path*",
-      },
-      {
-        source: "/ingest/:path*",
-        destination: "https://eu.i.posthog.com/:path*",
-      },
+    // The API host (`API_ORIGIN` in @nawadi/api-contract) is served by this
+    // deployment. `beforeFiles` rewrites run before every page, route and
+    // static file, `/api/auth` included, so on that host nothing of the main
+    // site can answer. Next evaluates every beforeFiles rewrite in turn
+    // against the path the previous one produced, so the two sources are
+    // disjoint and neither destination matches the other source:
+    // 1. every path except `/v1` and `/v1/...` goes to a route that answers
+    //    the API's enveloped 404 (also `/api/v1/...` typed on that host);
+    // 2. `/v1/...` goes to the API's mount at `/api/v1/...`.
+    // The host value is a regular expression matched against the whole host
+    // name without its port. On any other host neither rule applies, and the
+    // API's transport refuses requests that did not arrive on its host.
+    const apiHost = [
+      { type: "host", value: "api\\.nationaalwatersportdiploma\\.nl" },
     ];
+    return {
+      beforeFiles: [
+        {
+          source: "/:path((?!v1(?:/|$)).*)",
+          has: apiHost,
+          destination: "/api/api-host-fallback",
+        },
+        {
+          source: "/v1/:path*",
+          has: apiHost,
+          destination: "/api/v1/:path*",
+        },
+      ],
+      afterFiles: [
+        {
+          source: "/ingest/static/:path*",
+          destination: "https://eu-assets.i.posthog.com/static/:path*",
+        },
+        {
+          source: "/ingest/:path*",
+          destination: "https://eu.i.posthog.com/:path*",
+        },
+      ],
+    };
   },
   async headers() {
     return [
