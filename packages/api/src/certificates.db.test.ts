@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after } from "node:test";
 
-import { CertificatePage, CertificateWithHolder } from "@nawadi/api-contract";
+import {
+  CertificatePage,
+  CertificateWithHolder,
+  filterHash,
+} from "@nawadi/api-contract";
 import { withTestTransaction } from "@nawadi/core";
 import { Schema } from "effect";
 
@@ -99,4 +103,24 @@ test("a location never sees another location's certificates, page after page", (
       { connection: connectionA },
     );
     assert.equal(named.status, 400);
+
+    // A well-formed cursor with a date that does not exist is refused like
+    // any other bad cursor, before core (which would throw on it).
+    const impossible = Buffer.from(
+      JSON.stringify({
+        v: 1,
+        issuedAt: "2026-02-31T09:30:00.000000Z",
+        id: randomUUID(),
+        f: filterHash({}),
+      }),
+    ).toString("base64url");
+    const refused = await harness.request(
+      `/v1/certificates?cursor=${impossible}`,
+      { connection: connectionA },
+    );
+    assert.equal(refused.status, 400, await refused.clone().text());
+    assert.equal(
+      ((await refused.json()) as { error?: { code?: string } }).error?.code,
+      "validation_failed",
+    );
   }));
