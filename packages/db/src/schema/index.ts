@@ -2,6 +2,7 @@ export * from "./ai_corpus/index.ts";
 export * from "./audit.ts";
 export * from "./authn.ts";
 export * from "./authz.ts";
+export * from "./better-auth.ts";
 export * from "./certificate.ts";
 export * from "./cohort.ts";
 export * from "./course.ts";
