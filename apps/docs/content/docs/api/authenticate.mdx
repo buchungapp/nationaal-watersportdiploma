@@ -129,6 +129,8 @@ Your app has one client secret at a time. A new secret replaces the old one at o
 
 Tokens of a suspended app stay valid until they expire, but the API checks your app and the connection on every request and refuses them straight away. When NWD lifts the suspension, those tokens work again until they expire.
 
+There is no endpoint to revoke a token or to look one up (no introspection or revocation endpoint). A token cannot be withdrawn: it expires after one hour. Access still ends at once when it has to: when a school disconnects your app, for that connection, and when NWD suspends your app, for every request.
+
 Disconnecting one school does not affect your token: it keeps working for your other connections.
 
 ## Keep the secret on your server
