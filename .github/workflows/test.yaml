@@ -64,6 +64,10 @@ jobs:
       - run: pnpm --filter supabase run start
       - run: pnpm db:reset
       - run: pnpm test
+        env:
+          # The certificate export's database test only runs when it is
+          # pointed at a disposable database: the local stack started above.
+          CERTIFICATE_EXPORT_TEST_PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - run: pnpm --filter supabase run stop
         if: always()
 

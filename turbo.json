@@ -13,7 +13,8 @@
       "cache": false
     },
     "test": {
-      "cache": false
+      "cache": false,
+      "passThroughEnv": ["CERTIFICATE_EXPORT_TEST_PGURI"]
     }
   }
 }
