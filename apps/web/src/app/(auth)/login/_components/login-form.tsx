@@ -12,6 +12,11 @@ import { Button } from "~/app/(dashboard)/_components/button";
 import { Field, Label } from "~/app/(dashboard)/_components/fieldset";
 import { Input } from "~/app/(dashboard)/_components/input";
 import { authClient } from "~/lib/auth/client";
+import {
+  loginErrorMessage,
+  SOMETHING_WENT_WRONG,
+  verifyErrorMessage,
+} from "./login-errors";
 
 // Both forms call Better Auth's HTTP endpoints from the browser, so every code
 // request and sign-in passes its rate limiter.
@@ -23,24 +28,6 @@ export function SubmitButton({ children }: PropsWithChildren) {
       {pending ? <Spinner className="text-white" /> : children}
     </Button>
   );
-}
-
-type AuthClientError = { status: number; code?: string };
-
-const TOO_MANY_REQUESTS =
-  "Te veel pogingen. Probeer het over een minuut opnieuw.";
-const SOMETHING_WENT_WRONG = "Er is iets misgegaan. Probeer het opnieuw.";
-
-function loginErrorMessage(error: AuthClientError) {
-  if (error.status === 429) {
-    return TOO_MANY_REQUESTS;
-  }
-
-  if (error.status === 400) {
-    return "Ongeldig e-mailadres";
-  }
-
-  return SOMETHING_WENT_WRONG;
 }
 
 export function EmailForm({
@@ -117,23 +104,6 @@ function FakeCaret() {
 function OTPInputWithPending({ children }: PropsWithChildren) {
   const { pending } = useFormStatus();
   return pending ? <Spinner className="text-black" /> : children;
-}
-
-function verifyErrorMessage(error: AuthClientError) {
-  switch (error.code) {
-    case "INVALID_OTP":
-      return "Onjuiste pincode. Probeer het opnieuw.";
-    case "OTP_EXPIRED":
-      return "Deze pincode is verlopen. Vraag een nieuwe pincode aan.";
-    case "TOO_MANY_ATTEMPTS":
-      return "Te veel onjuiste pogingen. Vraag een nieuwe pincode aan.";
-  }
-
-  if (error.status === 429) {
-    return TOO_MANY_REQUESTS;
-  }
-
-  return SOMETHING_WENT_WRONG;
 }
 
 export function OtpForm({
