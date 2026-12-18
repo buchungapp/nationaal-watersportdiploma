@@ -1,8 +1,4 @@
-import {
-  withDatabase,
-  withSupabaseClient,
-  withTransaction,
-} from "@nawadi/core";
+import { withDatabase, withTransaction } from "@nawadi/core";
 import "dotenv/config";
 import assert from "node:assert";
 import { addCountries } from "./country.ts";
@@ -94,18 +90,8 @@ async function seed() {
 }
 
 const pgUri = process.env.PGURI;
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 assert(pgUri, "PGURI environment variable is required");
-assert(
-  supabaseUrl,
-  "NEXT_PUBLIC_SUPABASE_URL environment variable is required",
-);
-assert(
-  supabaseKey,
-  "SUPABASE_SERVICE_ROLE_KEY environment variable is required",
-);
 
 if (!(pgUri.includes("127.0.0.1") || pgUri.includes("localhost"))) {
   console.log(
@@ -134,16 +120,9 @@ if (!(pgUri.includes("127.0.0.1") || pgUri.includes("localhost"))) {
   }
 }
 
-withSupabaseClient(
+withDatabase(
   {
-    url: supabaseUrl,
-    serviceRoleKey: supabaseKey,
+    connectionString: pgUri,
   },
-  () =>
-    withDatabase(
-      {
-        connectionString: pgUri,
-      },
-      async () => await seed(),
-    ),
+  async () => await seed(),
 );

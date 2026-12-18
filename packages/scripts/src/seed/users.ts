@@ -1,14 +1,14 @@
-import { User, useSupabaseClient } from "@nawadi/core";
+import { User, useQuery } from "@nawadi/core";
+import { schema as s } from "@nawadi/db";
 import { LOCATION_ID } from "./location.ts";
 
+// Deletes every account: the application users and the login accounts (their
+// sessions and codes go with them).
 export async function deleteUsers() {
-  const supabase = useSupabaseClient();
-  const users = await supabase.auth.admin.listUsers();
-  const userIds = users.data.users.map((user) => user.id);
+  const query = useQuery();
 
-  await Promise.all(
-    userIds.map((userId) => supabase.auth.admin.deleteUser(userId)),
-  );
+  await query.delete(s.user);
+  await query.delete(s.betterAuthUser);
 }
 
 export async function addUsers() {
