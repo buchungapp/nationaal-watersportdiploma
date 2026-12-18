@@ -7,11 +7,14 @@
     "dev": "next dev --port 3334",
     "build": "next build",
     "start": "next start",
-    "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit"
+    "typecheck": "fumadocs-mdx && next typegen && tsc --noEmit",
+    "test": "tsx --tsconfig ../../tsconfig.source-runtime.json --test \"./test/**/*.test.ts\""
   },
   "dependencies": {
+    "@nawadi/api-contract": "workspace:*",
     "fumadocs-core": "16.17.5",
     "fumadocs-mdx": "15.4.7",
+    "fumadocs-openapi": "12.5.2",
     "fumadocs-ui": "16.17.5",
     "next": "catalog:",
     "react": "catalog:",
@@ -23,7 +26,9 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "github-slugger": "2.0.0",
     "tailwindcss": "4.3.3",
+    "tsx": "4.19.4",
     "typescript": "catalog:"
   }
 }
