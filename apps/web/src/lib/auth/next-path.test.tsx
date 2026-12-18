@@ -1,0 +1,62 @@
+// cspell:ignore Aread Fexample Cexample
+import { describe, expect, it } from "vitest";
+import { safeNextPath } from "./next-path";
+
+describe("safeNextPath", () => {
+  it.each([
+    ["/profiel", "/profiel"],
+    ["/", "/"],
+    ["/secretariaat/personen?page=2", "/secretariaat/personen?page=2"],
+    [
+      "/koppelen?client_id=abc&scope=certificates%3Aread&sig=x%2By%2F",
+      "/koppelen?client_id=abc&scope=certificates%3Aread&sig=x%2By%2F",
+    ],
+    ["/profiel#diplomas", "/profiel#diplomas"],
+    ["/pad/met%20spatie", "/pad/met%20spatie"],
+    // A partner's state in the query may hold any encoded byte.
+    ["/koppelen?state=a%5Cb%0A%2F%2Fc", "/koppelen?state=a%5Cb%0A%2F%2Fc"],
+  ])("accepts the local path %j", (input, expected) => {
+    expect(safeNextPath(input)).toBe(expected);
+  });
+
+  it.each([
+    // Not a string, or empty
+    [undefined],
+    [null],
+    [["/profiel"]],
+    [""],
+    // Absolute and protocol-relative URLs
+    ["https://example.com"],
+    ["http://example.com/profiel"],
+    ["//example.com"],
+    ["//example.com/profiel"],
+    ["///example.com"],
+    ["/\\example.com"],
+    ["\\\\example.com"],
+    ["/profiel\\..\\..\\example.com"],
+    // Other schemes and relative paths
+    ["javascript:alert(1)"],
+    ["data:text/html,hi"],
+    ["profiel"],
+    ["./profiel"],
+    ["example.com"],
+    // Control characters (a tab or newline is dropped by the URL parser,
+    // which would turn "/\t/example.com" into "//example.com")
+    ["/\t/example.com"],
+    ["/\n/example.com"],
+    ["/profiel\r\nSet-Cookie: x=1"],
+    ["/profiel\u0000"],
+    ["/profiel\u007f"],
+    // Encoded variants
+    ["/%2Fexample.com"],
+    ["/%2F%2Fexample.com"],
+    ["/%5Cexample.com"],
+    ["/%09/example.com"],
+    ["%2F%2Fexample.com"],
+    ["/%E0%A4%A"],
+    // Too long
+    [`/${"a".repeat(4096)}`],
+  ])("rejects %j", (input) => {
+    expect(safeNextPath(input)).toBeNull();
+  });
+});
