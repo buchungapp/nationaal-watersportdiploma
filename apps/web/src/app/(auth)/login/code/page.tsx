@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import Logo from "~/app/_components/brand/logo";
@@ -33,6 +34,16 @@ export default async function Page(props: {
         <div>
           <OtpForm email={email} next={next} className="space-y-6" />
         </div>
+        <p className="mt-6 text-sm leading-6 text-slate-500">
+          Geen pincode ontvangen? Kijk ook in je spammap. Na een minuut kun je
+          de pincode opnieuw laten versturen.{" "}
+          <Link
+            href={next ? `/login?${new URLSearchParams({ next })}` : "/login"}
+            className="font-medium text-blue-600 hover:text-blue-500"
+          >
+            Opnieuw versturen
+          </Link>
+        </p>
       </div>
     </div>
   );

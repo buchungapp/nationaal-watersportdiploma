@@ -141,6 +141,37 @@ async function moveCodeBack(email: string, seconds: number) {
     .where(eq(s.betterAuthVerification.id, row.id));
 }
 
+test("a second code request within a minute sends nothing and keeps the code", () =>
+  withTestTransaction(async () => {
+    const email = `wacht.${randomUUID()}@example.com`;
+
+    const [first] = await requestCode(email);
+    assert.ok(first);
+    const second = await requestCode(email);
+    assert.deepStrictEqual(second, [], "no second mail inside the cooldown");
+
+    const result = await getBetterAuth().api.signInEmailOTP({
+      body: { email, otp: first },
+    });
+    assert.ok(result.token);
+  }));
+
+test("after the cooldown a request re-sends the same code", () =>
+  withTestTransaction(async () => {
+    const email = `opnieuw.${randomUUID()}@example.com`;
+
+    const [first] = await requestCode(email);
+    assert.ok(first);
+    await moveCodeBack(email, 61);
+    const [second] = await requestCode(email);
+    assert.strictEqual(second, first);
+
+    const result = await getBetterAuth().api.signInEmailOTP({
+      body: { email, otp: first },
+    });
+    assert.ok(result.token);
+  }));
+
 test("an old session is renewed, with a new cookie, by the browser's session request", () =>
   withTestTransaction(async () => {
     const email = `sessie.${randomUUID()}@example.com`;

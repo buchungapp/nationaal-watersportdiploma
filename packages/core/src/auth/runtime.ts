@@ -9,6 +9,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { useQuery } from "../contexts/query.ts";
 import { sendAuthOtpEmail } from "./email.ts";
 import { oauthProviderSettings } from "./oauth-provider.ts";
+import { createOtpCooldownHook } from "./otp-cooldown.ts";
 
 // Values from docs/designs/public-api-and-oauth-provider.md, section 4.
 
@@ -151,7 +152,13 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         otpLength: OTP_LENGTH,
         expiresIn: AUTH_OTP_EXPIRES_IN_SECONDS,
         allowedAttempts: OTP_ALLOWED_ATTEMPTS,
-        storeOTP: "hashed",
+        // A new request re-sends the code that is still valid instead of
+        // replacing it, so someone else requesting a code for your address
+        // cannot invalidate the one you are typing. Reuse needs a code that
+        // can be read back, so codes are stored encrypted with the auth
+        // secret rather than hashed.
+        resendStrategy: "reuse",
+        storeOTP: "encrypted",
       // A server-side `getSession` (pages, the proxy) can extend the session
       // in the database but cannot set the cookie, so the cookie would still
       // expire on its first date. With this, server reads only report
@@ -178,6 +185,11 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
     ],
   } satisfies BetterAuthOptions;
 }
+    hooks: {
+      before: createOtpCooldownHook({
+        expiresInSeconds: AUTH_OTP_EXPIRES_IN_SECONDS,
+      }),
+    },
 
 function createBetterAuth(query: Query) {
   return betterAuth(createBetterAuthOptions({ query }));
