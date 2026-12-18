@@ -50,7 +50,6 @@ words:
   - lpignore
   - marifonie
   - migra
-  - mintlify
   - fumadocs
   - Nacra
   - nawadi
@@ -203,7 +202,6 @@ ignorePaths:
   - pnpm-lock.yaml
   - generated/
   - apps/nwd-web/src/app/
-  - apps/docs/
   - "*.svg"
   - supabase/config.toml
   - packages/db/migrations/

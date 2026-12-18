@@ -66,8 +66,7 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
-    # Known issues: mintlify has vulnerable transitive deps (express/path-to-regexp),
-    # xlsx has no patched version available, node-forge needs upstream fix in @signpdf/signer-p12
+    # Known issues: xlsx has no patched version available, node-forge needs upstream fix in @signpdf/signer-p12
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node-pnpm
