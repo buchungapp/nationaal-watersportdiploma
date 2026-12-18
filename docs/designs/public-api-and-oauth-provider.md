@@ -820,8 +820,10 @@ row-level-security step, and M2 as well.
   - `disabledPaths`: the registration endpoint, the self-service client endpoints
     and the consent list, update and delete endpoints. Consent is managed through
     our connection, not through the library's own screens.
-  - The library's logger is off or redacting for the provider. Its exceptions can
-    carry credentials in SQL parameters.
+  - The library's logger is redacting (`auth/logger.ts`), for every instance and
+    not only with the provider on: errors are logged by class and code, never by
+    message. Its exceptions can carry credentials in SQL parameters, and the
+    login's own queries carry session tokens and login codes.
   - `resources`: one, the audience from section 4. Per-client resource enforcement
     stays on, its default.
   - `m2mAccessTokenExpiresIn: 3600`.
