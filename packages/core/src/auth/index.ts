@@ -3,6 +3,15 @@
 // public-api-and-oauth-provider.md, A2).
 export { sendAuthOtpEmail } from "./email.ts";
 export {
+  CONNECT_PAGE,
+  GRANT_CLAIM,
+  GRANT_CLAIM_CLIENT_CREDENTIALS,
+  isOAuthProviderEnabled,
+  isOAuthScope,
+  OAUTH_SCOPES,
+  type OAuthScope,
+} from "./oauth-provider.ts";
+export {
   findUserByEmail,
   getOrCreateUser,
   updateUserEmail,
@@ -18,3 +27,8 @@ export {
   resolveTrustedAuthOrigins,
   type Session,
 } from "./runtime.ts";
+export {
+  IMPERSONATION_COOKIE,
+  isImpersonating,
+  isSystemAdmin,
+} from "./staff.ts";
