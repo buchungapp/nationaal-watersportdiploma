@@ -1,5 +1,7 @@
 import type { RedisConfiguration, SupabaseConfiguration } from "@nawadi/core";
 import {
+  Api,
+  Auth,
   Certificate,
   Cohort,
   Course,
@@ -2103,6 +2105,62 @@ export const updateLocationLogos = async (
       removeLogoSquareMedia?.(),
       removeLogoCertificateMedia?.(),
     ]);
+  });
+};
+
+/**
+ * The live API connections of a location, for its settings page
+ * (docs/designs/public-api-and-oauth-provider.md, C2). Null when the OAuth
+ * provider is off or the user is not location_admin here: the page then
+ * hides the section.
+ */
+export const listApiConnectionsForLocation = cache(
+  async (locationId: string) => {
+    if (!Auth.isOAuthProviderEnabled()) return null;
+
+    return makeRequest(async () => {
+      const user = await getUserOrThrow();
+      const person = await getPrimaryPerson(user);
+
+      const isLocationAdmin = await isActiveActorTypeInLocation({
+        actorType: ["location_admin"],
+        locationId,
+        personId: person.id,
+      }).catch(() => false);
+
+      if (!isLocationAdmin) {
+        return null;
+      }
+
+      return Api.Connection.listForLocation(locationId);
+    });
+  },
+);
+
+/**
+ * Disconnects an app from a location. Any current location_admin of this
+ * location may do this, whoever connected; the connection must belong to the
+ * location. Takes effect on the app's next API request.
+ */
+export const revokeApiConnection = async (
+  locationId: string,
+  connectionId: string,
+) => {
+  return makeRequest(async () => {
+    const authUser = await getUserOrThrow();
+    const primaryPerson = await getPrimaryPerson(authUser);
+
+    await isActiveActorTypeInLocation({
+      actorType: ["location_admin"],
+      locationId,
+      personId: primaryPerson.id,
+    });
+
+    await Api.Connection.revoke({
+      id: connectionId,
+      locationId,
+      userId: authUser.authUserId,
+    });
   });
 };
 
