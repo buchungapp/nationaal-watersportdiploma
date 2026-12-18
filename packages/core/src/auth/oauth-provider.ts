@@ -10,6 +10,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import {
+  ACCESS_TOKEN_LIFETIME_SECONDS,
   AUDIENCE,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
@@ -56,9 +57,6 @@ export function isOAuthScope(value: string): value is OAuthScope {
  */
 export const GRANT_CLAIM = `${AUDIENCE}/grant`;
 export const GRANT_CLAIM_CLIENT_CREDENTIALS = "client_credentials";
-
-/** One hour: Better Auth's default, and the default at Stripe Apps and Mollie. */
-const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 3600;
 
 /**
  * Every client is owned by NWD, not by the staff member who created it.
@@ -238,8 +236,8 @@ function createOAuthProviderPlugins() {
           allowedScopes: [...OAUTH_SCOPES],
         },
       ],
-      accessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
-      m2mAccessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+      accessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
+      m2mAccessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
       // Exact https redirect addresses; http://localhost outside production
       // only, for a partner's development setup.
       allowInsecureRedirectUri: (url) =>
