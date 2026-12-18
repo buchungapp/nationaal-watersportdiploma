@@ -3,10 +3,10 @@ import { Suspense } from "react";
 import { Label } from "~/app/(dashboard)/_components/fieldset";
 import { Heading, Subheading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { canViewFinancialReport } from "~/lib/authorization";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
 import type { Dayjs } from "~/lib/dayjs";
 import dayjs from "~/lib/dayjs";
-import { getUserOrThrow } from "~/lib/nwd";
+import { getFinancialReportViewerOrNull } from "~/lib/staff-access";
 // Reuse the existing period-picker (URL/nuqs-backed). Shared, generic UI.
 import {
   DateSelector,
@@ -20,15 +20,8 @@ const fmt = (d: Dayjs) => d.format("YYYY-MM-DD");
 export default async function PenningmeesterPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getUserOrThrow();
-
-  if (!canViewFinancialReport(user.email)) {
-    return (
-      <div className="mx-auto max-w-7xl">
-        <Heading level={1}>Geen toegang</Heading>
-        <Text className="mt-2">Je hebt geen toegang tot deze pagina.</Text>
-      </div>
-    );
+  if (!(await getFinancialReportViewerOrNull())) {
+    return <NoAccess />;
   }
 
   const searchParams = await props.searchParams;
