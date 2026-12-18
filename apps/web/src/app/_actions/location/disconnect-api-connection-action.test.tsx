@@ -49,23 +49,31 @@ vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
   after: vi.fn(),
 }));
-vi.mock("@nawadi/core", () => ({
-  withSupabaseClient: (_config: unknown, job: () => Promise<unknown>) => job(),
-  Auth: { isOAuthProviderEnabled: mocks.providerEnabled },
-  Api: {
-    Connection: {
-      revoke: mocks.revoke,
-      listForLocation: mocks.listForLocation,
+vi.mock("@nawadi/core", async (importOriginal) => {
+  // The shared action client's error handling, as it is.
+  const { isDatabaseError, errorLogFields } =
+    await importOriginal<typeof import("@nawadi/core")>();
+  return {
+    isDatabaseError,
+    errorLogFields,
+    withSupabaseClient: (_config: unknown, job: () => Promise<unknown>) =>
+      job(),
+    Auth: { isOAuthProviderEnabled: mocks.providerEnabled },
+    Api: {
+      Connection: {
+        revoke: mocks.revoke,
+        listForLocation: mocks.listForLocation,
+      },
     },
-  },
-  User: {
-    fromId: mocks.fromId,
-    Person: {
-      list: mocks.listPersons,
-      listLocationsByRole: mocks.listLocationsByRole,
+    User: {
+      fromId: mocks.fromId,
+      Person: {
+        list: mocks.listPersons,
+        listLocationsByRole: mocks.listLocationsByRole,
+      },
     },
-  },
-}));
+  };
+});
 
 import { listApiConnectionsForLocation, revokeApiConnection } from "~/lib/nwd";
 import { disconnectApiConnectionAction } from "./disconnect-api-connection-action";
