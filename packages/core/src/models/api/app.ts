@@ -9,6 +9,7 @@ import { schema as s } from "@nawadi/db";
 import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { CLIENT_AUTH_METHOD } from "../../auth/oauth-provider.ts";
 import { getBetterAuth } from "../../auth/runtime.ts";
 import { useQuery, withTransaction } from "../../contexts/index.ts";
 import {
@@ -107,7 +108,7 @@ export const create = wrapCommand(
             client_credentials_scopes: input.maxScopes,
             grant_types: ["authorization_code", "client_credentials"],
             response_types: ["code"],
-            token_endpoint_auth_method: "client_secret_basic",
+            token_endpoint_auth_method: CLIENT_AUTH_METHOD,
             application_type: "web",
             require_pkce: true,
             skip_consent: false,

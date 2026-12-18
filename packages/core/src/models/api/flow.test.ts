@@ -1352,44 +1352,36 @@ test("App.update changes only the fields it is given", () =>
 
 test("the provider publishes OAuth metadata and no OpenID Connect surface", () =>
   withDb(async () => {
-    const metadata = (await getBetterAuth().api.getOAuthServerConfig()) as {
-      issuer: string;
-      grant_types_supported?: string[];
-      code_challenge_methods_supported?: string[];
-      scopes_supported?: string[];
-      registration_endpoint?: string;
-    };
-    assert.strictEqual(metadata.issuer, ISSUER);
-    assert.deepStrictEqual(metadata.grant_types_supported, [
-      "authorization_code",
-      "client_credentials",
-    ]);
-    assert.deepStrictEqual(metadata.code_challenge_methods_supported, ["S256"]);
-    assert.deepStrictEqual(metadata.scopes_supported, ALL_SCOPES);
-    assert.strictEqual(metadata.registration_endpoint, undefined);
-
-    // RFC 8414 §3.1: the same document at the origin's well-known path with
-    // the issuer's path appended, which apps/web routes to this helper.
+    // RFC 8414 §3.1: at the origin's well-known path with the issuer's path
+    // appended, which apps/web routes to this helper.
     const atRoot = await authServerMetadataResponse(
       new Request(`${BASE}/.well-known/oauth-authorization-server/api/auth`),
     );
     assert.strictEqual(atRoot.status, 200);
     assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
-    // The library's document without the endpoints the handler closes.
-    const served = { ...metadata } as Record<string, unknown>;
+    // The whole document, so a key that an upgrade adds fails here and is
+    // looked at before partners' OAuth libraries read it. Every entry is
+    // something the flow above uses or checks.
+    assert.deepStrictEqual(await atRoot.json(), {
+      issuer: ISSUER,
+      authorization_endpoint: `${ISSUER}/oauth2/authorize`,
+      token_endpoint: `${ISSUER}/oauth2/token`,
+      jwks_uri: `${ISSUER}/jwks`,
+      scopes_supported: ALL_SCOPES,
+      response_types_supported: ["code"],
+      response_modes_supported: ["query"],
+      grant_types_supported: ["authorization_code", "client_credentials"],
+      token_endpoint_auth_methods_supported: ["client_secret_basic"],
+      code_challenge_methods_supported: ["S256"],
+      authorization_response_iss_parameter_supported: true,
+    });
+
+    // Each removed entry is still in the library's own document; one that
+    // is gone no longer needs removing.
+    const library: object = await getBetterAuth().api.getOAuthServerConfig();
     for (const key of UNSERVED_METADATA_KEYS) {
-      assert.ok(key in served, `the library no longer lists ${key}`);
-      delete served[key];
+      assert.ok(key in library, `the library no longer lists ${key}`);
     }
-    const document = (await atRoot.json()) as Record<string, unknown>;
-    assert.deepStrictEqual(document, JSON.parse(JSON.stringify(served)));
-    assert.deepStrictEqual(
-      Object.keys(document).filter(
-        (key) =>
-          key.startsWith("introspection") || key.startsWith("revocation"),
-      ),
-      [],
-    );
 
     for (const path of [
       "/.well-known/openid-configuration",

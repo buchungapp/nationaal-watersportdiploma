@@ -739,8 +739,8 @@ row-level-security step, and M2 as well.
   ceiling, and a link to the API resource.
 - Metadata route in `apps/web`: RFC 8414 at
   `/.well-known/oauth-authorization-server/api/auth`, served through the plugin's
-  helper. OpenID discovery waits for "Log in with NWD". The document is the
-  library's and lists more than this design uses; see 10.3.
+  helper, with the entries for what is not offered removed; see 10.3. OpenID
+  discovery waits for "Log in with NWD".
 
 **Core** (`packages/core/src/models/api/`)
 
@@ -1229,11 +1229,18 @@ describe the built behaviour.
   `invalid_request`. A wrong secret, an unknown client or a suspended app is 401
   `invalid_client` with `WWW-Authenticate: Basic`. The token endpoint accepts only
   form bodies (a JSON body is 415).
-- **The metadata lists more than the design uses.** The library's document also
-  advertises `client_secret_post` and `private_key_jwt`, the introspection and
-  revocation endpoints (both reachable, not in `disabledPaths`), DPoP and
-  front- and back-channel logout. The guides tell partners to use only what they
-  describe.
+- **The metadata lists only what is offered.** The plugin's
+  `advertisedMetadata` narrows the client authentication methods to
+  `client_secret_basic`. The library has no option for the rest, so the route
+  removes the entries for introspection and revocation (both closed, see C1),
+  the signing algorithms for client assertions, DPoP (the API accepts bearer
+  tokens only) and front- and back-channel logout. What remains: `issuer`,
+  `authorization_endpoint`, `token_endpoint`, `jwks_uri`, `scopes_supported`,
+  `response_types_supported` (`code`), `response_modes_supported` (`query`),
+  `grant_types_supported` (the two grants), `token_endpoint_auth_methods_supported`,
+  `code_challenge_methods_supported` (`S256`) and
+  `authorization_response_iss_parameter_supported`. The flow test compares the
+  whole document, so a key an upgrade adds fails it.
 - **The token response carries `expires_at`** (seconds since the epoch) next to
   `expires_in`.
 - **Redirects back to the app carry `iss`** (RFC 9207). Declining adds

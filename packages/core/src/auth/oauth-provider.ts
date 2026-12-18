@@ -133,17 +133,39 @@ const DISABLED_PATHS = [
 ];
 
 /**
- * Discovery entries for endpoints that `DISABLED_PATHS` closes. The library
- * always lists them, so `metadata.ts` removes them.
+ * Discovery entries for what we do not offer. The library always lists them
+ * and has no option to leave them out, so `metadata.ts` removes them. An
+ * OAuth library that reads the document may otherwise pick one of them.
  */
 export const UNSERVED_METADATA_KEYS = [
+  // Endpoints that `DISABLED_PATHS` closes.
   "introspection_endpoint",
   "introspection_endpoint_auth_methods_supported",
   "introspection_endpoint_auth_signing_alg_values_supported",
   "revocation_endpoint",
   "revocation_endpoint_auth_methods_supported",
   "revocation_endpoint_auth_signing_alg_values_supported",
+  // Signing algorithms for client assertions (`private_key_jwt`). Every
+  // client authenticates with HTTP Basic, and RFC 8414 §2 asks for this
+  // entry only when a JWT-based method is listed.
+  "token_endpoint_auth_signing_alg_values_supported",
+  // DPoP (RFC 9449). The API accepts bearer tokens only and does not check a
+  // DPoP binding. cspell:ignore dpop
+  "dpop_signing_alg_values_supported",
+  // OpenID Connect logout. No OpenID Connect surface exists until "Log in
+  // with NWD" (see `DISABLED_PATHS`).
+  "backchannel_logout_supported",
+  "backchannel_logout_session_supported",
+  "frontchannel_logout_supported",
+  "frontchannel_logout_session_supported",
 ] as const;
+
+/**
+ * The one client authentication method every client is registered for, and
+ * the only one discovery lists (`advertisedMetadata`). A secret sent as form
+ * parameters (`client_secret_post`) is refused.
+ */
+export const CLIENT_AUTH_METHOD = "client_secret_basic";
 
 /** The adapter models of the jwt() and oauth-provider plugins. */
 const oauthProviderSchema = {
@@ -257,6 +279,12 @@ function createOAuthProviderPlugins() {
     oauthProvider({
       scopes: [...OAUTH_SCOPES],
       grantTypes: ["authorization_code", "client_credentials"],
+      // Discovery lists only HTTP Basic. Without this it lists every method
+      // the library supports, `client_secret_post` and `private_key_jwt`
+      // included, and the token endpoint refuses those for our clients.
+      advertisedMetadata: {
+        token_endpoint_auth_methods_supported: [CLIENT_AUTH_METHOD],
+      },
       loginPage: CONNECT_PAGE,
       consentPage: CONNECT_PAGE,
       postLogin: {
