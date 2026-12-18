@@ -71,8 +71,13 @@ const USER_ID = "00000000-0000-4000-8000-000000000001";
 const PERSON_ID = "00000000-0000-4000-8000-000000000002";
 const LOCATION_X = "00000000-0000-4000-8000-00000000000a";
 const LOCATION_Y = "00000000-0000-4000-8000-00000000000b";
-const SIGNED_QUERY =
-  "response_type=code&client_id=signed-client&scope=certificates%3Aread&exp=1&sig=abc";
+const SIGNED_QUERY = new URLSearchParams({
+  response_type: "code",
+  client_id: "signed-client",
+  scope: "certificates:read",
+  exp: "1",
+  sig: "abc",
+}).toString();
 const CODE_REDIRECT = "https://partner.example/callback?code=c0de&state=s";
 const DENIED_REDIRECT =
   "https://partner.example/callback?error=access_denied&state=s";
@@ -267,7 +272,7 @@ describe("approveConnectAction (Toestaan)", () => {
 
     const outcome = await run(() =>
       approveConnectAction({
-        oauthQuery: SIGNED_QUERY.replace("certificates%3Aread", "everything"),
+        oauthQuery: SIGNED_QUERY.replace("sig=abc", "sig=forged"),
         locationId: LOCATION_X,
       }),
     );
