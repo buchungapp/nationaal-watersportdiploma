@@ -22,6 +22,7 @@ import {
   GRANT_CLAIM,
   OAUTH_SCOPES,
   runAsConnectApproval,
+  UNSERVED_METADATA_KEYS,
 } from "../../auth/oauth-provider.ts";
 import { getBetterAuth } from "../../auth/runtime.ts";
 import { useQuery, withDatabase } from "../../contexts/index.ts";
@@ -1021,6 +1022,64 @@ test("a disconnect is one transaction: if removing the consent fails, the connec
     assert.deepStrictEqual(again.revokedAt, revoked.revokedAt);
   }));
 
+test("the auth handler answers 404 for the provider routes the flow does not use over HTTP", () =>
+  withDb(async () => {
+    // Each with credentials or a session a real caller would send, so a 404
+    // is the closed route and not a refusal for missing input.
+    const started = await startConnect(fixtures.admin1);
+    const token = (await (await clientCredentials(fixtures.app)).json()) as {
+      access_token: string;
+    };
+    const closed: Array<[string, Parameters<typeof call>[1]]> = [
+      [
+        "/oauth2/introspect",
+        { headers: basic(fixtures.app), form: { token: token.access_token } },
+      ],
+      [
+        "/oauth2/revoke",
+        { headers: basic(fixtures.app), form: { token: token.access_token } },
+      ],
+      [
+        "/oauth2/continue",
+        {
+          headers: fixtures.admin1.headers,
+          json: { postLogin: true, oauth_query: started.oauthQuery },
+        },
+      ],
+      [
+        "/oauth2/consent",
+        {
+          headers: fixtures.admin1.headers,
+          json: { accept: true, oauth_query: started.oauthQuery },
+        },
+      ],
+      [
+        "/oauth2/par",
+        {
+          headers: basic(fixtures.app),
+          form: authorizeQuery(fixtures.app, pkce().challenge),
+        },
+      ],
+      ["/.well-known/oauth-authorization-server", {}],
+    ];
+    for (const [path, init] of closed) {
+      const response = await call(path, init);
+      assert.strictEqual(response.status, 404, path);
+      // A trailing slash is the same path.
+      const slashed = await call(`${path}/`, init);
+      assert.strictEqual(slashed.status, 404, `${path}/`);
+    }
+
+    // The flow itself, which calls continue and consent in-process, still
+    // ends with a token for the connection.
+    const location = await createLocation("closed-routes");
+    const connected = await connect(fixtures.admin1, location);
+    const exchanged = await exchangeCode(connected.code, connected.verifier);
+    assert.strictEqual(exchanged.status, 200);
+    const body = (await exchanged.json()) as { connection_id?: string };
+    assert.strictEqual(body.connection_id, connected.connectionId);
+  }));
+
 test("9. deleting the approving user leaves the connection in place", () =>
   withDb(async () => {
     const query = useQuery();
@@ -1175,9 +1234,20 @@ test("the provider publishes OAuth metadata and no OpenID Connect surface", () =
     );
     assert.strictEqual(atRoot.status, 200);
     assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
+    // The library's document without the endpoints the handler closes.
+    const served = { ...metadata } as Record<string, unknown>;
+    for (const key of UNSERVED_METADATA_KEYS) {
+      assert.ok(key in served, `the library no longer lists ${key}`);
+      delete served[key];
+    }
+    const document = (await atRoot.json()) as Record<string, unknown>;
+    assert.deepStrictEqual(document, JSON.parse(JSON.stringify(served)));
     assert.deepStrictEqual(
-      await atRoot.json(),
-      JSON.parse(JSON.stringify(metadata)),
+      Object.keys(document).filter(
+        (key) =>
+          key.startsWith("introspection") || key.startsWith("revocation"),
+      ),
+      [],
     );
 
     for (const path of [

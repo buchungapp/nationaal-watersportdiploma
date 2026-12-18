@@ -113,7 +113,36 @@ const DISABLED_PATHS = [
   // The jwt() plugin's session-to-JWT endpoint. Tokens come from
   // /oauth2/token only.
   "/token",
+  // Token introspection and revocation. The API verifies its self-contained
+  // tokens against the published keys and never asks the provider; such a
+  // token cannot be revoked one by one (the API checks the app and the
+  // connection on every request instead).
+  "/oauth2/introspect",
+  "/oauth2/revoke",
+  // The approve and deny steps. Only the connect page's actions call them,
+  // in-process (models/api/connect.ts), with the approval context set.
+  "/oauth2/continue",
+  "/oauth2/consent",
+  // Pushed authorization requests (RFC 9126): not offered.
+  "/oauth2/par",
+  // The library's own copy of the discovery document under the base path.
+  // It is served at the site root (metadata.ts), where RFC 8414 §3.1 places
+  // it, without the endpoints closed here.
+  "/.well-known/oauth-authorization-server",
 ];
+
+/**
+ * Discovery entries for endpoints that `DISABLED_PATHS` closes. The library
+ * always lists them, so `metadata.ts` removes them.
+ */
+export const UNSERVED_METADATA_KEYS = [
+  "introspection_endpoint",
+  "introspection_endpoint_auth_methods_supported",
+  "introspection_endpoint_auth_signing_alg_values_supported",
+  "revocation_endpoint",
+  "revocation_endpoint_auth_methods_supported",
+  "revocation_endpoint_auth_signing_alg_values_supported",
+] as const;
 
 /** The adapter models of the jwt() and oauth-provider plugins. */
 const oauthProviderSchema = {

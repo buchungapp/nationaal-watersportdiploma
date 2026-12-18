@@ -92,20 +92,35 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
 
       const auth = getBetterAuth();
       assert.strictEqual(typeof auth.api.oauth2Continue, "function");
-      const metadata = await request(
+      // Not under the issuer path: RFC 8414's address at the host root
+      // (/.well-known/oauth-authorization-server/api/auth) is a route in
+      // apps/web that uses the plugin's helper.
+      const underIssuer = await request(
         "GET",
         "/.well-known/oauth-authorization-server",
       );
-      // Under the issuer path. RFC 8414's address at the host root
-      // (/.well-known/oauth-authorization-server/api/auth) is a route in
-      // apps/web that uses the plugin's helper.
+      assert.strictEqual(underIssuer.status, 404);
+      const metadata = await authServerMetadataResponse(
+        new Request(
+          "http://localhost:3000/.well-known/oauth-authorization-server/api/auth",
+        ),
+      );
       assert.strictEqual(metadata.status, 200);
       assert.strictEqual(
         ((await metadata.json()) as { issuer: string }).issuer,
         "http://localhost:3000/api/auth",
       );
-      const register = await request("POST", "/oauth2/register");
-      assert.strictEqual(register.status, 404);
+      for (const path of [
+        "/oauth2/register",
+        "/oauth2/introspect",
+        "/oauth2/revoke",
+        "/oauth2/continue",
+        "/oauth2/consent",
+        "/oauth2/par",
+      ]) {
+        const response = await request("POST", path);
+        assert.strictEqual(response.status, 404, path);
+      }
     } finally {
       delete process.env.OAUTH_PROVIDER_ENABLED;
     }

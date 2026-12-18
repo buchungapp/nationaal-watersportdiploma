@@ -6,12 +6,16 @@
 
 import { oauthProviderAuthServerMetadata } from "@better-auth/oauth-provider";
 
-import { isOAuthProviderEnabled } from "./oauth-provider.ts";
+import {
+  isOAuthProviderEnabled,
+  UNSERVED_METADATA_KEYS,
+} from "./oauth-provider.ts";
 import { getBetterAuth } from "./runtime.ts";
 
 /**
  * The metadata document, through the library's helper for an issuer with a
- * base path; 404 with the provider off.
+ * base path, without the endpoints the auth handler does not serve
+ * (introspection and revocation); 404 with the provider off.
  */
 export async function authServerMetadataResponse(
   request: Request,
@@ -19,5 +23,13 @@ export async function authServerMetadataResponse(
   if (!isOAuthProviderEnabled()) {
     return new Response(null, { status: 404 });
   }
-  return oauthProviderAuthServerMetadata(getBetterAuth())(request);
+  const response = await oauthProviderAuthServerMetadata(getBetterAuth())(
+    request,
+  );
+  const document = (await response.json()) as Record<string, unknown>;
+  for (const key of UNSERVED_METADATA_KEYS) delete document[key];
+  return new Response(JSON.stringify(document), {
+    status: response.status,
+    headers: response.headers,
+  });
 }
