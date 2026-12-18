@@ -132,7 +132,8 @@ test("the web app's mount loads the runtime only through a dynamic import", asyn
   ]);
   const source = await readFile(route, "utf8");
   assert.match(source, /await import\("@nawadi\/api"\)/);
-  assert.match(source, /export const runtime = "nodejs"/);
+  // Node.js is the default runtime; Edge would have to be asked for.
+  assert.doesNotMatch(source, /export const runtime/);
   const fallback = path.join(
     repository,
     "apps/web/src/app/api/api-host-fallback/route.ts",

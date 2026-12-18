@@ -4,7 +4,10 @@ import { after } from "next/server";
 // The mount of API v1. `@nawadi/api/mount` imports nothing but the
 // contract's constants; the runtime (Effect, core, the database, Redis) is
 // imported only once the switch is on and a request arrives.
-export const runtime = "nodejs";
+//
+// It runs on the Node.js runtime, the default for route handlers. The
+// segment config `export const runtime = "nodejs"` cannot be stated here:
+// Next refuses it while `experimental.useCache` is on.
 
 const handler = createApiMount({
   enabled: () => apiEnabled(process.env),
