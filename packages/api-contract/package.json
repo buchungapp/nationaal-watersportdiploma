@@ -1,0 +1,44 @@
+{
+  "name": "@nawadi/api-contract",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Public contract of the NWD API v1: endpoints, schemas, errors, scopes and the OpenAPI document.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/main.ts",
+      "default": "./src/main.ts"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:buchungapp/nationaal-watersportdiploma.git"
+  },
+  "scripts": {
+    "prepack": "tsc --build",
+    "build": "tsc --build",
+    "dev": "tsc --noEmit --watch",
+    "watch": "tsc --noEmit --watch",
+    "clean": "rm -rf out && tsc --build --clean",
+    "test": "tsx --tsconfig ../../tsconfig.source-runtime.json --test \"./src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit",
+    "openapi:generate": "tsx --tsconfig ../../tsconfig.source-runtime.json ./src/generate-openapi.ts && biome format --write openapi.json",
+    "check:effect-diagnostics": "effect-language-service diagnostics --project tsconfig.json --severity error"
+  },
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/buchungapp/nationaal-watersportdiploma/issues"
+  },
+  "keywords": [],
+  "dependencies": {
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/language-service": "catalog:",
+    "@tsconfig/node22": "catalog:",
+    "@types/node": "catalog:",
+    "tsx": "4.19.4",
+    "typescript": "catalog:"
+  }
+}
