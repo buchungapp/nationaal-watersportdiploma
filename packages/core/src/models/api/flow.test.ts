@@ -1154,6 +1154,73 @@ test("the auth handler answers 404 for the provider routes the flow does not use
     assert.strictEqual(body.connection_id, connected.connectionId);
   }));
 
+test("prompt and max_age end in a defined state: login and max_age are refused, none is answered, consent asks again", () =>
+  withDb(async () => {
+    const authorizeAs = (overrides: Record<string, string>) => {
+      const query = authorizeQuery(fixtures.app, pkce().challenge, overrides);
+      return call("/oauth2/authorize", {
+        headers: browser(fixtures.admin2.headers),
+        query,
+      }).then((response) => ({ response, state: query.state }));
+    };
+    const expectRefused = async (
+      overrides: Record<string, string>,
+      error: string,
+    ) => {
+      const { response, state } = await authorizeAs(overrides);
+      assert.strictEqual(response.status, 302, JSON.stringify(overrides));
+      const target = location(response);
+      assert.strictEqual(
+        `${target.origin}${target.pathname}`,
+        REDIRECT_URI,
+        JSON.stringify(overrides),
+      );
+      assert.strictEqual(
+        target.searchParams.get("error"),
+        error,
+        JSON.stringify(overrides),
+      );
+      assert.strictEqual(target.searchParams.get("state"), state);
+      assert.strictEqual(target.searchParams.get("code"), null);
+    };
+
+    // A signed-in admin is sent back to the app at once, not to /koppelen.
+    await expectRefused({ prompt: "login" }, "login_required");
+    await expectRefused({ prompt: "login consent" }, "login_required");
+    await expectRefused({ prompt: "create" }, "login_required");
+    await expectRefused({ max_age: "3600" }, "login_required");
+    await expectRefused({ max_age: "0" }, "login_required");
+
+    // prompt=none: the connect page is always needed, so no code without
+    // interaction.
+    await expectRefused({ prompt: "none" }, "interaction_required");
+
+    // prompt=consent: the connect page, and approving there gives a code.
+    const { response } = await authorizeAs({ prompt: "consent" });
+    assert.strictEqual(response.status, 302);
+    const next = location(response);
+    assert.strictEqual(next.pathname, "/koppelen");
+    const approved = await approveConnectRequest({
+      headers: fixtures.admin2.headers,
+      oauthQuery: next.search.slice(1),
+      locationId: fixtures.locationA,
+      displayName: fixtures.admin2.name,
+    });
+    assert.ok(new URL(approved.url).searchParams.get("code"));
+
+    // Without a session: refused at once as well, before the login page.
+    const anonymous = await call("/oauth2/authorize", {
+      headers: browser(),
+      query: authorizeQuery(fixtures.app, pkce().challenge, {
+        prompt: "login",
+      }),
+    });
+    assert.strictEqual(
+      location(anonymous).searchParams.get("error"),
+      "login_required",
+    );
+  }));
+
 test("9. deleting the approving user leaves the connection in place", () =>
   withDb(async () => {
     const query = useQuery();
