@@ -138,7 +138,7 @@ export default function ConnectionsSection({
               />
             </div>
             <DescriptionList className="mt-4">
-              <DescriptionTerm>Kan inzien</DescriptionTerm>
+              <DescriptionTerm>Toegang</DescriptionTerm>
               <DescriptionDetails>
                 <ul>
                   {connection.scopes.map((scope) => (

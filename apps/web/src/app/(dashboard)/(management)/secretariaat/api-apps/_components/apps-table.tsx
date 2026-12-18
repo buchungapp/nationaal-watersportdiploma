@@ -1,5 +1,6 @@
 "use client";
 
+import { EllipsisHorizontalIcon } from "@heroicons/react/16/solid";
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +18,13 @@ import {
 } from "~/app/(dashboard)/_components/alert";
 import { Badge } from "~/app/(dashboard)/_components/badge";
 import { Button } from "~/app/(dashboard)/_components/button";
+import {
+  Dropdown,
+  DropdownButton,
+  DropdownItem,
+  DropdownLabel,
+  DropdownMenu,
+} from "~/app/(dashboard)/_components/dropdown";
 import {
   Table,
   TableBody,
@@ -58,24 +66,26 @@ function RowActions({
   });
 
   return (
-    <div className="flex justify-end gap-2">
-      {app.suspendedAt ? (
-        <Button
-          outline
-          disabled={resume.isPending}
-          onClick={() => resume.execute({ id: app.id })}
-        >
-          {resume.isPending ? <Spinner /> : null}
-          Hervatten
-        </Button>
-      ) : (
-        <Button outline onClick={() => onConfirm({ kind: "suspend", app })}>
-          Opschorten
-        </Button>
-      )}
-      <Button outline onClick={() => onConfirm({ kind: "rotate", app })}>
-        Nieuwe secret
-      </Button>
+    <div className="-mx-3 -my-1.5 sm:-mx-2.5">
+      <Dropdown>
+        <DropdownButton plain aria-label={`Acties voor ${app.name}`}>
+          {resume.isPending ? <Spinner /> : <EllipsisHorizontalIcon />}
+        </DropdownButton>
+        <DropdownMenu anchor="bottom end">
+          {app.suspendedAt ? (
+            <DropdownItem onClick={() => resume.execute({ id: app.id })}>
+              <DropdownLabel>Hervatten</DropdownLabel>
+            </DropdownItem>
+          ) : (
+            <DropdownItem onClick={() => onConfirm({ kind: "suspend", app })}>
+              <DropdownLabel>Opschorten</DropdownLabel>
+            </DropdownItem>
+          )}
+          <DropdownItem onClick={() => onConfirm({ kind: "rotate", app })}>
+            <DropdownLabel>Nieuwe secret</DropdownLabel>
+          </DropdownItem>
+        </DropdownMenu>
+      </Dropdown>
     </div>
   );
 }
@@ -123,7 +133,7 @@ export default function AppsTable({ apps }: { apps: ApiAppRow[] }) {
             <TableHeader>Rechten</TableHeader>
             <TableHeader>Koppelingen</TableHeader>
             <TableHeader>Status</TableHeader>
-            <TableHeader>
+            <TableHeader className="relative w-0">
               <span className="sr-only">Acties</span>
             </TableHeader>
           </TableRow>
@@ -142,11 +152,13 @@ export default function AppsTable({ apps }: { apps: ApiAppRow[] }) {
                 <div className="text-zinc-500">{app.contactEmail ?? ""}</div>
               </TableCell>
               <TableCell>
-                <ul>
+                <div className="flex flex-wrap gap-1">
                   {app.maxScopes.map((scope) => (
-                    <li key={scope}>{scopeLabel(scope)}</li>
+                    <Badge key={scope} color="zinc" title={scopeLabel(scope)}>
+                      {scope}
+                    </Badge>
                   ))}
-                </ul>
+                </div>
               </TableCell>
               <TableCell>{app.liveConnections}</TableCell>
               <TableCell>
