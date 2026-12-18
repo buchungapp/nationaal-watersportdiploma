@@ -712,9 +712,27 @@ row-level-security step, and M2 as well.
     `AsyncLocalStorage` entry, and throws when the entry is missing. On the first
     authorize call the library redirects to our page before it asks for a reference,
     so throwing is safe there.
-  - `disabledPaths`: the registration endpoint, the self-service client endpoints
-    and the consent list, update and delete endpoints. Consent is managed through
-    our connection, not through the library's own screens.
+  - `disabledPaths` (the HTTP handler answers 404; server code still calls what
+    it needs through `auth.api`): the registration endpoint, the self-service
+    client endpoints and the consent list, update and delete endpoints, because
+    consent is managed through our connection, not through the library's own
+    screens; the OpenID Connect userinfo and end-session endpoints and the jwt()
+    plugin's `/token`; introspection and revocation (the API verifies its
+    self-contained tokens against the published keys and never asks the
+    provider); the continue and consent steps, which only the connect page's
+    actions call, in-process; pushed authorization requests; and the library's
+    own copy of the discovery document under the base path, which the root
+    route below replaces.
+  - `beforeAuthorization`: a request with `prompt=login`, `prompt=create` or
+    `max_age` is refused back to the app with `login_required` (OIDC Core
+    §3.1.2.1) before the user is sent anywhere. The connect page cannot force a
+    new sign-in: after approving, the library would send the admin to log in
+    again, round and round. `prompt=none` ends with the library's
+    `interaction_required`, because the connect page is always needed.
+  - `advertisedMetadata.token_endpoint_auth_methods_supported`:
+    `client_secret_basic` only (see the metadata route below).
+  - `codeExpiresIn` and `rateLimit` for the token and authorize endpoints: set
+    to the values in section 4, which were the library's defaults.
   - The library's logger is redacting (`auth/logger.ts`), for every instance and
     not only with the provider on: errors are logged by class and code, never by
     message. Its exceptions can carry credentials in SQL parameters, and the
@@ -735,6 +753,12 @@ row-level-security step, and M2 as well.
     credentials grant, adds the claim `<audience>/grant` with the value
     `client_credentials`. The API requires it (C3).
   - Dynamic client registration stays off.
+- `onAPIError.throw: true`, with the web app's `/api/auth` route calling
+  `handleAuthRequest`: an error that is not an `APIError` (a database error, a
+  bug) is thrown out of the handler and logged by class and code only, then
+  answered with an empty 500. Without it the router prints the whole error, and
+  a database error's message carries the query's bind values. `APIError`s are
+  answered by the router as before.
 - `getBetterAuth()` hands out an instance bound to the database handle it is given,
   including a transaction handle. That is what lets the approve action run the
   connection write and the library's consent write in one transaction.
@@ -760,7 +784,10 @@ row-level-security step, and M2 as well.
   the live connection for that app and location with its scopes replaced, or creates
   one. `connected_by` keeps the first person.
 - `Connection.revoke({ id, locationId, userId })`: the connection must belong to
-  that location.
+  that location. It is marked revoked and the library's consents for it are
+  removed in one transaction, so a code issued for it can no longer be
+  exchanged and a failure leaves the connection live. Revoking an already
+  revoked connection changes nothing and succeeds, so a retry succeeds.
 - `Connection.listForLocation(locationId)`.
 - `Connection.resolve({ id, oauthClientId })`: the one query the API runs per
   request. Returns the connection with its app and whether the location still
@@ -1247,6 +1274,18 @@ describe the built behaviour.
   `code_challenge_methods_supported` (`S256`) and
   `authorization_response_iss_parameter_supported`. The flow test compares the
   whole document, so a key an upgrade adds fails it.
+- **More provider routes are closed than C1 first listed**: introspection,
+  revocation, the continue and consent steps, pushed authorization requests and
+  the library's own discovery document under the base path. C1 lists them and
+  why. Partners cannot revoke a token; it expires after an hour, and the
+  per-request check on the app and the connection ends access at once.
+- **A request for a new sign-in is refused** with `login_required`
+  (`prompt=login`, `prompt=create`, `max_age`); `prompt=none` ends with
+  `interaction_required`. The Connect guide lists both.
+- **Unexpected errors in the auth handler** are thrown to `handleAuthRequest`
+  (`onAPIError.throw`), logged by class and code and answered with an empty
+  500. Better Auth's own log lines go through a redacting logger on every
+  instance, with or without the provider.
 - **The token response carries `expires_at`** (seconds since the epoch) next to
   `expires_in`.
 - **Redirects back to the app carry `iss`** (RFC 9207). Declining adds
@@ -1325,13 +1364,15 @@ Files that several packages touch, and who goes first:
 Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
 connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`.
 
-**Alerts.** Each is one JSON line in the function logs, matched on `event`:
+**Alerts.** Each is one line in the function logs. The JSON lines are matched on
+`event`; the auth handler's line, which is not JSON, on its text:
 
-| `event` | Written by | Means |
+| `event` or text | Written by | Means |
 | --- | --- | --- |
 | `auth_otp_email_failed` | `packages/core/src/auth/email.ts`, error level | A login code email could not be sent. The user still sees success and waits for a code that never comes |
 | `limiter_degraded` | `packages/api/src/limiter.ts`, warning level, `component: "api-v1"`, `reason: "timeout"` or `"store_error"` | Redis did not answer; the API counts per instance, which is close to no limit. At most once a minute per instance |
 | `api_internal_error` | `packages/api/src/pipeline.ts`, error level | A 500 from the API |
+| `[Better Auth] request failed` | `handleAuthRequest` in `packages/core/src/auth/runtime.ts`, error level, followed by the error's class and, for a database error, its SQLSTATE `code` | A 500 from `/api/auth`: login, connect or the token endpoint. With `code` the database failed; without it, look for a bug. Never carries the error's message |
 
 **Rotating `BETTER_AUTH_SECRET`.** Never change it on its own. The private signing
 keys in `better_auth.jwks` are stored encrypted with it, and the jwt() plugin keeps
