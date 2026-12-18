@@ -41,7 +41,7 @@ const row: CertificateExportRow = {
 test("maps the exact certificate resource in field order", () => {
   const expected = {
     id: row.id,
-    issuedAt: "2026-04-04T13:10:27.453Z",
+    issuedAt: "2026-04-04T13:10:27.453286Z",
     title: "Kielboot Niveau 1",
     location: {
       id: row.location.id,
@@ -201,6 +201,35 @@ test("rejects missing and malformed options and accepts help", () => {
     () =>
       parseExportOptions([...requiredOptions, "--issued-before", "2026-12-16"]),
     /must be earlier/,
+  );
+  // PostgreSQL would round a bound finer than microseconds.
+  assert.throws(
+    () =>
+      parseExportOptions([
+        ...requiredOptions,
+        "--issued-before",
+        "2026-12-18T10:00:00.1234564Z",
+      ]),
+    /microseconds/,
+  );
+  assert.equal(
+    parseExportOptions([
+      ...requiredOptions,
+      "--issued-before",
+      "2026-12-18T10:00:00.1230000Z",
+    ]).issuedBefore,
+    "2026-12-18T10:00:00.123Z",
+  );
+});
+
+test("keeps six fractional digits in issuedAt", () => {
+  assert.equal(
+    mapCertificate({ ...row, issuedAt: "2026-04-04 15:10:27+02" }).issuedAt,
+    "2026-04-04T13:10:27.000000Z",
+  );
+  assert.equal(
+    mapCertificate({ ...row, issuedAt: "2026-04-04 15:10:27.45+02" }).issuedAt,
+    "2026-04-04T13:10:27.450000Z",
   );
 });
 
