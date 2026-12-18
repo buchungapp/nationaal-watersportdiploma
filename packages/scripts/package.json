@@ -19,6 +19,7 @@
     "jachtzeilen:catalog-snapshot": "tsx --tsconfig ../../tsconfig.source-runtime.json src/manage-jachtzeilen-catalog-snapshot.ts"
   },
   "dependencies": {
+    "@nawadi/api-contract": "workspace:^",
     "@nawadi/core": "workspace:^",
     "@nawadi/db": "workspace:^",
     "@nawadi/lib": "workspace:^",
@@ -28,6 +29,7 @@
     "dotenv": "17.2.3",
     "drizzle-orm": "catalog:",
     "drizzle-toolbelt": "1.2.0",
+    "effect": "catalog:",
     "google-auth-library": "10.5.0",
     "googleapis": "171.1.0",
     "inquirer": "9.3.7",

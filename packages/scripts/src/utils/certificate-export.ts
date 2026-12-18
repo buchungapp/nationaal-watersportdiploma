@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { CertificateWithHolder } from "@nawadi/api-contract";
+import { Certificate, useTransaction } from "@nawadi/core";
 import { schema as s, type Transaction } from "@nawadi/db";
 import {
   and,
@@ -15,64 +17,28 @@ import {
   isNotNull,
   isNull,
   lt,
-  lte,
   or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
+import { Exit, Schema, SchemaIssue } from "effect";
 import { z } from "zod";
 
-const uuid = z.string().uuid();
-const nonEmptyString = z.string().refine((value) => value.trim().length > 0);
 const date = z.string().date();
 const dateTime = z.string().datetime({ offset: true });
-const titledResource = z
-  .object({
-    handle: nonEmptyString,
-    title: nonEmptyString,
-  })
-  .strict();
 
-export const certificateResourceSchema = z
-  .object({
-    id: uuid,
-    issuedAt: z.string().datetime(),
-    title: nonEmptyString,
-    location: z
-      .object({ id: uuid, handle: nonEmptyString, name: nonEmptyString })
-      .strict(),
-    course: titledResource,
-    degree: titledResource.extend({ rank: z.number().int() }),
-    discipline: titledResource,
-    gearType: titledResource,
-    ageGroup: titledResource.nullable(),
-    holder: z
-      .object({
-        id: uuid,
-        firstName: z.string(),
-        lastNamePrefix: nonEmptyString.nullable(),
-        lastName: nonEmptyString.nullable(),
-        dateOfBirth: date.nullable(),
-      })
-      .strict(),
-    number: z.string().length(10),
-  })
-  .strict();
+/**
+ * Certificates read per query. Certificate.listIssued's largest page: a
+ * large school's season is one or two queries, and one page stays small in
+ * memory. Every page is read in the same snapshot.
+ */
+export const EXPORT_PAGE_SIZE = Certificate.LIST_ISSUED_MAX_LIMIT;
 
 export class CertificateExportError extends Error {}
 
 function utcTimestamp(value: string) {
   const parsed = new Date(value);
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-}
-
-// Output keeps the stored microseconds, always as six digits, so the text
-// sorts like the instants. parseDate relies on utcTimestamp's millisecond shape.
-function utcTimestampWithMicros(value: string) {
-  const utc = utcTimestamp(value);
-  if (!utc) return null;
-  const micros = /\.(\d{1,6})/.exec(value)?.[1]?.padEnd(6, "0") ?? "000000";
-  return `${utc.slice(0, 19)}.${micros}Z`;
 }
 
 function parseDate(value: string, option: string) {
@@ -240,72 +206,45 @@ export async function guardOutputPath(output: string, root = repositoryRoot) {
   return canonical;
 }
 
-export type CertificateExportRow = Awaited<
-  ReturnType<typeof queryCertificateExport>
->["rows"][number];
+const decodeCertificate = Schema.decodeUnknownExit(CertificateWithHolder, {
+  onExcessProperty: "error",
+});
+const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
-function nullableText(value: string | null) {
-  return value?.trim() || null;
+/**
+ * Validates one item against the contract's full variant, the one definition
+ * of the certificate resource. The error names the certificate id and the
+ * field path only: issue messages can repeat private values.
+ */
+export function validateCertificate(item: Certificate.IssuedCertificate) {
+  const result = decodeCertificate(item);
+  if (Exit.isSuccess(result)) return result.value;
+  const id = Schema.is(CertificateWithHolder.fields.id)(item.id)
+    ? item.id
+    : "(invalid UUID)";
+  const issue = Exit.findErrorOption(result);
+  const first =
+    issue._tag === "Some"
+      ? formatIssues(issue.value.issue).issues[0]
+      : undefined;
+  const field =
+    first?.path
+      ?.map((segment) =>
+        String(typeof segment === "object" ? segment.key : segment),
+      )
+      .join(".") || "(resource)";
+  throw new CertificateExportError(
+    `Certificate ${id} failed validation at ${field}.`,
+  );
 }
 
-function withTitle({
-  handle,
-  title,
-}: {
-  handle: string;
-  title: string | null;
-}) {
-  return { handle, title: nullableText(title) ?? handle };
-}
-
-export function mapCertificate(row: CertificateExportRow) {
-  const course = withTitle(row.course);
-  const degree = { ...withTitle(row.degree), rank: row.degree.rank };
-  const result = certificateResourceSchema.safeParse({
-    id: row.id,
-    issuedAt:
-      row.issuedAt === null ? null : utcTimestampWithMicros(row.issuedAt),
-    title: `${course.title} ${degree.title}`,
-    location: {
-      id: row.location.id,
-      handle: row.location.handle,
-      name: nullableText(row.location.name) ?? row.location.handle,
-    },
-    course,
-    degree,
-    discipline: withTitle(row.discipline),
-    gearType: withTitle(row.gearType),
-    // A course without an age category has no joined row.
-    ageGroup: row.ageGroup?.handle ? withTitle(row.ageGroup) : null,
-    holder: {
-      id: row.holder.id,
-      firstName: row.holder.firstName.trim(),
-      lastNamePrefix: nullableText(row.holder.lastNamePrefix),
-      lastName: nullableText(row.holder.lastName),
-      dateOfBirth: nullableText(row.holder.dateOfBirth),
-    },
-    number: row.number,
-  });
-  if (!result.success) {
-    const id = uuid.safeParse(row.id).success ? row.id : "(invalid UUID)";
-    const field = result.error.issues[0]?.path.join(".") || "(resource)";
-    throw new CertificateExportError(
-      `Certificate ${id} failed validation at ${field}.`,
-    );
-  }
-  return result.data;
-}
-
-export function getCoursesWithMultipleAgeGroups(rows: CertificateExportRow[]) {
-  return [
-    ...new Set(
-      rows
-        .filter((row) => (row.ageGroup?.count ?? 0) > 1)
-        .map((row) => row.course.handle),
-    ),
-  ].sort();
-}
-
+/**
+ * Reads the export inside the caller's transaction: validates the location
+ * handles, counts the certificates the visibility rule leaves out, reads
+ * every page of Certificate.listIssued, and finds courses with more than one
+ * age group. Run it in one read-only repeatable-read transaction, started
+ * with core's withTransaction so listIssued reads the same snapshot.
+ */
 export async function queryCertificateExport(
   tx: Transaction,
   {
@@ -318,6 +257,12 @@ export async function queryCertificateExport(
     issuedBefore: string;
   },
 ) {
+  if (useTransaction() !== tx) {
+    throw new CertificateExportError(
+      "The export must run inside core's transaction context.",
+    );
+  }
+
   const requestedLocations = await tx
     .select({
       id: s.location.id,
@@ -336,24 +281,28 @@ export async function queryCertificateExport(
       `Unknown location handles: ${unknown.map((handle) => JSON.stringify(handle)).join(", ")}.`,
     );
   }
-
-  const inWindow = and(
-    inArray(
-      s.certificate.locationId,
-      requestedLocations.map(({ id }) => id),
-    ),
-    isNull(s.certificate.deletedAt),
-    isNotNull(s.certificate.issuedAt),
-    gte(s.certificate.issuedAt, issuedAfter),
-    lt(s.certificate.issuedAt, issuedBefore),
+  const [firstLocationId, ...otherLocationIds] = requestedLocations.map(
+    ({ id }) => id,
   );
+  if (firstLocationId === undefined) {
+    throw new CertificateExportError("At least one location is required.");
+  }
+  const locationIds: [string, ...string[]] = [
+    firstLocationId,
+    ...otherLocationIds,
+  ];
+
   const now = sql`now()`;
   const exclusions = await tx
     .select({ locationId: s.certificate.locationId, count: count() })
     .from(s.certificate)
     .where(
       and(
-        inWindow,
+        inArray(s.certificate.locationId, locationIds),
+        isNull(s.certificate.deletedAt),
+        isNotNull(s.certificate.issuedAt),
+        gte(s.certificate.issuedAt, issuedAfter),
+        lt(s.certificate.issuedAt, issuedBefore),
         or(
           isNull(s.certificate.visibleFrom),
           gt(s.certificate.visibleFrom, now),
@@ -362,16 +311,47 @@ export async function queryCertificateExport(
     )
     .groupBy(s.certificate.locationId);
 
+  const items = [];
+  let after: Certificate.IssuedCertificateKey | undefined;
+  do {
+    const page = await Certificate.listIssued({
+      locationIds,
+      issuedAfter,
+      issuedBefore,
+      after,
+      limit: EXPORT_PAGE_SIZE,
+    });
+    items.push(...page.items.map(validateCertificate));
+    after = page.nextAfter ?? undefined;
+  } while (after);
+
+  const coursesWithMultipleAgeGroups = await queryCoursesWithMultipleAgeGroups(
+    tx,
+    [...new Set(items.map(({ course }) => course.handle))],
+  );
+
+  return {
+    items,
+    locations: requestedLocations,
+    exclusions,
+    coursesWithMultipleAgeGroups,
+  };
+}
+
+/**
+ * The given courses that have more than one age group. The resource carries
+ * the first by weight; the export warns about the others.
+ */
+async function queryCoursesWithMultipleAgeGroups(
+  tx: Transaction,
+  courseHandles: string[],
+) {
+  if (!courseHandles.length) return [];
   const parentCategory = alias(s.category, "parent_category");
-  const ageGroup = tx
-    .select({
-      handle: s.category.handle,
-      title: s.category.title,
-      count: sql<number>`count(*) over ()`
-        .mapWith(Number)
-        .as("age_group_count"),
-    })
-    .from(s.courseCategory)
+  const rows = await tx
+    .select({ handle: s.course.handle })
+    .from(s.course)
+    .innerJoin(s.courseCategory, eq(s.courseCategory.courseId, s.course.id))
     .innerJoin(s.category, eq(s.category.id, s.courseCategory.categoryId))
     .innerJoin(
       parentCategory,
@@ -379,64 +359,12 @@ export async function queryCertificateExport(
     )
     .where(
       and(
-        eq(s.courseCategory.courseId, s.course.id),
+        inArray(s.course.handle, courseHandles),
         eq(parentCategory.handle, "leeftijdscategorie"),
       ),
     )
-    .orderBy(asc(s.category.weight), asc(s.category.handle))
-    .limit(1)
-    .as("age_group");
-
-  const rows = await tx
-    .select({
-      id: s.certificate.id,
-      issuedAt: s.certificate.issuedAt,
-      location: {
-        id: s.location.id,
-        handle: s.location.handle,
-        name: s.location.name,
-      },
-      course: { handle: s.course.handle, title: s.course.title },
-      degree: {
-        handle: s.degree.handle,
-        title: s.degree.title,
-        rank: s.degree.rang,
-      },
-      discipline: { handle: s.discipline.handle, title: s.discipline.title },
-      gearType: { handle: s.gearType.handle, title: s.gearType.title },
-      ageGroup: {
-        handle: ageGroup.handle,
-        title: ageGroup.title,
-        count: ageGroup.count,
-      },
-      holder: {
-        id: s.person.id,
-        firstName: s.person.firstName,
-        lastNamePrefix: s.person.lastNamePrefix,
-        lastName: s.person.lastName,
-        dateOfBirth: s.person.dateOfBirth,
-      },
-      number: s.certificate.handle,
-    })
-    .from(s.certificate)
-    .innerJoin(s.location, eq(s.location.id, s.certificate.locationId))
-    .innerJoin(
-      s.studentCurriculum,
-      eq(s.studentCurriculum.id, s.certificate.studentCurriculumId),
-    )
-    .innerJoin(
-      s.curriculum,
-      eq(s.curriculum.id, s.studentCurriculum.curriculumId),
-    )
-    .innerJoin(s.program, eq(s.program.id, s.curriculum.programId))
-    .innerJoin(s.course, eq(s.course.id, s.program.courseId))
-    .innerJoin(s.degree, eq(s.degree.id, s.program.degreeId))
-    .innerJoin(s.discipline, eq(s.discipline.id, s.course.disciplineId))
-    .innerJoin(s.gearType, eq(s.gearType.id, s.studentCurriculum.gearTypeId))
-    .innerJoin(s.person, eq(s.person.id, s.studentCurriculum.personId))
-    .leftJoinLateral(ageGroup, sql`true`)
-    .where(and(inWindow, lte(s.certificate.visibleFrom, now)))
-    .orderBy(asc(s.certificate.issuedAt), asc(s.certificate.id));
-
-  return { rows, locations: requestedLocations, exclusions };
+    .groupBy(s.course.handle)
+    .having(sql`count(*) > 1`)
+    .orderBy(asc(s.course.handle));
+  return rows.map(({ handle }) => handle);
 }

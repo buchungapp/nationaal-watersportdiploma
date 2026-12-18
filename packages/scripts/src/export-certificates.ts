@@ -1,5 +1,5 @@
 #!/usr/bin/env tsx
-import { useDatabase, withDatabase } from "@nawadi/core";
+import { withDatabase, withTransaction } from "@nawadi/core";
 import "dotenv/config";
 import { link, mkdir, open, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -7,10 +7,8 @@ import {
   assertWrittenOutsideRepository,
   CertificateExportError,
   defaultExportPath,
-  getCoursesWithMultipleAgeGroups,
   guardOutputPath,
   hasErrorCode,
-  mapCertificate,
   parseExportOptions,
   queryCertificateExport,
 } from "./utils/certificate-export.ts";
@@ -70,6 +68,18 @@ async function writeExport(
   }
 }
 
+function errorCode(error: unknown) {
+  return error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "string"
+    ? error.code
+    : undefined;
+}
+
+function errorCause(error: unknown) {
+  return error instanceof Error ? error.cause : undefined;
+}
+
 async function main() {
   const options = parseExportOptions(process.argv.slice(2));
   if (options.help) {
@@ -86,27 +96,25 @@ async function main() {
 
   // The shared connection factory can enable logging from the environment.
   process.env.DRIZZLE_LOG = "false";
+  // One read-only snapshot for every query, Certificate.listIssued included:
+  // withTransaction makes the transaction the one useQuery() returns.
   const result = await withDatabase({ connectionString: pgUri }, () =>
-    useDatabase().transaction((tx) => queryCertificateExport(tx, options), {
+    withTransaction((tx) => queryCertificateExport(tx, options), {
       accessMode: "read only",
       isolationLevel: "repeatable read",
     }),
   ).catch((error: unknown) => {
     if (error instanceof CertificateExportError) throw error;
     // The code (for example ECONNREFUSED or a SQLSTATE) names the cause
-    // without repeating query values.
-    const code =
-      error instanceof Error &&
-      "code" in error &&
-      typeof error.code === "string"
-        ? ` (${error.code})`
-        : "";
+    // without repeating query values. Core wraps driver errors.
+    const code = errorCode(error) ?? errorCode(errorCause(error));
+    const suffix = code ? ` (${code})` : "";
     throw new CertificateExportError(
-      `Could not read certificates from the database${code}.`,
+      `Could not read certificates from the database${suffix}.`,
     );
   });
 
-  const items = result.rows.map(mapCertificate);
+  const { items } = result;
   const content = `${JSON.stringify({ items, nextCursor: null }, null, 2)}\n`;
   await writeExport(output, content, options.out === undefined);
 
@@ -132,7 +140,7 @@ async function main() {
     );
   }
 
-  const multiple = getCoursesWithMultipleAgeGroups(result.rows);
+  const multiple = result.coursesWithMultipleAgeGroups;
   if (multiple.length) {
     console.warn(
       `Warning: ${multiple.length} course handles have multiple age groups: ${multiple.map((handle) => JSON.stringify(handle)).join(", ")}`,
