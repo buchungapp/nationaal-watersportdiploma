@@ -1251,6 +1251,12 @@ change feed is later work and would be a new endpoint, not a change to this one.
   per-request check on the app and the connection closes that for our API.
 - **`effect/http-api` may break in a minor release.** Pinned; the committed
   `openapi.json` test catches contract drift.
+- **A certificate `id` leads to a first name.** The public diploma page is addressed
+  by the certificate id and, without the number and issue date, shows the holder's
+  first name, the course and the school. An app receives `id` with either scope, so
+  `certificates:read` alone is not free of personal data. The Personal data guide
+  says so. Closing it would mean changing the public page or giving the API its own
+  certificate ids; neither is part of v1.
 - **Soft-deleted persons are not filtered** from certificates, as in #506 and the
   existing list.
 - **Request log lines are not yet kept for 180 days.** They go to the function
