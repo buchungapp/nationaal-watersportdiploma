@@ -19,7 +19,7 @@ import {
   withTransaction,
 } from "@nawadi/core";
 import slugify from "@sindresorhus/slugify";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import "server-only";
@@ -974,6 +974,58 @@ export const countStartedStudentsForCurriculum = cache(
     });
   },
 );
+
+// Apps of the public API, for the staff page /secretariaat/api-apps
+// (docs/designs/public-api-and-oauth-provider.md, C2). Each function checks
+// the role itself, like `copyCurriculum`; the core functions also hand the
+// request's session to Better Auth, whose `clientPrivileges` refuses anyone
+// who is not a system admin or who is impersonating.
+
+async function requireSystemAdminHeaders() {
+  // Imported lazily because staff-access imports this module.
+  const { requireSystemAdmin } = await import("~/lib/staff-access");
+  await requireSystemAdmin();
+  return new Headers(await headers());
+}
+
+export const listApiApps = async () => {
+  return makeRequest(async () => {
+    await requireSystemAdminHeaders();
+    return Api.App.list();
+  });
+};
+
+export const createApiApp = async (input: {
+  name: string;
+  vendorName: string;
+  contactEmail: string;
+  redirectUris: string[];
+  maxScopes: Auth.OAuthScope[];
+}) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    const created = await Api.App.create({ headers: requestHeaders, ...input });
+    return { clientId: created.clientId, clientSecret: created.clientSecret };
+  });
+};
+
+export const setApiAppSuspended = async (id: string, suspended: boolean) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    if (suspended) {
+      await Api.App.suspend({ headers: requestHeaders, id });
+    } else {
+      await Api.App.resume({ headers: requestHeaders, id });
+    }
+  });
+};
+
+export const rotateApiAppSecret = async (id: string) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    return Api.App.rotateSecret({ headers: requestHeaders, id });
+  });
+};
 
 export const copyCurriculum = async ({
   curriculumId,
