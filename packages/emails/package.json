@@ -1,0 +1,46 @@
+{
+  "name": "@nawadi/emails",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Email templates, rendered to HTML and plain text",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/main.ts",
+      "default": "./src/main.ts"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git@github.com:buchungapp/nationaal-watersportdiploma.git"
+  },
+  "scripts": {
+    "prepack": "tsc --build",
+    "build": "tsc --build",
+    "dev": "tsc --noEmit --watch",
+    "watch": "tsc --noEmit --watch",
+    "clean": "rm -rf out && tsc --build --clean",
+    "test": "tsx --tsconfig ../../tsconfig.source-runtime.json --test \"./src/**/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "author": "",
+  "license": "AGPL-3.0-only",
+  "bugs": {
+    "url": "https://github.com/buchungapp/nationaal-watersportdiploma/issues"
+  },
+  "keywords": [],
+  "dependencies": {
+    "@react-email/render": "2.3.2",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-email": "6.11.21"
+  },
+  "devDependencies": {
+    "@tsconfig/node22": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "tsx": "4.19.4",
+    "typescript": "catalog:"
+  }
+}
