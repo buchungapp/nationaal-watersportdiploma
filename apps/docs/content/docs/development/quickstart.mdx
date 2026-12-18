@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: 'Get started with local development'
+description: Get started with local development
 ---
 
 ## Cloning the repository
@@ -41,12 +41,14 @@ You can follow the quide at [supabase.io/docs](https://supabase.com/docs/guides/
 
 We also provide a simplified guide below.
 
+<Accordions>
 <Accordion title="Setting up Supabase for local development">
 
 To get started, you need to install the [Supabase CLI](https://supabase.com/docs/guides/cli/getting-started).
 And install [Docker](https://docs.docker.com/engine/install/) or [Docker Desktop](https://docs.docker.com/desktop/) for supabase to run locally.
 
 </Accordion>
+</Accordions>
 
 Then you are ready to start the Supabase server.
 
@@ -58,9 +60,9 @@ supabase start
 
 To set up the database, run the following command:
 
-<Warning>
+<Callout type="warn">
   This command will run database migrations and **reset** the database.
-</Warning>
+</Callout>
 
 ```bash
 pnpm db:reset
@@ -68,10 +70,10 @@ pnpm db:reset
 
 After this we want to seed the database with some initial data. This will add a simple course and sailing school to the database.
 
-<Note>
+<Callout>
   None of the course requirements and users are real and are only for testing
   purposes.
-</Note>
+</Callout>
 
 ```bash
 pnpm db:seed
