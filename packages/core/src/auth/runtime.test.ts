@@ -4,7 +4,11 @@ import test, { mock } from "node:test";
 import { schema as s } from "@nawadi/db";
 import { eq } from "drizzle-orm";
 import { useQuery, withTestTransaction } from "../contexts/index.ts";
-import { getBetterAuth } from "./runtime.ts";
+import {
+  getBetterAuth,
+  resolveAuthBaseUrl,
+  resolveTrustedAuthOrigins,
+} from "./runtime.ts";
 
 // Test-only values; the runtime reads them when an instance is created.
 process.env.BETTER_AUTH_URL ??= "http://localhost:3000";
@@ -282,6 +286,58 @@ test("an old session is renewed, with a new cookie, by the browser's session req
       .where(eq(s.betterAuthSession.id, session.id));
     assert.ok(renewed && renewed.expiresAt > session.expiresAt);
   }));
+
+test("the base URL comes from BETTER_AUTH_URL, except on a Vercel preview", () => {
+  const production = {
+    VERCEL_ENV: "production",
+    BETTER_AUTH_URL: "https://www.nwd.nl",
+    VERCEL_URL: "nwd-abc123.vercel.app",
+    VERCEL_BRANCH_URL: "nwd-git-main.vercel.app",
+  };
+  assert.strictEqual(resolveAuthBaseUrl(production), "https://www.nwd.nl");
+  assert.deepStrictEqual(resolveTrustedAuthOrigins(production), [
+    "https://www.nwd.nl",
+  ]);
+  assert.throws(() =>
+    resolveAuthBaseUrl({ ...production, BETTER_AUTH_URL: undefined }),
+  );
+
+  const preview = {
+    VERCEL_ENV: "preview",
+    // Set for all environments by mistake: not used on a preview.
+    BETTER_AUTH_URL: "https://www.nwd.nl",
+    VERCEL_URL: "nwd-abc123.vercel.app",
+    VERCEL_BRANCH_URL: "nwd-git-feature.vercel.app",
+  };
+  assert.strictEqual(
+    resolveAuthBaseUrl(preview),
+    "https://nwd-git-feature.vercel.app",
+  );
+  assert.deepStrictEqual(resolveTrustedAuthOrigins(preview), [
+    "https://nwd-git-feature.vercel.app",
+    "https://nwd-abc123.vercel.app",
+  ]);
+  assert.strictEqual(
+    resolveAuthBaseUrl({
+      VERCEL_ENV: "preview",
+      VERCEL_URL: "nwd-x.vercel.app",
+    }),
+    "https://nwd-x.vercel.app",
+  );
+  assert.throws(() => resolveAuthBaseUrl({ VERCEL_ENV: "preview" }));
+
+  const local = {
+    BETTER_AUTH_URL: "http://localhost:3000",
+    AUTH_TRUSTED_ORIGINS: "http://localhost:3001, http://127.0.0.1:3000",
+  };
+  assert.strictEqual(resolveAuthBaseUrl(local), "http://localhost:3000");
+  assert.deepStrictEqual(resolveTrustedAuthOrigins(local), [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+  ]);
+  assert.throws(() => resolveAuthBaseUrl({}));
+});
 
 test("session requests have a limit above the general one", () =>
   withTestTransaction(async () => {

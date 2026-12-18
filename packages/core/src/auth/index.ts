@@ -28,6 +28,7 @@ export {
   getAuthBaseUrl,
   getAuthSecret,
   getBetterAuth,
+  resolveAuthBaseUrl,
   resolveTrustedAuthOrigins,
   type Session,
 } from "./runtime.ts";
