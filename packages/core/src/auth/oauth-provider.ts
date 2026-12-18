@@ -12,6 +12,7 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import {
   ACCESS_TOKEN_LIFETIME_SECONDS,
   AUDIENCE,
+  AUTHORIZATION_CODE_LIFETIME_SECONDS,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "@nawadi/api-contract";
@@ -166,6 +167,23 @@ export const UNSERVED_METADATA_KEYS = [
  * parameters (`client_secret_post`) is refused.
  */
 export const CLIENT_AUTH_METHOD = "client_secret_basic";
+
+/**
+ * Rate limits of the provider's two open endpoints, per IP address, in the
+ * auth instance's limiter (`runtime.ts`). Both are the plugin's defaults,
+ * stated here so an upgrade cannot change them unnoticed.
+ *
+ * The token endpoint: 20 requests a minute. A partner's server needs one
+ * token an hour plus one exchange per school that connects; guessing a
+ * client secret needs many orders of magnitude more.
+ */
+const TOKEN_RATE_LIMIT = { window: 60, max: 20 };
+/**
+ * The authorize endpoint: 30 requests a minute. One per connect attempt from
+ * an administrator's browser, so a school's network with several
+ * administrators connecting at once stays well below it.
+ */
+const AUTHORIZE_RATE_LIMIT = { window: 60, max: 30 };
 
 /** The adapter models of the jwt() and oauth-provider plugins. */
 const oauthProviderSchema = {
@@ -345,6 +363,14 @@ function createOAuthProviderPlugins() {
       ],
       accessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
       m2mAccessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
+      // The lifetime of an authorization code and, in this plugin, also of
+      // the signed connect request (CONNECT_REQUEST_LIFETIME_SECONDS in the
+      // contract, which is this value).
+      codeExpiresIn: AUTHORIZATION_CODE_LIFETIME_SECONDS,
+      rateLimit: {
+        token: TOKEN_RATE_LIMIT,
+        authorize: AUTHORIZE_RATE_LIMIT,
+      },
       // Exact https redirect addresses; http://localhost outside production
       // only, for a partner's development setup.
       allowInsecureRedirectUri: (url) =>

@@ -45,7 +45,8 @@ export function configureTestProvider() {
   delete process.env.RESEND_API_KEY;
 }
 
-function randomIp() {
+/** A new private address, for requests the rate limiter should count apart. */
+export function randomIp() {
   const [a, b, c] = randomBytes(3);
   return `10.${a}.${b}.${c}`;
 }
@@ -59,6 +60,8 @@ export async function callAuth(
     query?: Record<string, string>;
     form?: Record<string, string>;
     json?: unknown;
+    /** The client address; by default a new one for each request. */
+    ip?: string;
   } = {},
 ) {
   const url = new URL(`/api/auth${path}`, TEST_BASE_URL);
@@ -66,9 +69,10 @@ export async function callAuth(
     url.searchParams.set(key, value);
   }
   const headers = new Headers(init.headers);
-  // Each request from its own address: the rate limiter (stored in the
-  // database, so it outlives a run) is not under test here.
-  headers.set("x-forwarded-for", randomIp());
+  // Each request from its own address unless the test names one: the rate
+  // limiter (stored in the database, so it outlives a run) is not under test
+  // elsewhere.
+  headers.set("x-forwarded-for", init.ip ?? randomIp());
   let body: string | undefined;
   if (init.form) {
     headers.set("content-type", "application/x-www-form-urlencoded");

@@ -75,6 +75,25 @@ export const SCOPE_CERTIFICATE_HOLDERS_READ = "certificate_holders:read";
 export const ACCESS_TOKEN_LIFETIME_SECONDS = 3600;
 
 /**
+ * An authorization code is valid for 10 minutes (600 seconds) and works once:
+ * the maximum RFC 6749 section 4.1.2 recommends, and the OAuth provider's
+ * default. The app's server exchanges it at once, so this only has to cover
+ * a slow network.
+ */
+export const AUTHORIZATION_CODE_LIFETIME_SECONDS = 600;
+
+/**
+ * The signed connect request (the query the authorize endpoint sends to the
+ * connect page) is valid for 10 minutes from the moment the app sends the
+ * administrator to NWD. It must outlive a login by email code on the way: a
+ * login code is valid for five minutes, and finding the email takes some of
+ * that. The OAuth provider has one setting for both lifetimes (its
+ * `codeExpiresIn`), so this is the code's lifetime.
+ */
+export const CONNECT_REQUEST_LIFETIME_SECONDS =
+  AUTHORIZATION_CODE_LIFETIME_SECONDS;
+
+/**
  * Both rate limits count requests in fixed windows of one minute, so a limit
  * reads as "requests a minute" and `X-RateLimit-Reset` is at most 60 seconds.
  */

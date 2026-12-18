@@ -130,6 +130,10 @@ Every value below is a constant in one place in the code, with this reason next 
 | Login code requests | 3 per minute per IP address | #450. This is Better Auth's limiter, which counts per IP address and path, not per email address |
 | Session | 30 days, renewed while in use | #450 |
 | Access token | 3600 seconds | Better Auth's default; also the default at Stripe Apps and Mollie |
+| Authorization code | 10 minutes, works once | The maximum RFC 6749 §4.1.2 recommends; the plugin's default. The app's server exchanges it at once |
+| Signed connect request | 10 minutes | Must outlive a login by email code (5 minutes) on the way. The plugin has one setting (`codeExpiresIn`) for this and the code |
+| Token endpoint requests | 20 a minute per IP address | The plugin's default. A partner's server needs one token an hour; guessing a secret needs orders of magnitude more |
+| Authorize endpoint requests | 30 a minute per IP address | The plugin's default. One per connect attempt from an administrator's browser |
 | Page size | default 20, maximum 100 | 100 is Stripe's maximum. 20 keeps a request without parameters small |
 | Rate limit per connection | 60 requests a minute, fixed window | 6,000 certificates a minute; a large school issues about 1,000 a season |
 | Rate limit per app | 600 requests a minute, fixed window | Ten connections at full rate at once. A nightly sync of 50 schools is about 500 requests. It exists so requests with a wrong connection id cannot reach the database without a limit |
@@ -1247,11 +1251,13 @@ describe the built behaviour.
   `error_description=User denied access` to `error=access_denied`.
 - **`scope` is optional in both grants.** Left out, the request asks for the app's
   whole ceiling.
-- **Library defaults this spec does not list:** the token endpoint accepts 20
+- **Limits the spec did not list, now pinned:** the token endpoint accepts 20
   requests a minute per IP address (429 with `X-Retry-After` above that), the
   authorize endpoint 30; an authorization code and the signed connect query are
-  valid for 10 minutes. None of these is set in our code, so an upgrade can change
-  them.
+  valid for 10 minutes. These were the library's defaults and are now set in our
+  code (section 4), so an upgrade cannot change them. The two lifetimes are
+  constants in the contract, which the docs test compares with the Connect
+  guide; the flow test checks that the handler enforces all four.
 - **A suspended or deleted app is refused at the connection step** (see B1), after
   the per-app rate limit and the connection header.
 - **Login codes are stored encrypted, not hashed**, so a repeated request can
