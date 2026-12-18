@@ -1,51 +1,102 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+// The login page sends a visitor who is already logged in on to `next` (or
+// the profile). The real guard (`SessionCheck`) runs here; only the session
+// helper is mocked.
+import { isRedirectError } from "next/dist/client/components/redirect-error";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import SessionCheck from "./_components/session-check";
 import CodePage from "./code/page";
 import LoginPage from "./page";
 
-vi.mock("~/app/_components/brand/logo", () => ({
-  default: () => <div data-testid="logo" />,
-}));
+const mocks = vi.hoisted(() => ({ getSession: vi.fn() }));
 
+vi.mock("~/lib/auth/server", () => ({ getSession: mocks.getSession }));
+
+// The forms are client components that post to server actions; they are not
+// what this test is about.
 vi.mock("./_components/login-form", () => ({
   EmailForm: () => <form data-testid="email-form" />,
   OtpForm: () => <form data-testid="otp-form" />,
 }));
 
-vi.mock("./_components/session-check", () => ({
-  default: ({ next }: { next?: string }) => (
-    <div data-testid="session-check" data-next={next ?? ""} />
-  ),
+vi.mock("~/app/_components/brand/logo", () => ({
+  default: () => <div data-testid="logo" />,
 }));
 
+type AnyElement = ReactElement<Record<string, unknown>>;
+
+/** Every element in a server component's returned tree, depth first. */
+function elements(node: ReactNode): AnyElement[] {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!isValidElement(node)) return [];
+  const element = node as AnyElement;
+  return [element, ...elements(element.props.children as ReactNode)];
+}
+
+/**
+ * Runs the session check the page rendered: `SessionCheck` wraps the async
+ * component that reads the session in a Suspense boundary.
+ */
+async function runSessionCheck(page: ReactNode) {
+  const check = elements(page).find((element) => element.type === SessionCheck);
+  if (!check) throw new Error("the page renders no SessionCheck");
+
+  const suspense = SessionCheck(check.props as { next?: string }) as AnyElement;
+  const logic = suspense.props.children as AnyElement;
+  const component = logic.type as (props: unknown) => Promise<unknown>;
+
+  return component(logic.props).then(
+    () => null,
+    (error: unknown) => {
+      if (!isRedirectError(error)) throw error;
+      // The digest is "NEXT_REDIRECT;<type>;<url>;<status>;".
+      return error.digest.split(";")[2];
+    },
+  );
+}
+
+function loginPage(searchParams: Record<string, string>) {
+  return LoginPage({ searchParams: Promise.resolve(searchParams) });
+}
+
+beforeEach(() => {
+  mocks.getSession.mockReset();
+});
+
 describe("login session guard", () => {
-  it("redirects existing sessions away from the login entry page", async () => {
-    render(await LoginPage({ searchParams: Promise.resolve({}) }));
+  it("lets a visitor without a session stay on the login page", async () => {
+    mocks.getSession.mockResolvedValue(null);
 
-    expect(screen.getByTestId("session-check")).toBeInTheDocument();
+    expect(await runSessionCheck(await loginPage({}))).toBeNull();
   });
 
-  it("hands a local next path to the session check", async () => {
-    render(
-      await LoginPage({ searchParams: Promise.resolve({ next: "/profiel" }) }),
-    );
+  it("sends a logged-in visitor to the profile", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u" } });
 
-    expect(screen.getByTestId("session-check")).toHaveAttribute(
-      "data-next",
-      "/profiel",
+    expect(await runSessionCheck(await loginPage({}))).toBe(
+      "/profiel?_cacheBust=1",
     );
   });
 
-  it("drops a next value that leaves the site", async () => {
-    render(
-      await LoginPage({
-        searchParams: Promise.resolve({ next: "//example.com" }),
-      }),
-    );
+  it("sends a logged-in visitor to a local next path", async () => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u" } });
 
-    expect(screen.getByTestId("session-check")).toHaveAttribute(
-      "data-next",
-      "",
+    expect(
+      await runSessionCheck(
+        await loginPage({ next: "/koppelen?client_id=a&state=b%2Fc" }),
+      ),
+    ).toBe("/koppelen?client_id=a&state=b%2Fc");
+  });
+
+  it.each([
+    "//example.com",
+    "/.//example.com",
+    "https://example.com",
+  ])("ignores the next value %j", async (next) => {
+    mocks.getSession.mockResolvedValue({ user: { id: "u" } });
+
+    expect(await runSessionCheck(await loginPage({ next }))).toBe(
+      "/profiel?_cacheBust=1",
     );
   });
 
@@ -54,9 +105,9 @@ describe("login session guard", () => {
       searchParams: Promise.resolve({ email: "sailor@example.com" }),
     });
 
-    render(page);
-
-    expect(screen.queryByTestId("session-check")).not.toBeInTheDocument();
-    expect(screen.getByTestId("otp-form")).toBeInTheDocument();
+    expect(
+      elements(page).some((element) => element.type === SessionCheck),
+    ).toBe(false);
+    expect(mocks.getSession).not.toHaveBeenCalled();
   });
 });
