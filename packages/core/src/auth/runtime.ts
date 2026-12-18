@@ -20,14 +20,32 @@ export const AUTH_OTP_EXPIRES_IN_SECONDS = 5 * 60;
 /** A code is invalidated after three wrong attempts (carried over from #450). */
 const OTP_ALLOWED_ATTEMPTS = 3;
 /**
- * Three code requests per minute per IP address (#450). Better Auth's limiter
- * counts per IP address and path, not per email address.
+ * The email-OTP plugin's limit for its endpoints we do not use (Better Auth's
+ * default of three per minute); the two we use have their own rules below.
+ * Better Auth's limiter counts per IP address and path, not per email address.
  */
 const OTP_RATE_LIMIT_WINDOW_SECONDS = 60;
 const OTP_RATE_LIMIT_MAX = 3;
 /** Every other auth endpoint: Better Auth's default of 100 per 60 seconds. */
 const AUTH_RATE_LIMIT_WINDOW_SECONDS = 60;
 const AUTH_RATE_LIMIT_MAX = 100;
+/**
+ * Per-path limits, per IP address, for the paths a school group behind one
+ * network address hits together. Keys are paths below /api/auth, as Better
+ * Auth's limiter matches them.
+ */
+const AUTH_RATE_LIMIT_CUSTOM_RULES = {
+  // Requesting a code: a small group on one network starts together. The
+  // per-recipient cooldown (otp-cooldown.ts) is what protects an inbox.
+  "/email-otp/send-verification-otp": { window: 60, max: 10 },
+  // Submitting a code: ten people times the three attempts each code allows.
+  // Guessing stays bounded by those three attempts per code and by the limit
+  // on requesting codes.
+  "/sign-in/email-otp": { window: 60, max: 30 },
+  // One session request per page load from every browser behind a school's
+  // address; the request carries no secret to guess.
+  "/get-session": { window: 60, max: 600 },
+};
 /**
  * Sessions last 30 days and are renewed while in use (#450). Renewal happens
  * at most once a day, Better Auth's default `updateAge`, and only through the
@@ -130,6 +148,7 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
       user: {
         create: {
           // Every Better Auth user has a public."user" row with the same id.
+      customRules: AUTH_RATE_LIMIT_CUSTOM_RULES,
           // Runs on the handle this instance was created for, so inside a
           // transaction it joins that transaction.
           after: async (user) => {
