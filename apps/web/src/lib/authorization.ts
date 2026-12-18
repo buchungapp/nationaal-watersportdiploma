@@ -1,8 +1,4 @@
-const SYSTEM_ADMIN_EMAILS: readonly string[] = [
-  "maurits@buchung.nl",
-  "jeroen@buchung.nl",
-  "info@nationaalwatersportdiploma.nl",
-];
+import { staff } from "@nawadi/lib";
 
 // Penningmeester (treasurer) allowlist. The treasurer is an association board
 // volunteer, NOT a Buchung sysadmin, so they get their own least-privilege door
@@ -45,9 +41,8 @@ export function isEmailInAllowlist(
   return allowlist.some((entry) => normalizeEmail(entry) === normalized);
 }
 
-export function isSystemAdmin(email: string | null | undefined): boolean {
-  return !!email && SYSTEM_ADMIN_EMAILS.includes(email);
-}
+// The list lives in @nawadi/lib, shared with core.
+export const isSystemAdmin = staff.isSystemAdmin;
 
 export function isPenningmeester(email: string | null | undefined): boolean {
   return isEmailInAllowlist(email, getPenningmeesterEmails());

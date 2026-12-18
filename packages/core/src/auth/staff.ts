@@ -1,22 +1,11 @@
 // Who may manage API apps (docs/designs/public-api-and-oauth-provider.md,
-// C1: `clientPrivileges`).
-//
-// The list is the one `isSystemAdmin` in apps/web/src/lib/authorization.ts
-// uses. Core decides here because the OAuth provider asks core, not the web
-// app, whether a session may create or change a client.
-// TODO(C2): make apps/web import `isSystemAdmin` from here, so the list
-// exists once.
+// C1: `clientPrivileges`). Core decides here because the OAuth provider asks
+// core, not the web app, whether a session may create or change a client. The
+// list itself lives in @nawadi/lib, shared with the web app's role checks.
 
-const SYSTEM_ADMIN_EMAILS: readonly string[] = [
-  "maurits@buchung.nl",
-  "jeroen@buchung.nl",
-  "info@nationaalwatersportdiploma.nl",
-];
+import { staff } from "@nawadi/lib";
 
-/** The same exact-match rule as the web app's `isSystemAdmin`. */
-export function isSystemAdmin(email: string | null | undefined): boolean {
-  return !!email && SYSTEM_ADMIN_EMAILS.includes(email);
-}
+export const isSystemAdmin = staff.isSystemAdmin;
 
 /**
  * The cookie the web app sets while a system admin impersonates someone
