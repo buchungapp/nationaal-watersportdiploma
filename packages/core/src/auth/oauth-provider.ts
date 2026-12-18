@@ -18,10 +18,8 @@ import {
 } from "@nawadi/api-contract";
 import { schema as s } from "@nawadi/db";
 import { APIError } from "better-auth/api";
-import type { BetterAuthOptions } from "better-auth/minimal";
 import { jwt } from "better-auth/plugins/jwt";
 
-import { errorLogFields } from "../utils/error.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
 /** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
@@ -237,42 +235,6 @@ function isStaff(
   );
 }
 
-/**
- * A database error's message carries the failed SQL and its bind values
- * (Drizzle: `Failed query: ...` then `params: ...`), and with the provider on
- * those include client secrets, authorization codes and session tokens.
- */
-const FAILED_QUERY = "Failed query";
-
-/**
- * Better Auth's log lines with the provider on. An error argument is logged
- * by class and code only, never its message. The line itself is the
- * library's own text, except when it is a database error's message (the
- * router used to log those as the line), which is withheld.
- */
-export const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
-  log(level, message, ...args) {
-    const text =
-      typeof message !== "string"
-        ? JSON.stringify(errorLogFields(message))
-        : message.includes(FAILED_QUERY)
-          ? "database error (message withheld)"
-          : message;
-    const line = `[Better Auth] ${text}`;
-    const details = args.map((arg) =>
-      arg instanceof Error ? errorLogFields(arg) : typeof arg,
-    );
-    const write =
-      level === "error"
-        ? console.error
-        : level === "warn"
-          ? console.warn
-          : console.info;
-    if (details.length > 0) write(line, { args: details });
-    else write(line);
-  },
-};
-
 /** Whether an authorization request asks for a new sign-in. */
 export function requiresNewSignIn(query: {
   prompt?: string;
@@ -426,7 +388,7 @@ function createOAuthProviderPlugins() {
 
 /**
  * What `runtime.ts` adds to the Better Auth options: nothing with the switch
- * off, the plugins, their tables and the hardening below with it on.
+ * off, the plugins, their tables and the closed paths with it on.
  */
 export function oauthProviderSettings() {
   if (!isOAuthProviderEnabled()) {
@@ -440,7 +402,6 @@ export function oauthProviderSettings() {
     schema: oauthProviderSchema,
     options: {
       disabledPaths: DISABLED_PATHS,
-      logger: redactingLogger,
     },
     plugins: createOAuthProviderPlugins(),
   };
