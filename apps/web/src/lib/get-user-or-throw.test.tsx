@@ -131,3 +131,52 @@ describe("getUserOrThrow", () => {
     expect(mocks.deleteCookie).toHaveBeenCalledWith("impersonated_user_id");
   });
 });
+
+describe("getUserOrThrow role address", () => {
+  it("returns the session's address, not the stored copy", async () => {
+    // public.user.email says admin; the address proven at login does not.
+    mocks.fromId.mockImplementation(async (id: string) =>
+      id === MEMBER_ID
+        ? { authUserId: MEMBER_ID, email: "maurits@buchung.nl" }
+        : (accounts[id] ?? null),
+    );
+    signInAs(MEMBER_ID);
+
+    const user = await getUserOrThrow();
+
+    expect(user.email).toBe("zeiler@example.com");
+    const { isSystemAdmin } = await import("./authorization");
+    expect(isSystemAdmin(user.email)).toBe(false);
+  });
+
+  it("refuses impersonation when only the stored copy is an admin address", async () => {
+    mocks.fromId.mockImplementation(async (id: string) =>
+      id === MEMBER_ID
+        ? { authUserId: MEMBER_ID, email: "maurits@buchung.nl" }
+        : (accounts[id] ?? null),
+    );
+    signInAs(MEMBER_ID);
+    mocks.cookieValues.set("impersonated_user_id", ADMIN_ID);
+
+    await expect(getUserOrThrow()).rejects.toThrow(
+      "Unauthorized impersonation attempt",
+    );
+  });
+
+  it("allows impersonation when the session's address is an admin's", async () => {
+    // The stored copy is stale; the session decides.
+    mocks.fromId.mockImplementation(async (id: string) =>
+      id === ADMIN_ID
+        ? { authUserId: ADMIN_ID, email: "oud@example.com" }
+        : (accounts[id] ?? null),
+    );
+    signInAs(ADMIN_ID);
+    mocks.cookieValues.set("impersonated_user_id", MEMBER_ID);
+
+    const user = await getUserOrThrow();
+
+    expect(user.authUserId).toBe(MEMBER_ID);
+    expect(user.email).toBe("zeiler@example.com");
+    expect(user._impersonation?.originalUser?.email).toBe("maurits@buchung.nl");
+  });
+});
