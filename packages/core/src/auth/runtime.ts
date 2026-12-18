@@ -67,16 +67,37 @@ export const betterAuthSchema = {
   accountRelations: s.betterAuthAccountRelations,
 };
 
-function requireEnv(name: string) {
-  const value = process.env[name];
+function requireEnv(name: string, env: Env = process.env) {
+  const value = env[name];
   if (!value) {
     throw new Error(`${name} is not configured`);
   }
   return value;
 }
 
+type Env = Record<string, string | undefined>;
+
+/**
+ * The site's own address. On a Vercel preview deployment (`VERCEL_ENV` is
+ * `preview`) it is the deployment's branch address, from Vercel's system
+ * environment variables
+ * (https://vercel.com/docs/environment-variables/system-environment-variables);
+ * everywhere else, production included, it is `BETTER_AUTH_URL` and nothing
+ * else. Never derived from a request's `Host` header.
+ */
+export function resolveAuthBaseUrl(env: Env = process.env) {
+  if (env.VERCEL_ENV === "preview") {
+    const host = env.VERCEL_BRANCH_URL || env.VERCEL_URL;
+    if (!host) {
+      throw new Error("VERCEL_BRANCH_URL or VERCEL_URL is not set on preview");
+    }
+    return `https://${host}`;
+  }
+  return requireEnv("BETTER_AUTH_URL", env);
+}
+
 export function getAuthBaseUrl() {
-  return requireEnv("BETTER_AUTH_URL");
+  return resolveAuthBaseUrl();
 }
 
 export function getAuthSecret() {
@@ -84,13 +105,20 @@ export function getAuthSecret() {
 }
 
 /**
- * The origin of `BETTER_AUTH_URL` plus the comma-separated origins in
- * `AUTH_TRUSTED_ORIGINS` (preview deployments, local ports).
+ * The origin of the base URL, on a preview deployment also its per-deployment
+ * address (`VERCEL_URL`: a preview is reachable at both), plus the
+ * comma-separated origins in `AUTH_TRUSTED_ORIGINS` (local ports).
  */
-export function resolveTrustedAuthOrigins() {
-  const origins = new Set([new URL(getAuthBaseUrl()).origin]);
+export function resolveTrustedAuthOrigins(env: Env = process.env) {
+  const origins = new Set([new URL(resolveAuthBaseUrl(env)).origin]);
 
-  for (const origin of process.env.AUTH_TRUSTED_ORIGINS?.split(",") ?? []) {
+  if (env.VERCEL_ENV === "preview") {
+    for (const host of [env.VERCEL_URL, env.VERCEL_BRANCH_URL]) {
+      if (host) origins.add(`https://${host}`);
+    }
+  }
+
+  for (const origin of env.AUTH_TRUSTED_ORIGINS?.split(",") ?? []) {
     const trimmed = origin.trim();
     if (trimmed) origins.add(trimmed);
   }
@@ -120,9 +148,16 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
       window: AUTH_RATE_LIMIT_WINDOW_SECONDS,
       max: AUTH_RATE_LIMIT_MAX,
       storage: "database",
+      customRules: AUTH_RATE_LIMIT_CUSTOM_RULES,
     },
     session: {
       expiresIn: SESSION_EXPIRES_IN_SECONDS,
+      // A server-side `getSession` (pages, the proxy) can extend the session
+      // in the database but cannot set the cookie, so the cookie would still
+      // expire on its first date. With this, server reads only report
+      // `needsRefresh`, and the browser's `useSession` (mounted on every page
+      // by CommonProviders) renews over HTTP and receives the new cookie.
+      deferSessionRefresh: true,
       // No cookie cache: every request reads the session from the database,
       // so logging out (or revoking a session) takes effect at once.
       cookieCache: {
@@ -144,11 +179,15 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         generateId: "uuid",
       },
     },
+    hooks: {
+      before: createOtpCooldownHook({
+        expiresInSeconds: AUTH_OTP_EXPIRES_IN_SECONDS,
+      }),
+    },
     databaseHooks: {
       user: {
         create: {
           // Every Better Auth user has a public."user" row with the same id.
-      customRules: AUTH_RATE_LIMIT_CUSTOM_RULES,
           // Runs on the handle this instance was created for, so inside a
           // transaction it joins that transaction.
           after: async (user) => {
@@ -178,12 +217,6 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         // secret rather than hashed.
         resendStrategy: "reuse",
         storeOTP: "encrypted",
-      // A server-side `getSession` (pages, the proxy) can extend the session
-      // in the database but cannot set the cookie, so the cookie would still
-      // expire on its first date. With this, server reads only report
-      // `needsRefresh`, and the browser's `useSession` (mounted on every page
-      // by CommonProviders) renews over HTTP and receives the new cookie.
-      deferSessionRefresh: true,
         rateLimit: {
           window: OTP_RATE_LIMIT_WINDOW_SECONDS,
           max: OTP_RATE_LIMIT_MAX,
@@ -204,11 +237,6 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
     ],
   } satisfies BetterAuthOptions;
 }
-    hooks: {
-      before: createOtpCooldownHook({
-        expiresInSeconds: AUTH_OTP_EXPIRES_IN_SECONDS,
-      }),
-    },
 
 function createBetterAuth(query: Query) {
   return betterAuth(createBetterAuthOptions({ query }));
