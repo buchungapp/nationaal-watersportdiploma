@@ -1,20 +1,20 @@
 -- Custom SQL migration file, put your code below! --
 
--- Row-level security for every table in public (the generate:all tooling,
--- src/utils/rls.sql). Idempotent for tables that already have it; this
--- covers api_app and api_connection.
+-- Row-level security for every table in public that does not have it yet
+-- (the generate:all tooling, src/utils/rls.sql). Tables that already have it
+-- are skipped: ENABLE ROW LEVEL SECURITY takes an ACCESS EXCLUSIVE lock even
+-- when it changes nothing, and the migrator holds it until the run commits.
+-- Here that is api_app and api_connection.
 DO $$
 DECLARE t text;
 BEGIN
     FOR t IN
-        SELECT table_name
-        FROM information_schema.columns
-        WHERE table_schema = 'public'
+        SELECT tablename
+        FROM pg_tables
+        WHERE schemaname = 'public' AND NOT rowsecurity
     LOOP
-        EXECUTE format('
-            ALTER TABLE %I ENABLE ROW LEVEL SECURITY;
-        ', t, t);
-    END loop;
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', t);
+    END LOOP;
 END;
 $$ LANGUAGE plpgsql;
 
