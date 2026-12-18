@@ -1101,7 +1101,10 @@ test("the provider publishes OAuth metadata and no OpenID Connect surface", () =
     );
     assert.strictEqual(atRoot.status, 200);
     assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
-    assert.deepStrictEqual(await atRoot.json(), metadata);
+    assert.deepStrictEqual(
+      await atRoot.json(),
+      JSON.parse(JSON.stringify(metadata)),
+    );
 
     for (const path of [
       "/.well-known/openid-configuration",
