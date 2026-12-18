@@ -157,13 +157,16 @@ export default function AppsTable({ apps }: { apps: ApiAppRow[] }) {
                 <div className="text-zinc-500">{app.contactEmail ?? ""}</div>
               </TableCell>
               <TableCell>
-                <div className="flex flex-wrap gap-1">
+                <ul className="space-y-1 min-w-48 max-w-64 whitespace-normal">
                   {app.maxScopes.map((scope) => (
-                    <Badge key={scope} color="zinc" title={scopeLabel(scope)}>
-                      {scope}
-                    </Badge>
+                    <li key={scope}>
+                      {scopeLabel(scope)}{" "}
+                      <span className="font-mono text-xs text-zinc-500">
+                        {scope}
+                      </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </TableCell>
               <TableCell>{app.liveConnections}</TableCell>
               <TableCell>
