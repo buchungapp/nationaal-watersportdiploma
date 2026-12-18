@@ -2,13 +2,11 @@ DO $$
 DECLARE t text;
 BEGIN
     FOR t IN
-        SELECT table_name
-        FROM information_schema.columns
-        WHERE table_schema = 'public'
+        SELECT tablename
+        FROM pg_tables
+        WHERE schemaname = 'public' AND NOT rowsecurity
     LOOP
-        EXECUTE format('
-            ALTER TABLE %I ENABLE ROW LEVEL SECURITY;
-        ', t, t);
-    END loop;
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY;', t);
+    END LOOP;
 END;
 $$ LANGUAGE plpgsql;
