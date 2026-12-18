@@ -82,7 +82,7 @@ function sessionUser(email: string, impersonating = false) {
       ? {
           isImpersonating: true,
           originalUserId: "00000000-0000-0000-0000-000000000002",
-          originalUser: { email: "maurits@buchung.nl" },
+          originalUser: { email: "info@nationaalwatersportdiploma.nl" },
           impersonatedUserId: "00000000-0000-0000-0000-000000000001",
         }
       : undefined,
@@ -156,9 +156,13 @@ describe("staff action clients", () => {
     const action = systemAdminActionClient
       .metadata({ name: "test.system-admin" })
       .action(async ({ ctx }) => ctx.user.email);
-    getUserOrThrow.mockResolvedValue(sessionUser("maurits@buchung.nl"));
+    getUserOrThrow.mockResolvedValue(
+      sessionUser("info@nationaalwatersportdiploma.nl"),
+    );
 
-    expect(await action()).toEqual({ data: "maurits@buchung.nl" });
+    expect(await action()).toEqual({
+      data: "info@nationaalwatersportdiploma.nl",
+    });
   });
 
   it("let the treasurer through the financial report client only", async () => {
