@@ -1,9 +1,8 @@
-import { DatabaseError, schema as s, uncontrolledSchema } from "@nawadi/db";
-import { AuthApiError, AuthError } from "@supabase/supabase-js";
+import { schema as s } from "@nawadi/db";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { getOrCreateUser } from "../../auth/repository.ts";
 import { useQuery, withTransaction } from "../../contexts/index.ts";
-import { createAuthUser } from "../../services/auth/handlers.ts";
 import {
   possibleSingleRow,
   singleRow,
@@ -15,20 +14,9 @@ import {
 import { selectSchema } from "./user.schema.ts";
 
 /**
- * Get or create a user from an email address.
- *
- * Note: This function may seem overly complex, but it addresses several edge cases
- * and race conditions we encountered in production. It handles scenarios where:
- * 1. The user already exists in our database
- * 2. The user exists in the auth system but not in our database
- * 3. The user is being created concurrently by multiple requests
- *
- * While it may appear overkill, this implementation has proven to be reliable in
- * preventing the recurring bugs we faced with simpler versions. It ensures consistency
- * between our auth system and database, even under high concurrency.
- *
- * TODO: Consider revisiting this implementation in the future to see if it can be
- * optimized or simplified without reintroducing the original issues.
+ * Get or create a user from an email address: the login account
+ * (better_auth."user") and the application user (public."user"), with the
+ * same id. Joins the caller's transaction.
  */
 export const getOrCreateFromEmail = wrapCommand(
   "user.getOrCreateFromEmail",
@@ -40,119 +28,51 @@ export const getOrCreateFromEmail = wrapCommand(
     z.object({
       id: uuidSchema,
     }),
-    async (input) => {
-      const query = useQuery();
-
-      const getExistingUser = async () => {
-        return query
-          .select({ authUserId: s.user.authUserId })
-          .from(s.user)
-          .where(eq(s.user.email, input.email))
-          .then(possibleSingleRow);
-      };
-
-      const createUserInPublicSchema = async (authUserId: string) => {
-        return query
-          .insert(s.user)
-          .values({
-            authUserId,
-            email: input.email,
-            displayName: input.displayName,
-          })
-          .returning({ authUserId: s.user.authUserId })
-          .then(singleRow);
-      };
-
-      const handleUniqueViolation = async (error: unknown) => {
-        if (error instanceof DatabaseError && error.code === "23505") {
-          const existing = await getExistingUser();
-          if (existing) return { id: existing.authUserId };
-        }
-        throw new Error("Failed to create user");
-      };
-
-      // Check for existing user
-      const existing = await getExistingUser();
-      if (existing) return { id: existing.authUserId };
-
-      try {
-        // Try to create auth user
-        const newAuthUserId = await createAuthUser({ email: input.email });
-        const newUser = await createUserInPublicSchema(newAuthUserId);
-        return { id: newUser.authUserId };
-      } catch (error) {
-        if (
-          (error instanceof AuthError || error instanceof AuthApiError) &&
-          (error.code === "email_exists" || error.code === "unexpected_failure")
-        ) {
-          const existingInAuthTable = await query
-            .select({ id: uncontrolledSchema._usersTable.id })
-            .from(uncontrolledSchema._usersTable)
-            .where(eq(uncontrolledSchema._usersTable.email, input.email))
-            .then(singleRow)
-            .catch(() => {
-              throw new Error(
-                "Inconsistent state: Auth user exists but not found in Supabase schema",
-              );
-            });
-
-          try {
-            const newUser = await createUserInPublicSchema(
-              existingInAuthTable.id,
-            );
-            return { id: newUser.authUserId };
-          } catch (insertError) {
-            return handleUniqueViolation(insertError);
-          }
-        }
-
-        if (error instanceof DatabaseError) {
-          return handleUniqueViolation(error);
-        }
-
-        throw error;
-      }
-    },
+    async (input) => getOrCreateUser(input),
   ),
 );
 
+/**
+ * The application user for a login account id. Adds the public."user" row
+ * when it is missing; Better Auth's user hook normally creates it, so this
+ * is a second line of defence.
+ */
 export const fromId = wrapQuery(
   "user.fromId",
   withZod(uuidSchema, selectSchema, async (id) => {
     const query = useQuery();
 
-    try {
-      return (await query
-        .select()
-        .from(s.user)
-        .where(eq(s.user.authUserId, id))
-        // biome-ignore lint/suspicious/noExplicitAny: intentional
-        .then(singleRow)) as any; // Metadata does not match the type,  but we have Zod to validate
-    } catch (error) {
-      if (
-        error instanceof TypeError &&
-        error.message === "Expected 1 row, got 0"
-      ) {
-        const authUser = await query
-          .select({
-            id: uncontrolledSchema._usersTable.id,
-            email: uncontrolledSchema._usersTable.email,
-          })
-          .from(uncontrolledSchema._usersTable)
-          .where(eq(uncontrolledSchema._usersTable.id, id))
-          .then(singleRow);
+    const existing = await query
+      .select()
+      .from(s.user)
+      .where(eq(s.user.authUserId, id))
+      .then(possibleSingleRow);
 
-        return (await query
-          .insert(s.user)
-          .values({
-            authUserId: authUser.id,
-            // biome-ignore lint/style/noNonNullAssertion: intentional
-            email: authUser.email!,
-          })
-          // biome-ignore lint/suspicious/noExplicitAny: intentional
-          .returning()) as any; // Metadata does not match the type,  but we have Zod to validate
-      }
+    if (existing) {
+      // biome-ignore lint/suspicious/noExplicitAny: Metadata does not match the type, but we have Zod to validate
+      return existing as any;
     }
+
+    const authUser = await query
+      .select({
+        id: s.betterAuthUser.id,
+        email: s.betterAuthUser.email,
+      })
+      .from(s.betterAuthUser)
+      .where(eq(s.betterAuthUser.id, id))
+      .then(singleRow);
+
+    await query
+      .insert(s.user)
+      .values({ authUserId: authUser.id, email: authUser.email })
+      .onConflictDoNothing({ target: s.user.authUserId });
+
+    return (await query
+      .select()
+      .from(s.user)
+      .where(eq(s.user.authUserId, id))
+      // biome-ignore lint/suspicious/noExplicitAny: Metadata does not match the type, but we have Zod to validate
+      .then(singleRow)) as any;
   }),
 );
 
