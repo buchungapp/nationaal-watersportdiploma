@@ -1,0 +1,16 @@
+{
+  "title": "API",
+  "pages": [
+    "index",
+    "connect",
+    "authenticate",
+    "certificates",
+    "staying-in-step",
+    "pagination",
+    "errors",
+    "rate-limits",
+    "versioning",
+    "personal-data",
+    "reference"
+  ]
+}
