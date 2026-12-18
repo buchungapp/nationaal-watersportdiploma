@@ -1,0 +1,1069 @@
+# Public API and OAuth provider: build spec
+
+Status: DRAFT (awaiting founder review)
+Owner: Maurits (Buchung)
+Date: 2026-12-18
+Related: #505 (plan and context), #450 and #458 (earlier drafts, to be closed), #506 (certificate export)
+
+## 1. What this is
+
+#505 records what we decided and why. This document says what gets built, in which
+order, and how we know each piece is done. It covers five tracks:
+
+| Track | Result | Reaches users |
+| --- | --- | --- |
+| A. Login | Staff sections check the role themselves; login runs on Better Auth instead of Supabase Auth | A0 at once; the login at a cutover the founder schedules |
+| B. API v1 | `GET /v1/certificates` and `GET /v1/connection` in Effect HttpApi | Behind `API_V1_ENABLED`, after A and C |
+| C. Provider | Apps, connections, the connect flow, client credentials | Behind `OAUTH_PROVIDER_ENABLED`, after A |
+| D. Docs | `apps/docs` on fumadocs, with the API reference | Any time |
+| E. Small fixes | Merge audit for scripted merges | Any time |
+
+Not in this build: "Log in with NWD" (OpenID Connect), person sharing, write
+endpoints, apps owned by a location, self-service registration. Section 14 lists what
+was kept open for them.
+
+Only one pull request changes what users see: A2, the login switch. A0 tightens
+checks without changing what staff see. Everything else is either additive or behind
+a switch that is off.
+
+## 2. Decisions this spec adds to #505
+
+These follow from reading the Better Auth 1.8 beta source and the code on `main`.
+Numbers continue from the nine decisions in #505.
+
+10. **Better Auth 1.8 beta, pinned to an exact version**, for login and for the
+    provider. Upgrades are deliberate and re-run the flow test in C1.
+11. **Our own `api_app` and `api_connection` tables are the source of truth.** Better
+    Auth stores the client credential and runs the OAuth endpoints. Its consent record
+    is per user; our connection is per location and survives the user.
+12. **The consent's reference id is the connection id.** The connect page creates the
+    connection row, then tells Better Auth to approve consent with that id as the
+    reference. Better Auth has no "consent approved" hook, and a hook would miss
+    reused consent; driving it from our own server action avoids both.
+13. **The app learns the connection id from the token response** of the
+    authorization code grant, as an extra field `connection_id`. Stripe does the same
+    with `stripe_user_id`.
+14. **The API accepts only client credentials tokens.** A token issued to a user
+    through the authorization code grant is refused, even if it is a valid JWT for our
+    audience. The code grant exists to hand over the connection id, not to call the
+    API.
+15. **The connection is named per request in the `NWD-Connection` header**, as Stripe
+    does with `Stripe-Account`. One app token serves all of the app's connections.
+16. **One secret per app.** Better Auth's rotation replaces the secret at once.
+    "Two active secrets" from #505 is dropped while NWD registers partners by hand;
+    rotation is agreed with the partner.
+17. **Apps are managed on a staff page under `/secretariaat`**, not by a script.
+    Staff need to create, suspend and rotate, and a script would need production
+    database credentials on a laptop.
+18. **Requests are logged as one structured log line each, not in a database
+    table.** Bodies are never logged. How long these lines must be kept is part of
+    the open legal question.
+19. **The rate limiter uses the Redis the app already requires** (`REDIS_URL`),
+    through Effect's `RateLimiter`. No new vendor.
+20. **The API has a second endpoint, `GET /v1/connection`**, so an app can find out
+    which location a connection id stands for. The admin picks the location at NWD;
+    without this endpoint the app would not know which school it was connected to
+    until the first certificate arrived.
+21. **The login switch is done in three steps: expand, switch, contract.** The
+    database gains the new tables first, the code switches second, and the foreign key
+    is tightened last. No write freeze is needed and the old build keeps working until
+    the switch.
+22. **Login requests go through Better Auth's HTTP handler, not through direct
+    server calls.** The library applies its rate limiter in the handler. A server
+    action that calls `auth.api.sendVerificationOTP` skips it, which would leave the
+    code email without a limit.
+
+## 3. How the pieces fit
+
+```
+Partner app                    NWD (apps/web on Vercel)                     Postgres
+-----------                    ------------------------                     --------
+1. Connect once (browser)
+   /api/auth/oauth2/authorize  Better Auth provider
+        -> /login              existing login pages (email code)            better_auth.*
+        -> /koppelen           our page: pick location, approve
+                               server action: write api_connection,         api_connection
+                               then oauth2Continue + oauth2Consent
+        <- redirect with code
+   POST /api/auth/oauth2/token (authorization_code + PKCE)
+        <- { ..., connection_id }
+
+2. Get a token (server to server, hourly)
+   POST /api/auth/oauth2/token (client_credentials, resource=<API>)
+        <- JWT, 1 hour, aud = API, sub = client id
+
+3. Call the API
+   GET api.<domain>/v1/certificates
+   Authorization: Bearer <JWT>
+   NWD-Connection: <connection id>
+                               rewrite api.<domain>/v1 -> /api/v1
+                               @nawadi/api transport:
+                                 verify JWT (local keys)
+                                 rate limit per app (Redis)
+                                 load connection + app (one query)          api_connection, api_app
+                                 rate limit per connection (Redis)
+                                 HttpApi: scope gate -> decode -> handler   certificate, ...
+                               log line; last_used_at
+```
+
+Packages after this build:
+
+| Package | Role | New |
+| --- | --- | --- |
+| `packages/api-contract` (`@nawadi/api-contract`) | Endpoints, schemas, error envelope, scopes, committed `openapi.json`. Imports only `effect`. | Yes |
+| `packages/api` (`@nawadi/api`) | Transport, admission, gate, limiter, handlers, bridge into core | Yes |
+| `packages/emails` (`@nawadi/emails`) | React Email templates; first one is the login code | Yes |
+| `packages/core` | `auth/` (Better Auth runtime, user repository), `models/api/` (apps, connections), lean certificate query | Extended |
+| `packages/db` | `better_auth` schema, `api_app`, `api_connection` | Extended |
+| `apps/web` | Auth route, session helpers, `/koppelen`, settings section, staff page, API mount | Extended |
+| `apps/docs` | fumadocs site | Replaced |
+
+## 4. Fixed values
+
+Every value below is a constant in one place in the code, with this reason next to it.
+
+| Value | Setting | Reason |
+| --- | --- | --- |
+| `better-auth`, `@better-auth/oauth-provider` | `1.8.0-beta.11`, exact | A beta: no ranges. 1.8 has fixes we need |
+| `effect` | `4.2.1`, exact | `effect/http-api` is tagged unstable: breaking changes may arrive in minor releases |
+| Login code | 6 digits, valid 5 minutes, 3 attempts, stored hashed | 6 digits is today's length, so the screen does not change. The rest is carried over from #450 |
+| Login code requests | 3 per minute per IP address | #450. This is Better Auth's limiter, which counts per IP address and path, not per email address |
+| Session | 30 days, renewed while in use | #450 |
+| Access token | 3600 seconds | Better Auth's default; also the default at Stripe Apps and Mollie |
+| Page size | default 20, maximum 100 | 100 is Stripe's maximum. 20 keeps a request without parameters small |
+| Rate limit per connection | 60 requests a minute, fixed window | 6,000 certificates a minute; a large school issues about 1,000 a season |
+| Rate limit per app | 600 requests a minute, fixed window | Ten connections at full rate at once. A nightly sync of 50 schools is about 500 requests. It exists so requests with a wrong connection id cannot reach the database without a limit |
+| `last_used_at` | written at most once a minute per connection | The settings page shows "last used"; minute precision is enough and it caps writes at 1 a minute instead of 60 |
+| Limiter timeout | 200 ms | Redis in the same region answers in single milliseconds; 200 ms means it is down |
+| Function time limit | 30 seconds | Existing `apps/web/vercel.json` |
+| Cursor length | at most 4,096 characters | Guards the URL; a real cursor is about 150 |
+| Error details | at most 20, each message at most 200 characters | Bounds the response to a malformed request |
+
+Names that become permanent once the first partner has credentials. They are
+configuration until then; the defaults are what the code uses.
+
+| Name | Default | Note |
+| --- | --- | --- |
+| Issuer | `https://www.nationaalwatersportdiploma.nl/api/auth` | Better Auth's default base path. Login cookies live on `www`, so the authorize endpoint must too |
+| API base | `https://api.nationaalwatersportdiploma.nl/v1` | A host rewrite to the same deployment |
+| Audience (`resource`) | `https://api.nationaalwatersportdiploma.nl` | The value apps send as `resource` |
+| Docs | `https://docs.nationaalwatersportdiploma.nl` | Already points at Vercel's DNS |
+| Scopes | `certificates:read`, `certificate_holders:read` | From #505 |
+| Header | `NWD-Connection` | |
+
+What a partner sees of Better Auth: the path `/api/auth/oauth2/...` in the issuer and
+endpoint addresses, and a client id in the library's format. Both are standard OAuth
+values that any other server would also have. They would change if we ever replaced
+the library, which is why they are listed here as permanent.
+
+## 5. Track A: login migration
+
+Same design as #450: user ids preserved one to one, `auth.users` left untouched,
+Storage unchanged. Redone on `main` because #450 is 37 commits behind, its migration
+number is taken, and part of it changed an app that no longer exists.
+
+Facts this track relies on (checked on `main`):
+
+- Login is email code only. There is no magic link and no callback route.
+- `public.user.auth_user_id` is the only foreign key from an application table into
+  `auth.users`. Because of it, every `public.user` row has an `auth.users` row.
+- The reverse is not true. Provisioning creates the `auth.users` row first, so an
+  interrupted first login leaves an `auth.users` row without a `public.user` row.
+- `leercoach.chat`, `leercoach.portfolio`, `leercoach.upload_job` and
+  `ai_corpus.source` store the same user id **without** a foreign key. The six API
+  routes that write them read the id straight from the session.
+- No SQL in the repository uses `auth.uid()`, `auth.jwt()` or `auth.role()`.
+- Every Storage call uses the service-role client, so none depends on a user session.
+- 43 files in `apps/web` call `getUserOrThrow`; six API routes, three auth actions,
+  `session-check.tsx`, the public header's login button and `providers.tsx` call
+  Supabase Auth directly.
+- The proxy guards `/secretariaat` and `/penningmeester` by the session's email
+  address. A0 makes sure it is never the only guard.
+- `getUserOrThrow` returns the impersonated user while a system admin is
+  impersonating. Code that must know who is really at the keyboard has to read the
+  session itself.
+
+### A0. Staff sections check the role themselves
+
+Depends on: nothing. **Do this first and ship it on its own.** It is independent of
+the login work and worth having regardless.
+
+- One shared helper, `requireSystemAdmin()`, and one for the financial report.
+- Every page under `/secretariaat` and `/penningmeester` calls it, and so does every
+  server action that those pages use, wherever the action file lives. A server
+  action is a public endpoint: it can be posted to from any path, so a check in the
+  proxy or in a layout does not cover it. A safe-action middleware is the simplest
+  way to apply it to a whole file of actions.
+- A test calls every staff action as a logged-out caller and as a logged-in user
+  without the role, and expects a refusal from each.
+
+Acceptance: the test passes; with the proxy's guard commented out, a non-staff user
+is still refused at every staff page and action.
+
+### A1. Expand: tables, backfill and unused new code
+
+Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its own.
+
+**Database** (`packages/db`)
+
+- `src/schema/better-auth.ts`: `pgSchema("better_auth")` with `user`, `session`,
+  `account`, `verification`, `rate_limit`. Columns as in #450's migration. Ids are
+  `uuid`.
+- `src/schema/user.ts`: `user.auth_user_id` loses its reference to `auth.users`. It
+  gets a reference to `better_auth.user` in A3, not here.
+- Migration M1, generated with `generate:all` and then edited by hand. Note that
+  `generate:all` writes two files, the schema migration and a custom one with the
+  row-level-security statements; commit both and their snapshots.
+  1. create the schema and tables;
+  2. drop `user_auth_user_id_fk`;
+  3. run the sync statement below.
+- The sync statement, also saved as `packages/db/scripts/sync-better-auth-users.sql`
+  because the cutover runs it again:
+
+  ```sql
+  INSERT INTO better_auth."user" (id, email, name, email_verified, created_at, updated_at)
+  SELECT au.id,
+         lower(au.email),
+         coalesce(pu.display_name, nullif(split_part(au.email, '@', 1), ''), 'Gebruiker'),
+         au.email_confirmed_at IS NOT NULL,
+         au.created_at,
+         coalesce(au.updated_at, au.created_at)
+  FROM auth.users au
+  LEFT JOIN "user" pu ON pu.auth_user_id = au.id
+  WHERE au.deleted_at IS NULL AND au.email IS NOT NULL
+  ON CONFLICT (id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at;
+  ```
+
+  Three differences from #450's backfill:
+  - **The source is `auth.users`, not `public.user`.** That keeps the id of people
+    who have an `auth.users` row but no `public.user` row. They may own leercoach
+    rows, and with a new id those would be orphaned.
+  - **The email is the one in `auth.users`**, lower-cased. That is the address people
+    log in with.
+  - It can be run again. A second run picks up accounts and address changes made
+    since the first.
+- Why dropping the key first is safe: the old build never relied on the database to
+  enforce it, and with the key gone the old build can keep creating accounts while
+  the new tables fill.
+
+**Core** (`packages/core/src/auth/`), new files that nothing calls yet
+
+- `runtime.ts`: `createBetterAuthOptions()` and `getBetterAuth()`, one cached
+  instance per database handle. Options:
+  - `drizzleAdapter` on the `better_auth` schema, `generateId: "uuid"`;
+  - `emailAndPassword` off;
+  - `emailOTP` with the values in section 4, **sign-up enabled** (today anyone can
+    create an account by logging in, and invitations rely on it);
+  - `rateLimit` on, stored in the database, 100 per 60 seconds;
+  - `session` 30 days, no cookie cache, so logging out takes effect at once;
+  - secure cookies in production;
+  - `databaseHooks.user.create.after` inserts the `public.user` row with the same id.
+  - No `bearer()` plugin. #450 needed it for the removed API server.
+- `repository.ts`: `getOrCreateUser({ email, displayName? })`, `updateUserEmail`,
+  `findUserByEmail`. They write both tables with plain Drizzle statements through
+  `useQuery()`, so they take part in the caller's transaction. The bulk import and
+  person creation call them inside a transaction. Emails are lower-cased on the way
+  in.
+- `email.ts`: sends the code through Resend. Without `RESEND_API_KEY` outside
+  production it writes the code to the server log and sends nothing.
+
+**Emails** (`packages/emails`)
+
+- `renderOtpCodeEmail({ otp, expiresInMinutes })` returns `{ subject, html, text }`.
+  Dutch text. Subject: "Je NWD-inlogcode: 123456".
+- Exports source, like the other packages since #478.
+
+**Tooling**
+
+- Add `@nawadi/emails` to the root `pnpm test` filter list.
+- `snaplet.config.ts`: add `better_auth` with `user` copied and the other tables as
+  structure only. Sessions and verification codes are never copied.
+
+Acceptance
+
+- `pnpm db:reset` applies M1 on an empty database and on the seeded one.
+- A database test seeds `auth.users` and `public.user`, runs the sync statement, and
+  checks: same ids; email from `auth.users`, lower-cased; an unconfirmed address; an
+  `auth.users` row without a `public.user` row is copied; a deleted one is not; a
+  second run after an address change updates the row and adds nothing.
+- Repository tests: `getOrCreateUser` twice with the same address in different case
+  returns one id; two concurrent calls create one user; a call inside a transaction
+  that rolls back leaves neither row.
+- The app still logs in through Supabase exactly as before. `pnpm test`, typecheck,
+  formatting and spelling pass.
+
+### A2. Switch: the login runs on Better Auth
+
+Depends on: A1 merged **and M1 applied in production**. Merging this pull request is
+the cutover if merges deploy automatically. Do not merge before the runbook in A3
+says so.
+
+- `app/api/auth/[...all]/route.ts`: `toNextJsHandler`.
+- `apps/web/src/lib/auth/client.ts`: the Better Auth client with the email code
+  plugin. `server.ts`: `getSession()` (cached per request, reads with
+  `auth.api.getSession({ headers })`) and `requireSession()`.
+- **The login form and the code form call the client**
+  (`emailOtp.sendVerificationOtp`, `signIn.emailOtp`), so the requests pass through
+  the HTTP handler and its rate limiter (decision 22). The pages, the six-character
+  input and the Dutch texts stay. After a successful sign-in the form calls a small
+  server action that computes the landing page with the existing
+  `getProfileRedirectPath` and redirects. Logging out calls the client's `signOut`.
+  The three old auth actions are deleted.
+- `/login` accepts `next`, a path on our own site (anything that is not a relative
+  path is ignored), and carries it through `/login/code`. After a successful sign-in
+  the user lands there instead of on the profile page. `session-check.tsx` honours it
+  for users who are already logged in. The connect flow in C2 depends on this.
+- `core/models/user/user.ts`: `getOrCreateFromEmail` delegates to the repository; the
+  recovery code that read `auth.users` goes. `fromId` keeps its lazy insert as a
+  second line of defence, now reading `better_auth.user`. Delete `services/auth/`
+  (`getUserIdByJwt` has no callers) and `uncontrolled_schema/auth.ts`.
+- `lib/nwd.ts`: `getUserOrThrow` reads the Better Auth session. Its return shape and
+  the impersonation logic do not change, so the 43 callers are untouched.
+- The six API routes (five under `api/leercoach`, plus `api/upload-job`),
+  `session-check.tsx` and the header's login button use `getSession()`.
+- `providers.tsx`: PostHog identify and reset follow `useSession`. The distinct id is
+  the same uuid as before.
+- `proxy.ts` **keeps a real check**. For `/secretariaat` and `/penningmeester` it
+  reads the session and applies `isSystemAdmin` or `canViewFinancialReport` to the
+  session's email, exactly as today. The matcher is narrowed to those two prefixes;
+  Better Auth needs no cookie refresh on other paths.
+- Delete `lib/supabase/{client,server,middleware}.ts`, `utils/auth/session.ts` and the
+  `@supabase/ssr` dependency. `@supabase/supabase-js` stays for Storage.
+- Scripts: `update-user-email` uses `Auth.updateUserEmail`. `seed/users.ts` deletes
+  from `public.user` and `better_auth.user`. The seven scripts that call
+  `getOrCreateFromEmail` need no change.
+- `.env.example` and `apps/web/turbo.json`: add `BETTER_AUTH_SECRET`,
+  `BETTER_AUTH_URL`, `AUTH_TRUSTED_ORIGINS`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`.
+  `NEXT_PUBLIC_SUPABASE_ANON_KEY` is no longer read and is removed.
+- `supabase/config.toml` keeps `[auth] enabled = true`. Local development and the
+  snapshot tooling still expect the schema.
+
+Acceptance
+
+- `grep` for `supabase.auth.`, `auth.getUser(`, `createServerClient`,
+  `createBrowserClient` and `@supabase/ssr` in `apps` and `packages` returns nothing.
+- By hand, locally: log in with a seeded user, land on the right page, refresh, log
+  out. A wrong code three times invalidates that code. **A fourth request for a code
+  within a minute is refused.**
+- A non-admin is refused at every `/secretariaat` and `/penningmeester` page, and
+  still refused at each of them with the proxy disabled.
+- Impersonation still works for a system admin.
+- A leercoach chat created before the switch is still visible to its owner.
+- The seed script and the bulk-import fixtures run.
+- `pnpm test`, the web tests, typecheck, formatting and spelling pass.
+
+### A3. Cutover runbook and the contracting migration
+
+The founder runs the production steps; production is not reachable otherwise.
+
+**Pre-flight**, all counts, read-only:
+
+```sql
+-- 1. Addresses that would collide once lower-cased. Must be 0.
+SELECT count(*) FROM (
+  SELECT lower(email) FROM auth.users
+  WHERE deleted_at IS NULL AND email IS NOT NULL
+  GROUP BY 1 HAVING count(*) > 1
+) d;
+
+-- 2. Accounts whose two stored addresses differ. Must be 0 before the cutover:
+--    role checks read public.user.email in some places and the session's address
+--    in others, and after the switch the session carries the auth.users address.
+SELECT count(*) FROM "user" pu JOIN auth.users au ON au.id = pu.auth_user_id
+WHERE lower(pu.email) <> lower(au.email);
+
+-- 3. People who would be skipped or change status.
+SELECT
+  count(*) FILTER (WHERE email IS NULL AND deleted_at IS NULL)        AS without_email,
+  count(*) FILTER (WHERE banned_until > now())                         AS banned,
+  count(*) FILTER (WHERE deleted_at IS NOT NULL)                       AS deleted
+FROM auth.users;
+
+-- 4. Ids used by keyless tables that have no auth.users row. Must be 0.
+SELECT count(*) FROM (
+  SELECT user_id FROM leercoach.chat
+  UNION SELECT user_id FROM leercoach.portfolio
+  UNION SELECT user_id FROM leercoach.upload_job
+) k LEFT JOIN auth.users au ON au.id = k.user_id
+WHERE au.id IS NULL;
+```
+
+A banned Supabase account could log in again after the switch, because Better Auth
+knows nothing of the ban. If query 3 reports any, decide per account before going on.
+
+**Rehearsal** on a copy of production: apply M1, run the sync statement a second
+time, check `count(better_auth."user")` against query 3's complement, start the A2
+build against the copy, log in as an existing account, create a new account, then
+run the rollback below and log in on the old build as both.
+
+**Cutover**, in a quiet hour:
+
+1. Before the day: sender domain verified at the mail provider (SPF, DKIM); the five
+   environment variables set in Vercel.
+2. Apply M1 in production. The old build keeps working.
+3. Merge and deploy A2. From this moment every user is logged out once and logs in
+   with a code from the new sender. No Supabase session survives, and none is needed.
+4. Run the sync statement once more. It picks up accounts the old build created
+   between steps 2 and 3. Keep those two steps minutes apart: an account created in
+   that gap that logs in again before this step would get a second id.
+5. Watch login success and mail delivery for a day.
+
+**Rollback**, possible until the contracting migration:
+
+1. Redeploy the previous build. Supabase sessions are gone too; everyone logs in
+   again with a Supabase code.
+2. Accounts created since the cutover exist only in `better_auth.user` and
+   `public.user`. Each must be created in Supabase Auth with the same id before its
+   owner logs in on the old build, or they get a second, empty account. Create them
+   through Supabase's admin API, which also writes the `auth.identities` row; a bare
+   insert into `auth.users` is not enough.
+3. Addresses changed since the cutover must be changed in Supabase Auth as well.
+
+Rollback is cheap in the first hours and more work every day after. Decide within a
+day. The rehearsal proves step 2 works, including whether Supabase's admin API
+accepts a given id.
+
+**Contracting migration M2**, a separate small pull request, merged once the cutover
+has settled: run the sync statement, then add `user_auth_user_id_fk` pointing at
+`better_auth.user`. After M2 the old build can no longer run.
+
+To mention in the announcement: one forced logout, a different sender address, and a
+code that is valid for 5 minutes. How long Supabase codes are valid in production
+today is a dashboard setting we could not read.
+
+## 6. Track C: provider, apps and connections
+
+### C1. Tables, configuration and the flow test
+
+Depends on: A1.
+
+**Tables** (`public` schema; `packages/db/src/schema/api.ts`)
+
+`api_app`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `id` | uuid, primary key | The id in logs and screens |
+| `name` | text, not null | Shown on the consent screen and in settings |
+| `owner_type` | enum `vendor`, `location`, not null | `location` is for the later "own apps" slice; the column is here from day one as #505 asks |
+| `owner_location_id` | uuid, references `location` | Required when the owner is a location, empty otherwise (check constraint) |
+| `vendor_name`, `contact_email` | text | Required for a vendor (check constraint) |
+| `oauth_client_id` | text, not null, unique | The client id the partner uses, generated by Better Auth |
+| `max_scopes` | text[], not null | The ceiling NWD approved |
+| `suspended_at` | timestamptz | Set means refused everywhere |
+| `created_at`, `updated_at`, `deleted_at` | | The repository's `timestamps` |
+
+`api_connection`
+
+| Column | Type | Note |
+| --- | --- | --- |
+| `id` | uuid, primary key | The connection id the app sends |
+| `app_id` | uuid, not null, references `api_app` | |
+| `location_id` | uuid, not null, references `location` | |
+| `scopes` | text[], not null | Approved by the admin; a subset of the app's ceiling |
+| `connected_by_user_id` | uuid, references `user`, **on delete set null** | Deleting the account must not remove the connection |
+| `connected_by_name` | text, not null | The name at that moment, so the screen can still say who after they leave |
+| `connected_at` | timestamptz, not null | |
+| `last_used_at` | timestamptz | |
+| `revoked_at`, `revoked_by_user_id` | timestamptz, uuid (set null) | |
+| `created_at`, `updated_at` | | |
+
+- Unique index on (`app_id`, `location_id`) where `revoked_at` is null: at most one
+  live connection per app and location.
+- Check constraints: `api_app.max_scopes` and `api_connection.scopes` contain only
+  known scopes. Adding a scope later is a one-line migration.
+- `api_app.oauth_client_id` references `better_auth.oauth_client(client_id)`, so an
+  app cannot outlive or lose its credential record.
+- Index on `location_id` for the settings page.
+- No foreign key to `person`. Persons are deleted by merges; the name snapshot avoids
+  teaching the merge about a new table.
+
+The migration also creates Better Auth's provider tables in `better_auth`: `jwks`,
+`oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_consent`,
+`oauth_access_token`, `oauth_refresh_token`, `oauth_client_assertion`.
+
+**Better Auth configuration** (added to `runtime.ts` when
+`OAUTH_PROVIDER_ENABLED=1`)
+
+- `jwt()` plugin: EdDSA (Ed25519), the default.
+- `oauthProvider` with:
+  - `scopes`: the two API scopes only. `openid`, `profile`, `email` and
+    `offline_access` are left out until "Log in with NWD" is built, so no ID tokens
+    and no refresh tokens exist. The plugin requires `openid` only when its
+    `requireOpenId` option is set, which it is not.
+  - `grantTypes: ["authorization_code", "client_credentials"]`, stated explicitly.
+  - `loginPage`, `consentPage` and `postLogin.page` are all `/koppelen`. That one
+    page sends a visitor without a session to `/login?next=…` and takes them back
+    afterwards (C2). The library can also resume a request from inside the sign-in
+    call, but only when the sign-in carries its signed query; routing everything
+    through our own page does not depend on that.
+  - `postLogin.shouldRedirect` returns false in exactly one situation: the call is
+    a continuation **and** it happens inside our approve action, recognised by an
+    `AsyncLocalStorage` entry that names the same user and session. In every other
+    case it returns true. The library calls this function again each time our action
+    continues or approves the request; returning true there sends the user round in
+    a circle and no code is ever issued.
+  - `postLogin.consentReferenceId` returns the connection id from that same
+    `AsyncLocalStorage` entry, and throws when the entry is missing. On the first
+    authorize call the library redirects to our page before it asks for a reference,
+    so throwing is safe there.
+  - `disabledPaths`: the registration endpoint, the self-service client endpoints
+    and the consent list, update and delete endpoints. Consent is managed through
+    our connection, not through the library's own screens.
+  - The library's logger is off or redacting for the provider. Its exceptions can
+    carry credentials in SQL parameters.
+  - `resources`: one, the audience from section 4. Per-client resource enforcement
+    stays on, its default.
+  - `m2mAccessTokenExpiresIn: 3600`.
+  - `clientPrivileges`: allows creating, updating, rotating and setting client
+    credentials scopes only for a session that passes `isSystemAdmin` and is not
+    impersonating. Refuses everything else. Without this option any logged-in user
+    could register a client.
+  - `clientReference`: returns one fixed owner value, so a client is not owned by
+    the staff member who created it. Otherwise deleting that account deletes the
+    client.
+  - `customTokenResponseFields`: for the authorization code grant, returns
+    `{ connection_id: verificationValue.referenceId }`. Nothing for other grants.
+  - `customAccessTokenClaims`: when there is no user, which is the client
+    credentials grant, adds the claim `<audience>/grant` with the value
+    `client_credentials`. The API requires it (C3).
+  - Dynamic client registration stays off.
+- `getBetterAuth()` hands out an instance bound to the database handle it is given,
+  including a transaction handle. That is what lets the approve action run the
+  connection write and the library's consent write in one transaction.
+- Every client is created with: a generated id, confidential, grants
+  `authorization_code` and `client_credentials`, PKCE required, consent never
+  skipped, exact `https` redirect addresses (`http://localhost` is accepted outside
+  production only), `scopes` and `clientCredentialsScopes` equal to the app's
+  ceiling, and a link to the API resource.
+- Metadata route in `apps/web`: RFC 8414 at
+  `/.well-known/oauth-authorization-server/api/auth`, served through the plugin's
+  helper. OpenID discovery waits for "Log in with NWD".
+
+**Core** (`packages/core/src/models/api/`)
+
+- `App.create`, `App.update`, `App.suspend`, `App.resume`, `App.rotateSecret`,
+  `App.list`. Each writes `api_app` and the Better Auth client together, through the
+  library's admin functions with the staff member's session, so the ceiling, the
+  client's `scopes` and its `clientCredentialsScopes` cannot drift. `suspend` also
+  disables the client, which stops new tokens. Lowering a ceiling does not rewrite
+  connections; the API intersects with the current ceiling on every request.
+- `Connection.approve({ appId, locationId, scopes, userId, displayName })`: returns
+  the live connection for that app and location with its scopes replaced, or creates
+  one. `connected_by` keeps the first person.
+- `Connection.revoke({ id, locationId, userId })`: the connection must belong to
+  that location.
+- `Connection.listForLocation(locationId)`.
+- `Connection.resolve({ id, oauthClientId })`: the one query the API runs per
+  request. Returns the connection with its app and whether the location still
+  exists, or nothing.
+- `Connection.touch(id)`: `UPDATE … WHERE last_used_at IS NULL OR last_used_at <
+  now() - interval '1 minute'`.
+
+**The flow test** replaces the throwaway spike from #505. It runs in-process against
+the local database by calling the auth handler with `Request` objects, and is the
+proof that the design works on this version. It must show:
+
+1. A staff session creates an app; the secret is returned once. A session that is
+   not staff, and a staff session that is impersonating, are refused. The open
+   registration endpoints are refused for everyone.
+2. `GET /oauth2/authorize` with PKCE (S256) for a logged-in location admin leads to
+   `/koppelen`; a request without PKCE, with `plain`, or with a redirect address that
+   differs by one character, is refused.
+3. Approving writes one `api_connection` row and redirects with a code.
+4. The token response for that code contains `connection_id`.
+5. Approving again for the same app and location returns the same id. The same
+   admin approving a second time is the case where the library finds its stored
+   consent and answers the continue call with the final redirect and a code
+   straight away; the action must handle that answer as well as the consent
+   redirect. For a second location, a different id.
+6. If the library's consent call fails, no connection row and no scope change
+   remain. The connection write and the consent write share one transaction.
+7. `client_credentials` with `resource` returns a JWT with `aud` equal to the
+   audience, `sub` and `client_id` equal to the client id, the grant claim, and only
+   scopes within the ceiling. A scope outside the ceiling is refused. Without
+   `resource` the token is opaque.
+8. A token from the code grant, requested with `resource`, does not carry the grant
+   claim.
+9. Deleting the approving user leaves the connection in place with
+   `connected_by_user_id` empty.
+10. After `App.rotateSecret` the old secret is refused. After `App.suspend` no token
+    is issued.
+
+### C2. Screens
+
+Depends on: C1 and A2. All screen text is Dutch.
+
+**`/koppelen`** (connect page; `(auth)` route group)
+
+- Reached from the authorize endpoint with the library's signed query. Opened
+  without one, or with one whose signature does not verify or has expired (the
+  library's default is 10 minutes), it shows an explanation and nothing to approve.
+- Without a session it redirects to `/login?next=` with its own address, signed
+  query included, and the login returns here.
+- When a live connection for this app and location already exists, the page says so
+  and shows what approving would add or remove.
+- Shows the app's name, the locations where the user is `location_admin` (a picker
+  when there are several, none preselected), and what the app will be able to do,
+  derived from the requested scopes.
+- Text, from #505: "[App] wil toegang tot [locatie]. [App] kan: uitgegeven diploma's
+  van deze locatie inzien, met naam en geboortedatum van de diplomahouder. [App] kan
+  niets wijzigen en ziet geen vorderingen. Je kunt dit altijd intrekken bij de
+  locatie-instellingen." The clause about name and date of birth appears only when
+  `certificate_holders:read` is requested.
+- A user who is admin of no location sees that only a location admin can connect an
+  app, and a button that returns to the app with `access_denied`.
+- The school approves all requested scopes or none. `api_connection.scopes` stores
+  them, so partial approval can be added later without a schema change.
+- "Toestaan" is a server action. Next.js refuses server actions from another origin,
+  which covers cross-site request forgery. The action, in this order:
+  1. requires a session, read from Better Auth directly and not through
+     `getUserOrThrow`, and refuses while the impersonation cookie is set. The
+     library stores its consent under the real session user, so the role check must
+     be about that same person;
+  2. verifies the signed query again and takes the client id and scopes from it,
+     never from form fields;
+  3. checks the user is `location_admin` of the chosen location, now;
+  4. checks the app exists, is not suspended, and asks nothing above its ceiling;
+  5. in one transaction, with the user, session and connection id in the
+     `AsyncLocalStorage`: `Connection.approve`, then `oauth2Continue`. If that
+     answers with the consent step, `oauth2Consent` with `accept: true`; if it
+     answers with the final redirect, use that;
+  6. redirects to the address the library returns. Any other answer is an error and
+     rolls the transaction back.
+- "Weigeren" sends `accept: false`.
+- Errors shown to the user are fixed texts. The shared action client returns the
+  thrown message to the browser, so these actions never throw a library or database
+  message.
+
+**Location settings** (`/locatie/[location]/instellingen`)
+
+- New section "Koppelingen": app name, what it can see, connected by, connected on,
+  last used, and "Verbreken" with a confirmation dialog.
+- The action follows `update-location-socials-action.ts`. The authorization
+  (`location_admin` of this location) lives in the `nwd.ts` function it calls, like
+  the other settings actions, and that function passes the location to
+  `Connection.revoke`.
+- Any current admin of the location can disconnect, whoever connected.
+- Disconnecting takes effect on the next API request.
+
+**Staff page** (`/secretariaat/api-apps`, `isSystemAdmin` only, checked in the page
+and in every action)
+
+- List of apps with owner, ceiling, number of live connections, status.
+- Create (name, vendor, contact address, redirect addresses, ceiling). The client id
+  and secret are shown once, with a copy button and a warning that the secret cannot
+  be shown again.
+- Suspend and resume. Rotate secret, with the same one-time display.
+
+Acceptance
+
+- End to end by hand with a small test client (a script that opens the authorize URL
+  and exchanges the code): start logged out, log in with a code, arrive at
+  `/koppelen`, connect, see the connection in settings, disconnect.
+- A user who is admin of two locations must choose; nothing is preselected.
+- A non-admin cannot approve for a location by posting to the action. An admin of
+  school X cannot approve for school Y, nor disconnect Y's connection.
+- A non-staff user gets nothing at `/secretariaat/api-apps` or its actions.
+
+### C3. Real admission in the API
+
+Depends on: C1 and B3. Replaces the injected test principal in the API transport.
+
+- Verify the bearer token with the plugin's resource client, given our own auth
+  instance so it uses the local keys: issuer, audience and EdDSA are pinned.
+- Require the grant claim, and require `sub` to equal `client_id`. Together they
+  refuse tokens issued to users (decision 14). The claim is the explicit signal; the
+  equality check does not depend on user ids and client ids never colliding.
+- Read `NWD-Connection`, call `Connection.resolve`, and refuse when the app is
+  suspended or deleted, the connection is revoked, or the location is deleted.
+- Effective scopes: those in the token, and in the connection, and in the app's
+  current ceiling.
+- After the response: `Connection.touch`.
+- Resuming a suspended app within the hour makes its unexpired tokens work again.
+  That is intended: the suspension, not the token, is the control.
+
+Acceptance: the pipeline tests of B3 run against real tokens from C1's flow, and
+add: a user's token is refused with 401; a revoked connection is refused on the very
+next request with the token still valid; another app's connection id is refused; a
+scope removed from the ceiling stops working without touching the connection.
+
+## 7. Track B: API v1
+
+The layout is a contract package that imports nothing but `effect`, and a runtime
+package. Credentials are checked in a transport step before HttpApi runs; HttpApi's
+security declarations exist for the OpenAPI document and for handing the principal to
+handlers.
+
+### B1. Contract package
+
+Depends on: nothing.
+
+- `src/Api.ts`: `NwdApi`, prefix `/v1`, one group with `listCertificates` and
+  `getConnection`.
+- `src/schemas.ts`: `Certificate`, `CertificatePage`, `Connection`, `Cursor`,
+  `PageLimit`, the query schema.
+- `src/errors.ts`: the envelope and the error classes.
+- `src/scopes.ts`: the scope list and `requiresScope(scope)`, an annotation that
+  both feeds the gate and sets the operation's `security` entry in OpenAPI.
+- `src/security/AppBearer.ts`: middleware tag, provides the current principal.
+- `src/generate-openapi.ts` writes `openapi.json` at the package root (OpenAPI 3.1).
+  The generator's bearer scheme cannot carry scopes, so the document is transformed
+  to declare an `oauth2` security scheme with the `clientCredentials` flow, the token
+  address from section 4 and both scopes with a description. Each operation lists
+  the scope it needs. The `NWD-Connection` header is a required parameter on both
+  operations.
+- Tests: the committed `openapi.json` equals the generated one; route decoding; the
+  contract source imports only `effect` and its own files.
+- Add the package to the root `pnpm test` filter list and to CI.
+
+**`GET /v1/certificates`**, scope `certificates:read`
+
+- Query: `limit` (1 to 100, default 20), `cursor`, `issuedAfter` (inclusive),
+  `issuedBefore` (exclusive). Dates are ISO 8601 with an offset.
+- Response: `{ items: Certificate[], nextCursor: string | null }`, sorted by
+  `issuedAt` ascending, then `id`.
+- Only issued, not withdrawn, already visible certificates of the connection's
+  location.
+
+`Certificate`:
+
+| Field | Type | Holder scope needed |
+| --- | --- | --- |
+| `id` | uuid | |
+| `issuedAt` | ISO 8601 date-time, UTC, six fractional digits | |
+| `title` | non-empty string: course title, a space, degree title | |
+| `location` | `{ id: uuid, handle: string, name: string }` | |
+| `course`, `discipline`, `gearType` | `{ handle: string, title: string }` | |
+| `degree` | `{ handle: string, title: string, rank: integer }` | |
+| `ageGroup` | `{ handle: string, title: string }` or `null` | |
+| `holder.id` | uuid | |
+| `holder.firstName` | string | Yes |
+| `holder.lastNamePrefix`, `holder.lastName` | non-empty string or `null` | Yes |
+| `holder.dateOfBirth` | `YYYY-MM-DD` or `null` | Yes |
+| `number` | string of 10 characters | Yes |
+
+- Titles and the location name fall back to the handle when none is stored, so they
+  are never empty.
+- Without `certificate_holders:read` on the connection, the four holder fields and
+  `number` are **absent**, not null: `holder` is `{ id }`.
+- The schema has two variants, with and without holder data. The export in #506 is
+  the full variant.
+
+**`GET /v1/connection`**, no scope beyond a live connection
+
+- Response: `{ id, location: { id, handle, name }, scopes, connectedAt }`.
+
+**`GET /v1/openapi.json`**: the document itself, no credential, no connection header,
+`Cache-Control: public, max-age=300`.
+
+**Errors.** One envelope, camelCase like the resources:
+
+```json
+{ "error": { "code": "connection_inactive", "message": "…", "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive", "requestId": "…", "details": [{ "path": "query.limit", "message": "…" }] } }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `validation_failed` | Bad query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
+| 401 | `unauthorized` | No token, bad token, a user's token, a suspended app. With `WWW-Authenticate: Bearer` |
+| 403 | `connection_inactive` | The connection is unknown, belongs to another app, or was disconnected. One code for all three, so an app cannot probe for ids |
+| 403 | `forbidden` | The connection lacks the scope the endpoint needs |
+| 404 | `not_found` | No such route, the wrong host, or the API is switched off |
+| 429 | `rate_limited` | With `Retry-After` |
+| 500 | `internal_error` | Anything unmapped. The log gets the error class and stack, never a message that could contain data |
+| 503 | `service_unavailable` | A dependency is down |
+
+When several apply, the first in this order wins: switched off or wrong host (404),
+unknown route (404), token (401), per-app rate limit (429), connection header (400),
+connection (403), per-connection rate limit (429), scope (403), query (400).
+
+Every response carries `X-Request-Id` (the caller's, if it is 1 to 128 characters of
+`[\w.-]`, otherwise a new uuid), `X-Content-Type-Options: nosniff`, and
+`Cache-Control: private, no-store` except the OpenAPI document. No CORS headers: this
+API is called from servers, and a client secret must never be in a browser.
+
+**Cursor.** Opaque base64url of `{ v: 1, issuedAt, id, f }`, taken from the last row
+returned. `issuedAt` keeps all six fractional digits. `f` is a hash of the filters in
+a canonical form; a cursor used with other filters is a 400. The cursor is not
+signed. Changing it can only move the caller around inside results the connection is
+already allowed to read.
+
+### B2. The certificate query in core
+
+Depends on: B1 and #506 merged.
+
+- Move `queryCertificateExport` from `packages/scripts/src/utils/certificate-export.ts`
+  to `packages/core/src/models/certificate/issued.ts` as
+  `Certificate.listIssued({ locationIds, issuedAfter?, issuedBefore?, after?, limit })`.
+  Same joins, same visibility rule, same title and fallback rules. It reads through
+  `useQuery()`, so it runs inside the caller's transaction.
+- Keyset paging: `(issued_at, id) > (:issuedAt, :id)`, fetch `limit + 1`. The index
+  `certificate_idx_location_issued_at` covers location and issue date. It does not
+  include `id`; ties on a microsecond timestamp are rare enough that the sort of the
+  few tied rows costs nothing.
+- The export script keeps its own job: validating the location handles, the single
+  read-only repeatable-read snapshot, the count of certificates left out by the
+  visibility rule, the per-location summary and the file safeguards. It calls
+  `listIssued` in a loop inside that snapshot.
+- The export script validates each item with the contract's full variant instead of
+  its own zod copy, so there is one definition of the resource. Its tests keep
+  passing.
+- Database tests: paging returns every row exactly once across pages, including rows
+  whose `issued_at` differ by one microsecond and rows that share one; the location
+  filter; both window bounds; the three exclusion rules.
+
+### B3. Runtime package and mount
+
+Depends on: B1, B2. Uses an injected `resolvePrincipal` until C3 lands.
+
+- `src/pipeline.ts`, in the order of the precedence list in B1:
+  1. switch (`API_V1_ENABLED`), host, request id, the public OpenAPI document;
+  2. the token, through `resolvePrincipal(request)`;
+  3. the per-app rate limit;
+  4. the connection;
+  5. the per-connection rate limit;
+  6. HttpApi;
+  7. the log line and, deferred, `Connection.touch`.
+  The token is checked before any limiter so the limiters can key on the app and the
+  connection, as #458 found. Verifying a signature costs no database call.
+- `src/scope-gate.ts`: group-level middleware. It reads the endpoint's required
+  scope and fails with 403 before the request is decoded. An endpoint with the
+  bearer middleware but no scope annotation is a defect, not an open door;
+  `getConnection` is annotated explicitly as needing none.
+- `src/envelope.ts`: turns schema errors, handler failures and defects into the
+  envelope.
+- `src/limiter.ts`: Effect `RateLimiter`, fixed window, Redis store, prefix
+  `api-v1:`. Headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
+  `X-RateLimit-Reset` describe the per-connection limit. The transport owns one
+  long-lived `ioredis` client for the process; core's Redis context is scoped to a
+  single job and is not used here. If Redis does not answer within the timeout, the
+  limiter falls back to a per-instance counter and logs `limiter_degraded`. On
+  serverless instances that is close to no limit at all while Redis is down. v1 is
+  read-only and every caller is a registered app we can suspend, so failing open is
+  the smaller harm; the alert in section 12 is what makes it visible.
+- `src/core-bridge.ts`: runs a promise from core inside `Effect.tryPromise` and
+  classifies thrown errors; an unknown error becomes a defect.
+- `src/handlers.ts`: `listCertificates` calls `Certificate.listIssued` for the
+  principal's location and returns the variant that matches the effective scopes;
+  `getConnection`.
+- Log line `api_request`: request id, app id, connection id, location id, operation,
+  status, item count, duration, remaining rate limit. Never a name, a date of birth,
+  a diploma number, a token or a query string.
+- Mount: `apps/web/src/app/api/v1/[[...path]]/route.ts`, Node runtime, the package
+  imported lazily, the transport cached on `globalThis`. The mount strips the `/api`
+  prefix before handing the request on, and passes Next's `after()` as the way to
+  defer `Connection.touch`. With the switch off, every path answers 404 in the
+  envelope and the package is never loaded.
+- Host: two `beforeFiles` rewrites in `next.config.mjs` with a host condition, so
+  they win over every existing route, `/api/auth` included. On the `api.` host, `/v1/:path*` goes to `/api/v1/:path*` and every other path goes to a route
+  that answers the enveloped 404. No change to `proxy.ts`. The transport refuses
+  requests that did not arrive on the API host, except when a development setting
+  allows any host.
+- Tooling: `effect` and `@effect/language-service` in the workspace catalog, the
+  language-service diagnostics as a script in both packages and a CI step, both
+  packages in the root `pnpm test` filter list.
+
+Acceptance
+
+- Pipeline tests drive the transport in-process with `Request` objects and fakes for
+  the principal, the limiter and the bridge: every row of the error table and the
+  precedence order; the gate answering 403 before a 400; holder fields present and
+  absent by scope; a location never seeing another location's certificates; the 61st
+  request in a minute getting 429 with `Retry-After`; the log line containing none
+  of the forbidden fields.
+- With `API_V1_ENABLED` unset, `/api/v1/certificates` answers 404.
+- A request to `/api/v1/certificates` on the `www` host answers 404.
+- Database query logging and error capture are checked for this path: neither
+  records parameter values or response bodies.
+
+## 8. Track D: docs
+
+### D1. Move `apps/docs` to fumadocs
+
+Depends on: nothing.
+
+- A Next 16 app with `fumadocs-core`, `fumadocs-ui`, `fumadocs-mdx`, Tailwind 4.
+  English only; no language routing.
+- Files: `next.config.mjs` (with the fumadocs MDX plugin), `source.config.ts`
+  (`defineDocs` on `content/docs`), `postcss.config.mjs`, `tsconfig.json`,
+  `app/layout.tsx`, `app/global.css` (NWD blue `#0047ab` as the accent),
+  `app/page.tsx` redirecting to `/docs`, `app/docs/layout.tsx`,
+  `app/docs/[[...slug]]/page.tsx`, `app/api/search/route.ts`, `lib/source.ts`,
+  `content/docs/*` with `meta.json`. The generated `.source` folder is ignored by
+  git and by Biome.
+- The three existing pages move over. `Card` and `CardGroup` become `Cards` and
+  `Card`; `Note` and `Warning` become `Callout`; `Accordion` becomes fumadocs'
+  accordion. The quickstart is checked against the current README while moving it.
+- Redirects for the old addresses: `/introduction` to `/docs`,
+  `/development/quickstart` to `/docs/development/quickstart`, `/support` to
+  `/docs/support`.
+- The docs app declares its own Zod 4 if fumadocs requires it; the workspace catalog
+  stays on Zod 3.
+- Remove `mintlify`, `mint.json`, the Mintlify starter README, the `mintlify` entry
+  in `cspell.config.yaml`, and the Mintlify note on the CI audit job.
+- `vercel.json`: deploy from `main` only.
+- CI: typecheck and build the docs app.
+
+Acceptance: `pnpm --filter @nawadi/docs build` passes; the three pages render with
+navigation and search; the three old addresses redirect; no Mintlify reference is
+left in the repository.
+
+### D2. API guides and reference
+
+Depends on: D1 and B1.
+
+- `fumadocs-openapi` renders the reference. `lib/openapi.ts` imports
+  `packages/api-contract/openapi.json` and generates one page per operation under
+  `/docs/api/reference`. The interactive playground is off: there is no sandbox and
+  the data concerns minors.
+- `app/openapi.json/route.ts` serves the document for download.
+- Guides under `/docs/api`, written for a developer at a booking platform:
+
+| Page | Says |
+| --- | --- |
+| Overview | What the API is for, who can use it, how to ask for access |
+| Connect a school | The authorize request, PKCE, the redirect, the token response with `connection_id`. Connecting again gives the same id; connecting after a disconnect gives a new one |
+| Authenticate | Client credentials with `resource`, caching the token for its lifetime, the `NWD-Connection` header. The token is opaque to the app: do not read its contents |
+| Certificates | The resource, field by field, with the two scopes |
+| Staying in step | Section 10.1 of this spec: re-read the window; key on certificate `id`; `holder.id` can change |
+| Pagination | `limit`, `cursor`, `nextCursor` |
+| Errors (`/docs/api/errors`) | One heading per code, whose anchor is the code itself, matching `docUrl` |
+| Rate limits | Both limits and the headers |
+| Versioning | Additive changes within v1; ignore unknown fields; treat ids and cursors as opaque |
+| Personal data | What the holder scope reveals, that most holders are minors, and that the diploma number with the issue date opens the public diploma page |
+
+A test fails when an error code in the contract has no heading on the errors page.
+
+## 9. Track E: small fixes
+
+### E1. Scripted merges write audit rows
+
+`persons:duplicates:merge` and `merge-persons.ts` call `mergePersons` without audit
+metadata, so those merges leave no row in `person_merge_audit`. The later lookup from
+a former person id to the surviving one would miss them.
+
+- `person_merge_audit.performed_by_person_id` and `location_id` become nullable, and
+  the source enum gains `script`.
+- The input validator of `mergePersons` (`person.ts`, the `auditMetadata` object)
+  accepts source `script` with neither a performing person nor a location, and
+  still requires both for the other sources.
+- Both scripts pass `auditMetadata` with source `script`.
+- Past scripted merges cannot be recovered. The docs say a former id may not resolve.
+
+## 10. Known limits
+
+### 10.1 `issuedAfter` is not a change feed
+
+A consumer that only asks for certificates issued after its last one will miss:
+
+- a certificate that was issued earlier but became visible later (`visible_from` in
+  the future at the time of the previous read);
+- a certificate that was withdrawn after it was read;
+- a holder whose person was merged, which changes `holder.id` on old certificates.
+
+For v1 the guidance is to re-read the season's window on a schedule and compare by
+certificate `id`. A school's season is about ten pages, so this is cheap. A real
+change feed is later work and would be a new endpoint, not a change to this one.
+
+### 10.2 Others
+
+- **A beta in the login path.** Accepted in decision 10. The version is pinned and
+  the flow test in C1 is the guard on every upgrade.
+- **One secret per app.** Rotation needs a moment agreed with the partner.
+- **A token outlives a suspension by up to an hour** at the token level. The
+  per-request check on the app and the connection closes that for our API.
+- **`effect/http-api` may break in a minor release.** Pinned; the committed
+  `openapi.json` test catches contract drift.
+- **Soft-deleted persons are not filtered** from certificates, as in #506 and the
+  existing list.
+- **The login rate limit is per IP address, not per email address.** Someone
+  spreading requests over many IP addresses can still make us send code emails to
+  one person. This is
+  Better Auth's built-in behaviour and what Supabase did before.
+
+## 11. Order of work
+
+```
+Tonight      A0   A1 ──────┐                 B1 ─────────┐          D1        E1
+                           │                             │           │
+Saturday     A2          C1 (flow test)      B2 (after #506)         │
+              │           │                   └──── B3 ──┤          D2
+Sunday       A3 prep     C2 ───────────── C3 ────────────┘
+```
+
+| Package | Depends on | Can run alongside |
+| --- | --- | --- |
+| A0 | nothing | everything; merge it first |
+| A1 | nothing | B1, D1, E1 |
+| A2 | A1 | C1, B2, B3, D2 |
+| A3 (M2) | A2 deployed and settled | anything |
+| C1 | A1 | A2, B2, B3 |
+| C2 | C1, A2 | C3, D2 |
+| C3 | C1, B3 | C2 |
+| B1 | nothing | A1, D1, E1 |
+| B2 | B1, #506 merged | A2, C1 |
+| B3 | B1, B2 | A2, C1 |
+| D1 | nothing | everything |
+| D2 | D1, B1 | everything |
+| E1 | nothing | everything |
+
+Each work package is one pull request. A2 and C1 stack on A1; C2 and C3 stack on C1.
+
+Files that several packages touch, and who goes first:
+
+- **Migrations and the journal:** A1, C1, E1 and M2 each add one. They are numbered
+  in the order they merge. A branch that merges later rebases and regenerates its
+  migration and snapshot; it never edits a merged one.
+- **`pnpm-workspace.yaml`, the lockfile, the root `test` script, CI:** A1 adds the
+  emails package, B1 adds `effect` and the contract package, B3 adds the runtime
+  package, D1 changes the docs app. Rebase onto `main` before merging; regenerate the
+  lockfile, never merge it by hand.
+- **`proxy.ts`:** only A2.
+- **The safe-action client:** A0 adds the staff middleware; C2 uses it.
+- **`next.config.mjs`:** only B3.
+- **`runtime.ts`:** A1 creates it, C1 adds the provider behind its switch.
+
+## 12. What only the founder can do
+
+| When | Action |
+| --- | --- |
+| Before B2 | Merge #506 |
+| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production |
+| A2 | Choose the cutover hour; announce the logout; merge |
+| Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
+| Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; an alert on `api_internal_error` and `limiter_degraded` |
+| Before the first partner | The decisions in section 13; the agreement with the partner; the privacy statement |
+| After | Close #450 and #458 |
+
+Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
+connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`.
+
+## 13. Decisions needed
+
+None of these blocks building. Each has a default that the code uses.
+
+| # | Question | Default | Needed by |
+| --- | --- | --- | --- |
+| 1 | Issuer, API host and audience (section 4) | As listed | First partner credentials |
+| 2 | `ageGroup` as one object, or `ageGroups` as a list? #506 already finds courses with several and picks the first by weight | Keep one object, as agreed in #505 | Before the December export is handed over, because the export has the API's shape |
+| 3 | Error fields in camelCase (`docUrl`, `requestId`), like the resources? | camelCase | Before B1 merges |
+| 4 | Who is responsible for a minor's certificate data, and how long must request logs be kept? | Log lines only, retention as the log store has it | First partner |
+| 5 | Does a school approve all requested scopes or a subset? | All or nothing in v1 | Before C2 merges |
+| 6 | Sender address for login codes | `auth@nationaalwatersportdiploma.nl` | Before A2 merges |
+
+## 14. Kept open for later
+
+- **Log in with NWD.** Add `openid`, `email`, `profile` to the provider's scopes and
+  serve OpenID discovery. `postLogin.shouldRedirect` then also returns false for
+  requests that ask for no API scope. The subject is the account id and is the same
+  for every app, which is the library's default.
+- **Person sharing.** Recorded on `person_location_link.permission_level`; data
+  flows over the school's connection. No table in this build stands in its way.
+- **Write access.** New scopes on the same connection. #458's idempotency design
+  (`ON CONFLICT … DO UPDATE … RETURNING` on an external reference, ownership per
+  app) carries over, with `api_app.id` where it used the OAuth client id.
+- **Apps owned by a location.** `api_app.owner_type = 'location'` and one connection
+  created with the app. Retire `token`, `token_usage` and `token_privilege` then.
+- **Former person ids.** Needs E1 first.
+- **A change feed** for certificates, if re-reading the window stops being enough.
