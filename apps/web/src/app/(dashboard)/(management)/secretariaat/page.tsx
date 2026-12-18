@@ -1,18 +1,11 @@
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { isSystemAdmin } from "~/lib/authorization";
-import { getUserOrThrow } from "~/lib/nwd";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 
 export default async function SecretariaatPage() {
-  const user = await getUserOrThrow();
-
-  if (!isSystemAdmin(user.email)) {
-    return (
-      <div className="mx-auto max-w-7xl">
-        <Heading level={1}>Geen toegang</Heading>
-        <Text className="mt-2">Je hebt geen toegang tot deze pagina.</Text>
-      </div>
-    );
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
   }
 
   return (

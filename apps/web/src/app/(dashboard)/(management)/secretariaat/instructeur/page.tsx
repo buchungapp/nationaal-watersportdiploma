@@ -9,8 +9,8 @@ import {
 import { Suspense } from "react";
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { isSystemAdmin } from "~/lib/authorization";
-import { getUserOrThrow } from "~/lib/nwd";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import Search from "../../_components/search";
 import { FilterSelect } from "./_components/filter";
 import Table from "./_components/table";
@@ -51,15 +51,8 @@ async function InstructeurTable(props: {
 export default async function InstructeurPage(props: {
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getUserOrThrow();
-
-  if (!isSystemAdmin(user.email)) {
-    return (
-      <div className="mx-auto max-w-7xl">
-        <Heading level={1}>Geen toegang</Heading>
-        <Text className="mt-2">Je hebt geen toegang tot deze pagina.</Text>
-      </div>
-    );
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
   }
 
   return (
