@@ -348,6 +348,19 @@ test("503 service_unavailable: the database is unreachable", async () => {
     503,
     "service_unavailable",
   );
+  // Reading the signing keys when none are cached.
+  const inToken = await createHarness({
+    ports: {
+      resolvePrincipal: async () => {
+        throw unreachable();
+      },
+    },
+  });
+  await expectError(
+    await inToken.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
 });
 
 test("every error code of the contract is produced by some request above", () => {

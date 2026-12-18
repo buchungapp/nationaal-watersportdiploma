@@ -161,8 +161,8 @@ const globals = globalThis as typeof globalThis & {
 
 /**
  * The runtime the mount loads. The first call builds the transport with the
- * ports and environment it is given; later calls reuse it. C3 passes the
- * real ports here.
+ * ports and environment it is given; later calls reuse it. The web app
+ * passes `admissionPorts()`.
  */
 export function createApiRuntime(options: {
   readonly ports: AdmissionPorts;
