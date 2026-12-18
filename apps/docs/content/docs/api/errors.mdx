@@ -28,6 +28,8 @@ When a request fails, the API answers with an HTTP status of 400 or higher and a
 | `requestId` | The id of the request, the same as the `X-Request-Id` response header. Quote it when you ask NWD for help. |
 | `details` | Only with `validation_failed`: the problems with the request, at most 20. Each has a `path`, such as `query.limit` or `header.nwd-connection`, and a `message` of at most 200 characters. |
 
+This page is about the API at `https://api.nationaalwatersportdiploma.nl/v1`. The token endpoint answers in the OAuth format instead: see [When the token request fails](/docs/api/authenticate#token-errors).
+
 You can send your own `X-Request-Id` header with a request: 1 to 128 letters, digits, `_`, `.` or `-`. The API then uses it as the request id. Otherwise the API makes one.
 
 ## Error codes
@@ -44,7 +46,7 @@ Status `400`. The request is malformed:
 
 ### `unauthorized` [#unauthorized]
 
-Status `401`, with the header `WWW-Authenticate: Bearer`. The token is missing, not valid, or expired; it was not issued to your app with the client credentials grant and `resource`; or NWD suspended your app.
+Status `401`, with the header `WWW-Authenticate: Bearer`. The token is missing, not valid, or expired; it was not issued to your app with the client credentials grant and `resource`; or NWD suspended or removed your app.
 
 Request a new token and retry once. If a new token is refused too, check how you request it on [Authenticate](/docs/api/authenticate). If it still fails, contact NWD: your app may be suspended.
 
@@ -74,7 +76,7 @@ Status `500`. Something went wrong at NWD. Retry later, and wait longer after ea
 
 ### `service_unavailable` [#service_unavailable]
 
-Status `503`. A service the API depends on is unavailable. Retry later, and wait longer after each failed attempt.
+Status `503`. A service the API depends on is unavailable: NWD's database could not be reached while the API needed it, to check your token or connection or to read certificates. Retry later, and wait longer after each failed attempt.
 
 ## When several errors apply
 
@@ -91,6 +93,8 @@ The API checks a request in this order and answers with the first error it finds
 | 7 | Rate limit of the connection | `rate_limited` |
 | 8 | Scope | `forbidden` |
 | 9 | Query | `validation_failed` |
+
+At step 6, a request from an app that NWD suspended or removed gets `unauthorized` instead of `connection_inactive`, whatever the state of the connection.
 
 For example, a request with an expired token and a bad query parameter gets `unauthorized`. After you fix the token, the same request gets `validation_failed`.
 
