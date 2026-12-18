@@ -26,6 +26,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "effect": "catalog:",
     "github-slugger": "2.0.0",
     "tailwindcss": "4.3.3",
     "tsx": "4.19.4",
