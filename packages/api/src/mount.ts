@@ -106,9 +106,15 @@ export function createApiMount(options: {
     if (!options.enabled()) return notFoundResponse(requestId);
     const url = new URL(request.url);
     url.pathname = url.pathname.replace(/^\/api(?=\/v1(?:\/|$))/, "");
-    const forwarded = new Request(url, request);
+    // v1 has no operation that reads a body, so the body is not forwarded.
+    const headers = new Headers(request.headers);
     // The runtime keeps this id, so a failure here and there carry the same one.
-    forwarded.headers.set(REQUEST_ID_HEADER, requestId);
+    headers.set(REQUEST_ID_HEADER, requestId);
+    const forwarded = new Request(url, {
+      method: request.method,
+      headers,
+      signal: request.signal,
+    });
     try {
       const runtime = await options.load();
       return await runtime.handleRequest(forwarded, { defer: options.defer });
