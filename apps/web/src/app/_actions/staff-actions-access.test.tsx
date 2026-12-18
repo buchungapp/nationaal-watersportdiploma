@@ -43,6 +43,7 @@ const SYSTEM_ADMIN_MODULES = {
   "kss/kwalificatieprofiel": () => import("./kss/kwalificatieprofiel"),
   "kss/manage-kwalificaties": () => import("./kss/manage-kwalificaties"),
   "person/merge-persons-action": () => import("./person/merge-persons-action"),
+  "secretariat/api-app-actions": () => import("./secretariat/api-app-actions"),
   "secretariat/copy-curriculum-action": () =>
     import("./secretariat/copy-curriculum-action"),
 };
