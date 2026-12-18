@@ -8,7 +8,12 @@
     ".": {
       "types": "./src/main.ts",
       "default": "./src/main.ts"
-    }
+    },
+    "./constants": {
+      "types": "./src/constants.ts",
+      "default": "./src/constants.ts"
+    },
+    "./openapi.json": "./openapi.json"
   },
   "repository": {
     "type": "git",
