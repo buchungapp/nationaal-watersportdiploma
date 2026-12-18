@@ -3859,12 +3859,10 @@ test("user.person.mergePersons writes a script audit row without performer or lo
   withTestTransaction(async () => {
     const query = useQuery();
 
-    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all(
-      [
-        User.Person.getOrCreate({ firstName: "ScriptSource", lastName: "X" }),
-        User.Person.getOrCreate({ firstName: "ScriptTarget", lastName: "X" }),
-      ],
-    );
+    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all([
+      User.Person.getOrCreate({ firstName: "ScriptSource", lastName: "X" }),
+      User.Person.getOrCreate({ firstName: "ScriptTarget", lastName: "X" }),
+    ]);
 
     await User.Person.mergePersons({
       personId: sourcePersonId,
@@ -3897,12 +3895,10 @@ test("user.person.mergePersons rejects a non-script source without performer or 
   withTestTransaction(async () => {
     const query = useQuery();
 
-    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all(
-      [
-        User.Person.getOrCreate({ firstName: "NoAuditSource", lastName: "X" }),
-        User.Person.getOrCreate({ firstName: "NoAuditTarget", lastName: "X" }),
-      ],
-    );
+    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all([
+      User.Person.getOrCreate({ firstName: "NoAuditSource", lastName: "X" }),
+      User.Person.getOrCreate({ firstName: "NoAuditTarget", lastName: "X" }),
+    ]);
 
     for (const source of ["personen_page", "cohort_view", "sysadmin"]) {
       await assert.rejects(
