@@ -19,12 +19,17 @@ cd nwd
 
 ## Installing dependencies
 
+### Node.js
+
+The NWD project uses Node.js 22, as set in the `.node-version` file at the root of the repository.
+
 ### Package manager
 
-The NWD project uses [pnpm v9](https://pnpm.io/9.x/installation) as the package manager.
-Please make sure you are using the correct version, to prevent any issues.
+The NWD project uses [pnpm 9](https://pnpm.io/9.x/installation) as the package manager. The exact version
+(currently `pnpm@9.15.5`) is set in the `packageManager` field of the root `package.json`.
+Please make sure you are using that version, to prevent any issues.
 
-Alternatively, you can use: `npx pnpm@v9 <command>`, but we do not recommend it.
+Alternatively, you can use `npx pnpm@9.15.5 <command>`, but we do not recommend it.
 
 ### Install
 
@@ -36,16 +41,15 @@ pnpm install
 
 ## Setting up Supabase
 
-The NWD project uses [Supabase](https://supabase.io/) as the database and auth provider.
-You can follow the quide at [supabase.io/docs](https://supabase.com/docs/guides/cli/getting-started) to get started.
-
-We also provide a simplified guide below.
+The NWD project uses [Supabase](https://supabase.com/) as the database and auth provider.
+The Supabase CLI is installed with the other dependencies, so you do not need to install it yourself.
+You can read more in the [Supabase CLI guide](https://supabase.com/docs/guides/cli/getting-started).
 
 <Accordions>
 <Accordion title="Setting up Supabase for local development">
 
-To get started, you need to install the [Supabase CLI](https://supabase.com/docs/guides/cli/getting-started).
-And install [Docker](https://docs.docker.com/engine/install/) or [Docker Desktop](https://docs.docker.com/desktop/) for supabase to run locally.
+Supabase runs locally in containers, so you need [Docker](https://docs.docker.com/engine/install/)
+or [Docker Desktop](https://docs.docker.com/desktop/) installed and running.
 
 </Accordion>
 </Accordions>
@@ -53,7 +57,7 @@ And install [Docker](https://docs.docker.com/engine/install/) or [Docker Desktop
 Then you are ready to start the Supabase server.
 
 ```bash
-supabase start
+pnpm --filter supabase start
 ```
 
 ## Setting up the database
@@ -79,29 +83,34 @@ After this we want to seed the database with some initial data. This will add a 
 pnpm db:seed
 ```
 
-### Example users add by the seed
+### Example users added by the seed
 
-| Name          | E-mail                             | Role                       |
-| :------------ | :--------------------------------- | :------------------------- |
-| Jan Jansen    | info@zeilschool-de-optimist.nl     | Location admin, instructor |
-| Emma de Vries | emma@zeilschool-de-optimist.nl     | Instructor                 |
-| Timo Peters   | ouder@email.nl                     | Cursist                    |
-| Lisa Peters   | ouder@email.nl                     | Cursist                    |
-| Lars Peters   | ouder@email.nl                     | Cursist                    |
-| -             | info@nationaalwatersportdiploma.nl | Secretariaat               |
+| Name          | E-mail                         | Role                       |
+| :------------ | :----------------------------- | :------------------------- |
+| Jan Jansen    | info@zeilschool-de-optimist.nl | Location admin, instructor |
+| Emma de Vries | emma@zeilschool-de-optimist.nl | Instructor                 |
+| Timo Peters   | ouder@email.nl                 | Cursist                    |
+| Lisa Peters   | ouder@email.nl                 | Cursist                    |
+| Lars Peters   | ouder@email.nl                 | Cursist                    |
 
 ### Logging in
 
 To log in to the application, you can use the users above. When you input the email address, you will receive a magic link in the inbox.
-The inbox for local supabase development can be found at [http://localhost:54324/monitor](http://localhost:54324/monitor).
+The inbox for local Supabase development can be found at [http://localhost:54324](http://localhost:54324).
 
-## Starting NWD website
+## Starting the NWD website
 
-To start the NDW website, open up a new terminal and run the following command:
+The website reads its settings from `apps/web/.env.local`. Copy `apps/web/.env.example` to
+`apps/web/.env.local` and fill in the Supabase keys, which you can look up with:
 
 ```bash
-cd apps/web
-pnpm dev
+pnpm --filter supabase exec supabase status
+```
+
+To start the NWD website, open up a new terminal and run the following command:
+
+```bash
+pnpm --filter @nawadi/web dev
 ```
 
 The site should now be running on [http://localhost:3000](http://localhost:3000).
