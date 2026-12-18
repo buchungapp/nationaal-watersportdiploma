@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  check,
   foreignKey,
   index,
   integer,
@@ -25,6 +26,8 @@ export const personMergeAuditSource = pgEnum("person_merge_audit_source", [
   "cohort_view",
   "single_create_dialog",
   "sysadmin",
+  // Merges run from packages/scripts: no performing person or location.
+  "script",
 ]);
 
 export const bulkImportPreviewStatus = pgEnum("bulk_import_preview_status", [
@@ -91,8 +94,9 @@ export const personMergeAudit = pgTable(
       .default(sql`extensions.uuid_generate_v4()`)
       .primaryKey()
       .notNull(),
-    performedByPersonId: uuid("performed_by_person_id").notNull(),
-    locationId: uuid("location_id").notNull(),
+    // Null only for source 'script' (see the check constraint below).
+    performedByPersonId: uuid("performed_by_person_id"),
+    locationId: uuid("location_id"),
     sourcePersonId: uuid("source_person_id"),
     targetPersonId: uuid("target_person_id").notNull(),
     decisionKind: personMergeAuditDecisionKind("decision_kind").notNull(),
@@ -131,5 +135,13 @@ export const personMergeAudit = pgTable(
       foreignColumns: [bulkImportPreview.token],
       name: "person_merge_audit_bulk_import_preview_token_fk",
     }),
+    // Every app-driven merge has an operator and a location; only scripted
+    // merges may leave them empty. Compared as text so the migration that
+    // adds the 'script' enum value can create this constraint in the same
+    // transaction (Postgres refuses to use a new enum value before commit).
+    check(
+      "person_merge_audit_performer_location_required_check",
+      sql`${table.source}::text = 'script' OR (${table.performedByPersonId} IS NOT NULL AND ${table.locationId} IS NOT NULL)`,
+    ),
   ],
 );
