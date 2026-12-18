@@ -2,11 +2,13 @@ import { Divider } from "~/app/(dashboard)/_components/divider";
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Text, TextLink } from "~/app/(dashboard)/_components/text";
 import {
+  listApiConnectionsForLocation,
   listDisciplines,
   listGearTypes,
   listResourcesForLocation,
   retrieveLocationByHandle,
 } from "~/lib/nwd";
+import ConnectionsSection from "./_components/connections-section";
 import LogosForm from "./_components/logos-form";
 import ResourcesForm from "./_components/resources-form";
 import SettingsForm from "./_components/settings-form";
@@ -19,14 +21,17 @@ export default async function Page(props: {
 }) {
   const params = await props.params;
   const locationPromise = retrieveLocationByHandle(params.location);
-  const [location, resources, allGearTypes, allDisciplines] = await Promise.all(
-    [
+  const [location, resources, allGearTypes, allDisciplines, connections] =
+    await Promise.all([
       locationPromise,
       locationPromise.then((location) => listResourcesForLocation(location.id)),
       listGearTypes(),
       listDisciplines(),
-    ],
-  );
+      // Null when the OAuth provider is off: the section is hidden.
+      locationPromise.then((location) =>
+        listApiConnectionsForLocation(location.id),
+      ),
+    ]);
 
   const {
     name,
@@ -88,6 +93,16 @@ export default async function Page(props: {
         allGearTypes={allGearTypes}
         allDisciplines={allDisciplines}
       />
+
+      {connections ? (
+        <>
+          <Divider className="my-12" />
+          <ConnectionsSection
+            locationId={location.id}
+            connections={connections}
+          />
+        </>
+      ) : null}
     </div>
   );
 }
