@@ -3,134 +3,90 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
+import { type Certificate, withDatabase, withTransaction } from "@nawadi/core";
 import { createDatabase, migrateDatabase, schema as s } from "@nawadi/db";
 import { sql } from "drizzle-orm";
 import {
-  type CertificateExportRow,
   defaultExportPath,
-  getCoursesWithMultipleAgeGroups,
+  EXPORT_PAGE_SIZE,
   guardOutputPath,
-  mapCertificate,
   parseExportOptions,
   queryCertificateExport,
+  validateCertificate,
 } from "./utils/certificate-export.ts";
 
-const row: CertificateExportRow = {
+// The trimming and fallback rules live in core (Certificate.listIssued) and
+// are tested there. The export validates what core returns.
+const item: Certificate.IssuedCertificate = {
   id: "00000000-0000-4000-8000-000000000001",
-  issuedAt: "2026-04-04 15:10:27.453286+02",
+  issuedAt: "2026-04-04T13:10:27.453286Z",
+  title: "Kielboot Niveau 1",
   location: {
     id: "00000000-0000-4000-8000-000000000002",
     handle: "zeilschool-x",
-    name: " Zeilschool X ",
+    name: "Zeilschool X",
   },
-  course: { handle: "kielboot", title: " Kielboot " },
-  degree: { handle: "niveau-1", title: " Niveau 1 ", rank: 1 },
+  course: { handle: "kielboot", title: "Kielboot" },
   discipline: { handle: "zeilen", title: "Zeilen" },
   gearType: { handle: "valk", title: "Valk" },
-  ageGroup: { handle: "jeugd", title: "Jeugd", count: 1 },
+  degree: { handle: "niveau-1", title: "Niveau 1", rank: 1 },
+  ageGroup: { handle: "jeugd", title: "Jeugd" },
   holder: {
     id: "00000000-0000-4000-8000-000000000003",
-    firstName: " Voornaam ",
-    lastNamePrefix: " van ",
-    lastName: " Achternaam ",
-    dateOfBirth: " 2015-04-03 ",
+    firstName: "Voornaam",
+    lastNamePrefix: "van",
+    lastName: "Achternaam",
+    dateOfBirth: "2015-04-03",
   },
   number: "ABC1234567",
 };
 
-test("maps the exact certificate resource in field order", () => {
-  const expected = {
-    id: row.id,
-    issuedAt: "2026-04-04T13:10:27.453286Z",
-    title: "Kielboot Niveau 1",
-    location: {
-      id: row.location.id,
-      handle: "zeilschool-x",
-      name: "Zeilschool X",
-    },
-    course: { handle: "kielboot", title: "Kielboot" },
-    degree: { handle: "niveau-1", title: "Niveau 1", rank: 1 },
-    discipline: { handle: "zeilen", title: "Zeilen" },
-    gearType: { handle: "valk", title: "Valk" },
-    ageGroup: { handle: "jeugd", title: "Jeugd" },
-    holder: {
-      id: row.holder.id,
-      firstName: "Voornaam",
-      lastNamePrefix: "van",
-      lastName: "Achternaam",
-      dateOfBirth: "2015-04-03",
-    },
-    number: "ABC1234567",
-  };
-  assert.equal(JSON.stringify(mapCertificate(row)), JSON.stringify(expected));
-});
-
-test("uses handles as fallbacks for null and blank names and titles", () => {
-  for (const empty of [null, "", " \t "]) {
-    const item = mapCertificate({
-      ...row,
-      location: { ...row.location, name: empty },
-      course: { ...row.course, title: empty },
-      degree: { ...row.degree, title: empty },
-      discipline: { ...row.discipline, title: empty },
-      gearType: { ...row.gearType, title: empty },
-      ageGroup: { handle: "jeugd", title: empty, count: 1 },
-      holder: {
-        ...row.holder,
-        lastNamePrefix: empty,
-        lastName: empty,
-        dateOfBirth: empty,
-      },
-    });
-    assert.equal(item.title, "kielboot niveau-1");
-    assert.equal(item.location.name, item.location.handle);
-    for (const entry of [
-      item.course,
-      item.degree,
-      item.discipline,
-      item.gearType,
-      item.ageGroup,
-    ]) {
-      assert.ok(entry);
-      assert.equal(entry.title, entry.handle);
-    }
-    assert.equal(item.holder.lastNamePrefix, null);
-    assert.equal(item.holder.lastName, null);
-    assert.equal(item.holder.dateOfBirth, null);
-  }
-});
-
-test("maps missing age groups and reports each course with several age groups once", () => {
-  const missing = { ...row, ageGroup: null };
-  const multiple = {
-    ...row,
-    ageGroup: { handle: "jeugd", title: "Jeugd", count: 3 },
-  };
-  assert.equal(mapCertificate(missing).ageGroup, null);
-  assert.deepEqual(mapCertificate(multiple).ageGroup, {
-    handle: "jeugd",
-    title: "Jeugd",
-  });
-  assert.deepEqual(
-    getCoursesWithMultipleAgeGroups([missing, row, multiple, multiple]),
-    ["kielboot"],
+test("validates the exact certificate resource in the contract's field order", () => {
+  // Keys in a different order come out in the contract's order.
+  const { degree, ...rest } = item;
+  assert.equal(
+    JSON.stringify(validateCertificate({ degree, ...rest })),
+    JSON.stringify(item),
   );
+  assert.equal(validateCertificate({ ...item, ageGroup: null }).ageGroup, null);
 });
 
 test("validation reports the certificate id and field path only", () => {
+  const invalid = (
+    change: Partial<Record<keyof Certificate.IssuedCertificate, unknown>>,
+  ) => ({ ...item, ...change }) as Certificate.IssuedCertificate;
   assert.throws(
     () =>
-      mapCertificate({
-        ...row,
-        holder: { ...row.holder, dateOfBirth: "invalid private value" },
-      }),
+      validateCertificate(
+        invalid({
+          holder: { ...item.holder, dateOfBirth: "invalid private value" },
+        }),
+      ),
     {
-      message: `Certificate ${row.id} failed validation at holder.dateOfBirth.`,
+      message: `Certificate ${item.id} failed validation at holder.dateOfBirth.`,
     },
   );
-  assert.throws(() => mapCertificate({ ...row, issuedAt: "infinity" }), {
-    message: `Certificate ${row.id} failed validation at issuedAt.`,
+  assert.throws(() => validateCertificate(invalid({ issuedAt: "infinity" })), {
+    message: `Certificate ${item.id} failed validation at issuedAt.`,
   });
+  // The contract keeps six fractional digits.
+  assert.throws(
+    () =>
+      validateCertificate(invalid({ issuedAt: "2026-04-04T13:10:27.453Z" })),
+    { message: `Certificate ${item.id} failed validation at issuedAt.` },
+  );
+  assert.throws(() => validateCertificate(invalid({ title: "" })), {
+    message: `Certificate ${item.id} failed validation at title.`,
+  });
+  assert.throws(
+    () => validateCertificate(invalid({ id: "not-a-uuid", number: "short" })),
+    { message: "Certificate (invalid UUID) failed validation at id." },
+  );
+  // Nothing outside the resource is written.
+  assert.throws(
+    () => validateCertificate({ ...item, extra: "private value" } as never),
+    { message: `Certificate ${item.id} failed validation at extra.` },
+  );
 });
 
 const now = new Date("2026-12-18T15:30:00.991Z");
@@ -222,17 +178,6 @@ test("rejects missing and malformed options and accepts help", () => {
   );
 });
 
-test("keeps six fractional digits in issuedAt", () => {
-  assert.equal(
-    mapCertificate({ ...row, issuedAt: "2026-04-04 15:10:27+02" }).issuedAt,
-    "2026-04-04T13:10:27.000000Z",
-  );
-  assert.equal(
-    mapCertificate({ ...row, issuedAt: "2026-04-04 15:10:27.45+02" }).issuedAt,
-    "2026-04-04T13:10:27.450000Z",
-  );
-});
-
 test("guards output paths inside the repository, through symlinks, and at existing files", async (t) => {
   const fixture = await mkdtemp(
     path.join(process.cwd(), ".certificate-export-test-"),
@@ -281,9 +226,13 @@ test(
     const database = createDatabase({ connectionString: testPgUri, max: 1 });
     try {
       await migrateDatabase(database);
-      const rollback = Symbol();
-      await assert.rejects(
-        database.transaction(async (tx) => {
+    } finally {
+      await database.$client.end();
+    }
+    const rollback = Symbol();
+    await withDatabase({ connectionString: testPgUri, max: 1 }, () =>
+      assert.rejects(
+        withTransaction(async (tx) => {
           const locationId = randomUUID();
           const otherLocationId = randomUUID();
           const deletedLocationId = randomUUID();
@@ -382,16 +331,23 @@ test(
             })),
           );
 
+          // A transaction other than core's current one would make
+          // listIssued read another snapshot: the export refuses.
+          await assert.rejects(
+            queryCertificateExport({} as typeof tx, options),
+            /core's transaction context/,
+          );
+
           const withoutAgeGroups = await queryCertificateExport(tx, options);
           assert.deepEqual(
-            withoutAgeGroups.rows.map(({ id }) => id),
+            withoutAgeGroups.items.map(({ id }) => id),
             [lowerBoundId, earlierId, laterId],
           );
           assert.deepEqual(withoutAgeGroups.exclusions, [
             { locationId, count: 2 },
           ]);
-          for (const row of withoutAgeGroups.rows) {
-            const resource = mapCertificate(row);
+          assert.deepEqual(withoutAgeGroups.coursesWithMultipleAgeGroups, []);
+          for (const resource of withoutAgeGroups.items) {
             assert.equal(resource.ageGroup, null);
             assert.equal(resource.holder.id, personId);
             assert.equal(resource.holder.dateOfBirth, "2015-04-03");
@@ -429,17 +385,16 @@ test(
             .insert(s.courseCategory)
             .values(categories.map(({ id }) => ({ courseId, categoryId: id })));
           const withAgeGroups = await queryCertificateExport(tx, options);
-          assert.equal(withAgeGroups.rows.length, 3);
-          for (const row of withAgeGroups.rows) {
-            assert.deepEqual(mapCertificate(row).ageGroup, {
+          assert.equal(withAgeGroups.items.length, 3);
+          for (const resource of withAgeGroups.items) {
+            assert.deepEqual(resource.ageGroup, {
               handle: "export-b-light",
               title: "export-b-light",
             });
           }
-          assert.deepEqual(
-            getCoursesWithMultipleAgeGroups(withAgeGroups.rows),
-            ["export-course"],
-          );
+          assert.deepEqual(withAgeGroups.coursesWithMultipleAgeGroups, [
+            "export-course",
+          ]);
 
           await assert.rejects(
             queryCertificateExport(tx, {
@@ -450,12 +405,30 @@ test(
               message: 'Unknown location handles: "missing", "deleted-school".',
             },
           );
+          // More than one page of Certificate.listIssued, read in a loop.
+          await tx.insert(s.certificate).values(
+            Array.from({ length: EXPORT_PAGE_SIZE }, (_, i) => ({
+              ...visible,
+              id: randomUUID(),
+              issuedAt: `2026-04-01T16:00:00.${String(i % 7).padStart(6, "0")}Z`,
+              handle: `P${String(i).padStart(9, "0")}`,
+            })),
+          );
+          const paged = await queryCertificateExport(tx, options);
+          assert.equal(paged.items.length, EXPORT_PAGE_SIZE + 3);
+          assert.equal(
+            new Set(paged.items.map(({ id }) => id)).size,
+            EXPORT_PAGE_SIZE + 3,
+          );
+          const keys = paged.items.map(
+            ({ issuedAt, id }) => `${issuedAt} ${id}`,
+          );
+          assert.deepEqual(keys, [...keys].sort());
+
           throw rollback;
         }),
         (error) => error === rollback,
-      );
-    } finally {
-      await database.$client.end();
-    }
+      ),
+    );
   },
 );
