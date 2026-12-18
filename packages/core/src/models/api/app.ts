@@ -164,16 +164,25 @@ export const update = wrapCommand(
       return withTransaction(async () => {
         const app = await findLiveApp(input.id);
 
+        // Only the fields being changed: the library spreads the update over
+        // the stored client, so a key set to `undefined` would erase the
+        // stored value (and without redirect addresses it refuses the update).
         await getBetterAuth().api.adminUpdateOAuthClient({
           headers: input.headers,
           body: {
             client_id: app.oauthClientId,
             update: {
-              client_name: input.name,
-              contacts: input.contactEmail ? [input.contactEmail] : undefined,
-              redirect_uris: input.redirectUris,
-              scope: input.maxScopes?.join(" "),
-              client_credentials_scopes: input.maxScopes,
+              ...(input.name !== undefined && { client_name: input.name }),
+              ...(input.contactEmail !== undefined && {
+                contacts: [input.contactEmail],
+              }),
+              ...(input.redirectUris !== undefined && {
+                redirect_uris: input.redirectUris,
+              }),
+              ...(input.maxScopes !== undefined && {
+                scope: input.maxScopes.join(" "),
+                client_credentials_scopes: input.maxScopes,
+              }),
             },
           },
         });

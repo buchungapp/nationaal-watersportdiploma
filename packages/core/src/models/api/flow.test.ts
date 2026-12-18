@@ -1027,6 +1027,54 @@ test("10. after rotateSecret the old secret is refused; after suspend no token i
     assert.strictEqual((await clientCredentials(fixtures.app)).status, 200);
   }));
 
+test("App.update changes only the fields it is given", () =>
+  withDb(async () => {
+    const client = async () =>
+      (
+        await useQuery()
+          .select({
+            name: s.betterAuthOauthClient.name,
+            contacts: s.betterAuthOauthClient.contacts,
+            redirectUris: s.betterAuthOauthClient.redirectUris,
+            scopes: s.betterAuthOauthClient.scopes,
+            clientCredentialsScopes:
+              s.betterAuthOauthClient.clientCredentialsScopes,
+          })
+          .from(s.betterAuthOauthClient)
+          .where(
+            eq(s.betterAuthOauthClient.clientId, fixtures.narrowApp.clientId),
+          )
+      )[0];
+    const before = await client();
+    assert.ok(before);
+
+    // Only the ceiling: the name, contacts and redirect addresses stay.
+    const updated = await App.update({
+      headers: fixtures.staff.headers,
+      id: fixtures.narrowApp.id,
+      maxScopes: ALL_SCOPES,
+    });
+    assert.deepEqual(updated.maxScopes, ALL_SCOPES);
+    assert.deepEqual(await client(), {
+      ...before,
+      scopes: ALL_SCOPES,
+      clientCredentialsScopes: ALL_SCOPES,
+    });
+
+    // Only the name: the ceiling stays.
+    await App.update({
+      headers: fixtures.staff.headers,
+      id: fixtures.narrowApp.id,
+      name: "Smal Pakket 2",
+    });
+    assert.deepEqual(await client(), {
+      ...before,
+      name: "Smal Pakket 2",
+      scopes: ALL_SCOPES,
+      clientCredentialsScopes: ALL_SCOPES,
+    });
+  }));
+
 test("the provider publishes OAuth metadata and no OpenID Connect surface", () =>
   withDb(async () => {
     const metadata = (await getBetterAuth().api.getOAuthServerConfig()) as {
