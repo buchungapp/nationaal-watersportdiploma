@@ -3,7 +3,8 @@
  *
  * Only a path on this site is accepted: it must start with exactly one slash.
  * Anything else (`//host`, `/\host`, `https://host`, `javascript:`, control
- * characters, or a value that decodes to one of those) yields `null`, and the
+ * characters, dot segments, or a value that decodes or normalises to one of
+ * those) yields `null`, and the
  * caller falls back to its usual landing page. A value that passes is returned
  * unchanged, so a signed query string in it (the connect flow) stays intact.
  */
@@ -28,11 +29,20 @@ export function safeNextPath(value: unknown): string | null {
   // Browsers and the URL parser agree: resolved against a placeholder origin,
   // the value must stay on that origin.
   const base = "http://next-path.invalid";
+  let parsed: URL;
   try {
-    if (new URL(value, base).origin !== base) return null;
+    parsed = new URL(value, base);
   } catch {
     return null;
   }
+  if (parsed.origin !== base) return null;
+
+  // The parser rewrites some paths: "/.//example.com" (also "/%2e//…" and
+  // "/a/..//…") becomes the pathname "//example.com", which a later hard
+  // navigation reads as another host. We never produce a path the parser
+  // rewrites, so any rewrite is refused, as is a parsed "//" prefix.
+  if (parsed.pathname !== path) return null;
+  if (parsed.pathname.startsWith("//")) return null;
 
   return value;
 }

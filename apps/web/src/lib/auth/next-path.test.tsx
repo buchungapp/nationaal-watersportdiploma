@@ -15,6 +15,8 @@ describe("safeNextPath", () => {
     ["/pad/met%20spatie", "/pad/met%20spatie"],
     // A partner's state in the query may hold any encoded byte.
     ["/koppelen?state=a%5Cb%0A%2F%2Fc", "/koppelen?state=a%5Cb%0A%2F%2Fc"],
+    ["/account?tab=x", "/account?tab=x"],
+    ["/koppelen?client_id=a&state=b%2Fc", "/koppelen?client_id=a&state=b%2Fc"],
   ])("accepts the local path %j", (input, expected) => {
     expect(safeNextPath(input)).toBe(expected);
   });
@@ -54,6 +56,22 @@ describe("safeNextPath", () => {
     ["/%09/example.com"],
     ["%2F%2Fexample.com"],
     ["/%E0%A4%A"],
+    // Dot segments the URL parser normalises to "//host"
+    ["/.//example.com"],
+    ["/..//example.com"],
+    ["/./\\example.com"],
+    ["/a/..//example.com"],
+    ["/%2e//example.com"],
+    ["/%2E%2E//example.com"],
+    ["/.//example.com?next=/profiel"],
+    ["/..//example.com?a=b"],
+    ["/./\\example.com?a=b"],
+    ["/a/..//example.com?a=b"],
+    ["/%2e//example.com?a=b"],
+    ["/%2E%2E//example.com?a=b#x"],
+    // Any other path the parser rewrites
+    ["/profiel/../secretariaat"],
+    ["/./profiel"],
     // Too long
     [`/${"a".repeat(4096)}`],
   ])("rejects %j", (input) => {
