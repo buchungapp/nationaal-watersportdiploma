@@ -7,16 +7,26 @@ import { CoreError } from "./error.ts";
 const getCommandTracer = () => opentelemetry.trace.getTracer("core/command");
 const getQueryTracer = () => opentelemetry.trace.getTracer("core/query");
 
+type TraceOptions = {
+  /**
+   * Whether the span records the arguments as `input.*` attributes (the
+   * default). False for an argument that is a secret, such as a token.
+   */
+  traceInput?: boolean;
+};
+
 type TracerFunction = <R, A extends unknown[]>(
   name: string,
   task: (...args: A) => Promise<R>,
+  options?: TraceOptions,
 ) => (...args: A) => Promise<R>;
 
 const createWrapper = (
   getTracer: () => opentelemetry.Tracer,
   kind: "query" | "command",
 ): TracerFunction => {
-  return (name, task) => {
+  return (name, task, options) => {
+    const traceInput = options?.traceInput ?? true;
     return async (...args) => {
       const tracer = getTracer();
 
@@ -25,7 +35,7 @@ const createWrapper = (
         {
           attributes: {
             operation: name,
-            ...(args
+            ...(args && traceInput
               ? Object.fromEntries(
                   Object.entries(
                     flatten(args, {
