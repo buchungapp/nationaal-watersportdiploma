@@ -233,6 +233,17 @@ export const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
   },
 };
 
+/** Whether an authorization request asks for a new sign-in. */
+export function requiresNewSignIn(query: {
+  prompt?: string;
+  max_age?: number | string;
+}) {
+  const prompts = new Set(query.prompt?.split(" ").filter(Boolean));
+  return (
+    prompts.has("login") || prompts.has("create") || query.max_age !== undefined
+  );
+}
+
 function createOAuthProviderPlugins() {
   return [
     // EdDSA (Ed25519), the plugin's default. No `set-auth-jwt` header on
@@ -278,6 +289,22 @@ function createOAuthProviderPlugins() {
           }
           return active.connectionId;
         },
+      },
+      // A request that asks for a new sign-in (`prompt=login`,
+      // `prompt=create`, or `max_age`) is refused back to the app with
+      // `login_required`, the error OIDC Core §3.1.2.1 names for a server
+      // that cannot reauthenticate. The connect page cannot force a new
+      // login: it shows a signed-in admin the approval screen, and after
+      // approving the library would send them to log in again, round and
+      // round. Runs before the user is sent anywhere.
+      beforeAuthorization: ({ query }) => {
+        if (requiresNewSignIn(query)) {
+          throw new APIError("BAD_REQUEST", {
+            error: "login_required",
+            error_description:
+              "a new sign-in cannot be required: send the request without prompt=login, prompt=create or max_age",
+          });
+        }
       },
       // One protected resource, the API. Per-client resource enforcement
       // stays on (the default): a client must be linked to it.
