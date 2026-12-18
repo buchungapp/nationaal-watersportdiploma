@@ -1,0 +1,1311 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Nationaal Watersportdiploma API",
+    "version": "1.0.0",
+    "description": "Read the certificates a location issued, on behalf of a location that connected your app. Every request carries an access token from the client credentials grant and names the connection in the NWD-Connection header."
+  },
+  "paths": {
+    "/v1/certificates": {
+      "get": {
+        "tags": ["Certificates and connections"],
+        "operationId": "listCertificates",
+        "parameters": [
+          {
+            "name": "NWD-Connection",
+            "in": "header",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "required": true,
+            "description": "The connection the request acts for: the connection id the app received when the location connected."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "description": "Items per page, 1 to 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "required": false,
+            "description": "nextCursor from the previous page, unchanged. Send the same issuedAfter and issuedBefore as on the first page; a cursor used with other filters is refused with validation_failed."
+          },
+          {
+            "name": "issuedAfter",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            },
+            "required": false,
+            "description": "Only certificates issued at or after this instant (inclusive). ISO 8601 with an offset, at most six fractional digits."
+          },
+          {
+            "name": "issuedBefore",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$"
+            },
+            "required": false,
+            "description": "Only certificates issued before this instant (exclusive). ISO 8601 with an offset, at most six fractional digits."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": ["certificates:read"]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certificates sorted by issuedAt ascending, then id. Only issued, not withdrawn, already visible certificates of the connection's location.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificatePage"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed: a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "401": {
+            "description": "No token, an invalid or expired token, a token not issued with client credentials, or a suspended app. The response carries WWW-Authenticate: Bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              }
+            }
+          },
+          "403": {
+            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected. | The connection lacks the scope this operation requires.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConnectionInactiveEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this app or connection. Retry after the number of seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error. Quote requestId when reporting it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "503": {
+            "description": "A service the API depends on is unavailable. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          }
+        },
+        "description": "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Holder data and the certificate number are present only with certificate_holders:read; without it they are absent, not null. Page with nextCursor and repeat the same filters.",
+        "summary": "List certificates"
+      }
+    },
+    "/v1/connection": {
+      "get": {
+        "tags": ["Certificates and connections"],
+        "operationId": "getConnection",
+        "parameters": [
+          {
+            "name": "NWD-Connection",
+            "in": "header",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "required": true,
+            "description": "The connection the request acts for: the connection id the app received when the location connected."
+          }
+        ],
+        "security": [
+          {
+            "oauth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A location's connection to an app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Connection"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed: a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "401": {
+            "description": "No token, an invalid or expired token, a token not issued with client credentials, or a suspended app. The response carries WWW-Authenticate: Bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              }
+            }
+          },
+          "403": {
+            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected. | The connection lacks the scope this operation requires.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ConnectionInactiveEncoded"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ForbiddenEncoded"
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this app or connection. Retry after the number of seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error. Quote requestId when reporting it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "503": {
+            "description": "A service the API depends on is unavailable. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          }
+        },
+        "description": "Returns the connection named in NWD-Connection: the location it stands for, the scopes granted and when it was made. Needs no scope beyond a live connection.",
+        "summary": "Get the connection"
+      }
+    },
+    "/v1/openapi.json": {
+      "get": {
+        "tags": ["Document"],
+        "operationId": "getOpenApiDocument",
+        "parameters": [],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "This OpenAPI 3.1 document.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "This OpenAPI 3.1 document."
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such operation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error. Quote requestId when reporting it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          }
+        },
+        "description": "Returns this document. Public: no token and no NWD-Connection header. May be cached for five minutes.",
+        "summary": "Get the OpenAPI document"
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "InternalErrorEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["internal_error"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "ErrorDetail": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Where the problem is, prefixed with the request part: query.limit, header.nwd-connection."
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": ["path", "message"],
+        "additionalProperties": false,
+        "description": "One problem with the request."
+      },
+      "NotFoundEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["not_found"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "UnauthorizedEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["unauthorized"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "ServiceUnavailableEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["service_unavailable"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "RateLimitedEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["rate_limited"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "ForbiddenEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["forbidden"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "ConnectionInactiveEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["connection_inactive"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "ValidationFailedEncoded": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": ["validation_failed"]
+              },
+              "message": {
+                "type": "string",
+                "description": "For the developer; may change at any time. Act on code."
+              },
+              "docUrl": {
+                "type": "string",
+                "enum": [
+                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
+                ]
+              },
+              "requestId": {
+                "type": "string",
+                "description": "The X-Request-Id of the response; quote it when asking for help."
+              },
+              "details": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                },
+                "maxItems": 20
+              }
+            },
+            "required": ["code", "message", "docUrl", "requestId"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "Connection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "location": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocationSummary"
+              },
+              {
+                "description": "The location this connection stands for."
+              }
+            ]
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Scope"
+            }
+          },
+          "connectedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          }
+        },
+        "required": ["id", "location", "scopes", "connectedAt"],
+        "additionalProperties": false,
+        "description": "A location's connection to an app."
+      },
+      "Timestamp": {
+        "type": "string",
+        "allOf": [
+          {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$",
+            "description": "ISO 8601 date-time in UTC with six fractional digits, for example 2026-05-01T09:30:00.123456Z.",
+            "format": "date-time"
+          }
+        ]
+      },
+      "Scope": {
+        "type": "string",
+        "enum": ["certificates:read", "certificate_holders:read"],
+        "description": "A permission granted to an app on a connection."
+      },
+      "LocationSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored name, or the handle when none is stored."
+          }
+        },
+        "required": ["id", "handle", "name"],
+        "additionalProperties": false,
+        "description": "The location that issued the certificate."
+      },
+      "Uuid": {
+        "type": "string",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|[fF]{8}-[fF]{4}-[fF]{4}-[fF]{4}-[fF]{12})$",
+        "format": "uuid",
+        "description": "A UUID in its canonical text form."
+      },
+      "CertificatePage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Certificate"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as cursor to get the next page; null on the last page."
+          }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false,
+        "description": "Certificates sorted by issuedAt ascending, then id. Only issued, not withdrawn, already visible certificates of the connection's location."
+      },
+      "Certificate": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/CertificateWithHolder"
+          },
+          {
+            "$ref": "#/components/schemas/CertificateWithoutHolder"
+          }
+        ],
+        "description": "An issued certificate. Whether the holder data and number are present depends on the connection's scopes."
+      },
+      "CertificateWithoutHolder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "issuedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The course title, a space, and the degree title."
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationSummary"
+          },
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          },
+          "discipline": {
+            "$ref": "#/components/schemas/Discipline"
+          },
+          "gearType": {
+            "$ref": "#/components/schemas/GearType"
+          },
+          "degree": {
+            "$ref": "#/components/schemas/Degree"
+          },
+          "ageGroup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder": {
+            "$ref": "#/components/schemas/HolderWithoutDetails"
+          }
+        },
+        "required": [
+          "id",
+          "issuedAt",
+          "title",
+          "location",
+          "course",
+          "discipline",
+          "gearType",
+          "degree",
+          "ageGroup",
+          "holder"
+        ],
+        "additionalProperties": false,
+        "description": "An issued certificate, without holder data and number (no certificate_holders:read)."
+      },
+      "HolderWithoutDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false,
+        "description": "The certificate holder, without personal data: the connection lacks certificate_holders:read."
+      },
+      "AgeGroup": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "additionalProperties": false,
+        "description": "The age group of the course. Where a course has several, the first by weight."
+      },
+      "Degree": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders the degrees of a course: a higher rank is a higher degree."
+          }
+        },
+        "required": ["handle", "title", "rank"],
+        "additionalProperties": false,
+        "description": "The degree obtained."
+      },
+      "GearType": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "additionalProperties": false,
+        "description": "The type of gear used."
+      },
+      "Discipline": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "additionalProperties": false,
+        "description": "The discipline of the course."
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "additionalProperties": false,
+        "description": "The course of the certificate."
+      },
+      "CertificateWithHolder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "issuedAt": {
+            "$ref": "#/components/schemas/Timestamp"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The course title, a space, and the degree title."
+          },
+          "location": {
+            "$ref": "#/components/schemas/LocationSummary"
+          },
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          },
+          "discipline": {
+            "$ref": "#/components/schemas/Discipline"
+          },
+          "gearType": {
+            "$ref": "#/components/schemas/GearType"
+          },
+          "degree": {
+            "$ref": "#/components/schemas/Degree"
+          },
+          "ageGroup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgeGroup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder": {
+            "$ref": "#/components/schemas/HolderWithDetails"
+          },
+          "number": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 10,
+            "description": "The 10-character certificate number."
+          }
+        },
+        "required": [
+          "id",
+          "issuedAt",
+          "title",
+          "location",
+          "course",
+          "discipline",
+          "gearType",
+          "degree",
+          "ageGroup",
+          "holder",
+          "number"
+        ],
+        "additionalProperties": false,
+        "description": "An issued certificate, with holder data and number (scope certificate_holders:read)."
+      },
+      "HolderWithDetails": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastNamePrefix": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Such as 'van der'; null when there is none."
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dateOfBirth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CalendarDate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "firstName",
+          "lastNamePrefix",
+          "lastName",
+          "dateOfBirth"
+        ],
+        "additionalProperties": false,
+        "description": "The certificate holder, with personal data."
+      },
+      "CalendarDate": {
+        "type": "string",
+        "allOf": [
+          {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "A calendar date, YYYY-MM-DD.",
+            "format": "date"
+          }
+        ]
+      }
+    },
+    "securitySchemes": {
+      "oauth2": {
+        "type": "oauth2",
+        "description": "An access token from the client credentials grant: POST to the token URL with grant_type=client_credentials and resource=https://api.nationaalwatersportdiploma.nl, then send it as Authorization: Bearer <token>. Each operation lists the scope the connection must have.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token",
+            "scopes": {
+              "certificates:read": "Read the issued certificates of the connected location.",
+              "certificate_holders:read": "Also read the holder's first name, last name, date of birth and the certificate number."
+            }
+          }
+        }
+      }
+    },
+    "headers": {
+      "X-Request-Id": {
+        "description": "The caller's X-Request-Id if it is 1 to 128 characters of [A-Za-z0-9_.-], otherwise a new UUID.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Cache-Control": {
+        "description": "private, no-store on every response except the OpenAPI document, which is public, max-age=300.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "WWW-Authenticate": {
+        "description": "Bearer.",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before the next request.",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "X-RateLimit-Limit": {
+        "description": "Requests allowed per minute on this connection.",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "X-RateLimit-Remaining": {
+        "description": "Requests left in the current window on this connection.",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "X-RateLimit-Reset": {
+        "description": "Seconds until the current window ends.",
+        "required": true,
+        "schema": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "security": [],
+  "tags": [
+    {
+      "name": "Certificates and connections"
+    },
+    {
+      "name": "Document"
+    }
+  ],
+  "servers": [
+    {
+      "url": "https://api.nationaalwatersportdiploma.nl"
+    }
+  ]
+}
