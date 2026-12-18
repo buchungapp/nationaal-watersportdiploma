@@ -33,12 +33,14 @@ So treat `number` like the personal data it unlocks:
 
 ## The certificate id opens a shareable page
 
-The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the holder's first name, the course and the school, and hides everything else.
+The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the holder's first name, the course, the school and the modules the holder completed, and hides everything else.
 
-Your app receives `id` with either scope. So even without `certificate_holders:read`, treat `id` as a link to a first name:
+Your app receives `id` with either scope. So even without `certificate_holders:read`, treat `id` as a link to a first name and to what that person completed:
 
 - Do not publish certificate ids or put them in addresses that others can read.
 - Do not hand them to third parties that have no need for them.
+
+With `certificate_holders:read` your app also receives the certificate number. The number and the issue date together open the full page: that is how a holder proves their certificate to someone else. Besides the data the API returns, the full page shows the holder's place of birth and offers the certificate as a PDF. Treat the number with the same care as the holder's name and date of birth.
 
 ## Protect what you store
 
