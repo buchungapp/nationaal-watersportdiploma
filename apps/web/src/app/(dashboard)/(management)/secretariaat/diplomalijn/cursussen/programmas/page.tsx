@@ -1,7 +1,9 @@
 import FlexSearch from "flexsearch";
 import { Suspense } from "react";
 import { Heading } from "~/app/(dashboard)/_components/heading";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
 import { listPrograms } from "~/lib/nwd";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import Search from "../../../../_components/search";
 import ProgramTableClient from "../_components/program-table";
 
@@ -56,9 +58,13 @@ async function ProgramTable(props: {
   );
 }
 
-export default function Page(props: {
+export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
+  }
+
   return (
     <>
       <div className="flex flex-wrap justify-between items-end gap-4">
