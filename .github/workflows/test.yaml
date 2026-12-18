@@ -64,6 +64,15 @@ jobs:
       - run: pnpm --filter supabase run stop
         if: always()
 
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @nawadi/docs typecheck
+      - run: pnpm --filter @nawadi/docs build
+
   audit:
     runs-on: ubuntu-latest
     # Known issues: xlsx has no patched version available, node-forge needs upstream fix in @signpdf/signer-p12
