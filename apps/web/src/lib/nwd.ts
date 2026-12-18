@@ -17,13 +17,13 @@ import {
   withTransaction,
 } from "@nawadi/core";
 import slugify from "@sindresorhus/slugify";
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import packageInfo from "~/../package.json";
+import { getSession } from "~/lib/auth/server";
 import dayjs from "~/lib/dayjs";
 import {
   assertCanImpersonateTarget,
@@ -195,36 +195,14 @@ async function makeRequest<T>(cb: () => Promise<T>) {
 }
 
 export const getUserOrThrow = cache(async () => {
-  const cookieStore = await cookies();
+  const session = await getSession();
 
-  invariant(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    "Missing NEXT_PUBLIC_SUPABASE_URL",
-  );
-  invariant(
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  );
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-      },
-    },
-  );
-
-  const userResponse = await supabase.auth.getUser();
-
-  if (userResponse.error != null) {
+  if (!session) {
     redirect("/login");
   }
 
-  const { user: authUser } = userResponse.data;
+  const authUser = session.user;
+  const cookieStore = await cookies();
 
   return makeRequest(async () => {
     // Check for impersonation

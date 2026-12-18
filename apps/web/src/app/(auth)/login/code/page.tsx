@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import Logo from "~/app/_components/brand/logo";
+import { safeNextPath } from "~/lib/auth/next-path";
 import { OtpForm } from "../_components/login-form";
 
 export default async function Page(props: {
@@ -8,9 +9,10 @@ export default async function Page(props: {
 }) {
   const searchParams = await props.searchParams;
   const _email = z.string().email().safeParse(searchParams.email);
+  const next = safeNextPath(searchParams.next) ?? undefined;
 
   if (!_email.success) {
-    redirect("/login");
+    redirect(next ? `/login?${new URLSearchParams({ next })}` : "/login");
   }
 
   const email = _email.data;
@@ -29,7 +31,7 @@ export default async function Page(props: {
 
       <div className="mt-8">
         <div>
-          <OtpForm email={email} className="space-y-6" />
+          <OtpForm email={email} next={next} className="space-y-6" />
         </div>
       </div>
     </div>
