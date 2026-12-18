@@ -110,6 +110,15 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
     },
     advanced: {
       useSecureCookies: process.env.NODE_ENV === "production",
+      ipAddress: {
+        // The rate limiter counts per client address. On Vercel this header
+        // holds exactly one address, the client's, set by Vercel's edge,
+        // which overwrites any value the client sent
+        // (https://vercel.com/docs/headers/request-headers#x-forwarded-for).
+        // A header with several addresses is not trusted, and then the
+        // limiter falls back to one shared bucket per path.
+        ipAddressHeaders: ["x-forwarded-for"],
+      },
       database: {
         generateId: "uuid",
       },
