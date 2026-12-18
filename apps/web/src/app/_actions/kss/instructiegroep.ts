@@ -2,10 +2,10 @@
 
 import { KSS } from "@nawadi/core";
 import { revalidatePath } from "next/cache";
-import { actionClientWithMeta } from "../safe-action";
+import { systemAdminActionClient } from "../safe-action";
 
 // Create instructiegroep
-export const createInstructiegroep = actionClientWithMeta
+export const createInstructiegroep = systemAdminActionClient
   .metadata({ name: "kss.instructiegroep.create" })
   .inputSchema(KSS.createInstructiegroepSchema)
   .action(async ({ parsedInput }) => {
@@ -15,7 +15,7 @@ export const createInstructiegroep = actionClientWithMeta
   });
 
 // Update instructiegroep
-export const updateInstructiegroep = actionClientWithMeta
+export const updateInstructiegroep = systemAdminActionClient
   .metadata({ name: "kss.instructiegroep.update" })
   .inputSchema(KSS.updateInstructiegroepSchema)
   .action(async ({ parsedInput }) => {
@@ -25,7 +25,7 @@ export const updateInstructiegroep = actionClientWithMeta
   });
 
 // Delete instructiegroep
-export const deleteInstructiegroep = actionClientWithMeta
+export const deleteInstructiegroep = systemAdminActionClient
   .metadata({ name: "kss.instructiegroep.delete" })
   .inputSchema(KSS.deleteInstructiegroepSchema)
   .action(async ({ parsedInput }) => {
@@ -35,7 +35,7 @@ export const deleteInstructiegroep = actionClientWithMeta
   });
 
 // Add course to instructiegroep
-export const addCourseToInstructiegroep = actionClientWithMeta
+export const addCourseToInstructiegroep = systemAdminActionClient
   .metadata({ name: "kss.instructiegroep.addCourse" })
   .inputSchema(KSS.addCourseToInstructiegroepSchema)
   .action(async ({ parsedInput }) => {
@@ -45,7 +45,7 @@ export const addCourseToInstructiegroep = actionClientWithMeta
   });
 
 // Remove course from instructiegroep
-export const removeCourseFromInstructiegroep = actionClientWithMeta
+export const removeCourseFromInstructiegroep = systemAdminActionClient
   .metadata({ name: "kss.instructiegroep.removeCourse" })
   .inputSchema(KSS.removeCourseFromInstructiegroepSchema)
   .action(async ({ parsedInput }) => {

@@ -3,10 +3,10 @@
 import { KSS } from "@nawadi/core";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actionClientWithMeta } from "../safe-action";
+import { systemAdminActionClient } from "../safe-action";
 
 // Create kwalificatieprofiel
-export const createKwalificatieprofiel = actionClientWithMeta
+export const createKwalificatieprofiel = systemAdminActionClient
   .metadata({ name: "kss.kwalificatieprofiel.create" })
   .inputSchema(KSS.createKwalificatieprofielSchema)
   .action(async ({ parsedInput }) => {
@@ -16,7 +16,7 @@ export const createKwalificatieprofiel = actionClientWithMeta
   });
 
 // Update kwalificatieprofiel
-export const updateKwalificatieprofiel = actionClientWithMeta
+export const updateKwalificatieprofiel = systemAdminActionClient
   .metadata({ name: "kss.kwalificatieprofiel.update" })
   .inputSchema(KSS.updateKwalificatieprofielSchema)
   .action(async ({ parsedInput }) => {
@@ -26,7 +26,7 @@ export const updateKwalificatieprofiel = actionClientWithMeta
   });
 
 // Delete kwalificatieprofiel
-export const deleteKwalificatieprofiel = actionClientWithMeta
+export const deleteKwalificatieprofiel = systemAdminActionClient
   .metadata({ name: "kss.kwalificatieprofiel.delete" })
   .inputSchema(KSS.deleteKwalificatieprofielSchema)
   .action(async ({ parsedInput }) => {
@@ -36,7 +36,7 @@ export const deleteKwalificatieprofiel = actionClientWithMeta
   });
 
 // Create kerntaak
-export const createKerntaak = actionClientWithMeta
+export const createKerntaak = systemAdminActionClient
   .metadata({ name: "kss.kerntaak.create" })
   .inputSchema(KSS.createKerntaakSchema)
   .action(async ({ parsedInput }) => {
@@ -46,7 +46,7 @@ export const createKerntaak = actionClientWithMeta
   });
 
 // Update kerntaak
-export const updateKerntaak = actionClientWithMeta
+export const updateKerntaak = systemAdminActionClient
   .metadata({ name: "kss.kerntaak.update" })
   .inputSchema(KSS.updateKerntaakSchema)
   .action(async ({ parsedInput }) => {
@@ -56,7 +56,7 @@ export const updateKerntaak = actionClientWithMeta
   });
 
 // Delete kerntaak
-export const deleteKerntaak = actionClientWithMeta
+export const deleteKerntaak = systemAdminActionClient
   .metadata({ name: "kss.kerntaak.delete" })
   .inputSchema(KSS.deleteKerntaakSchema)
   .action(async ({ parsedInput }) => {
@@ -66,7 +66,7 @@ export const deleteKerntaak = actionClientWithMeta
   });
 
 // Create kerntaak onderdeel
-export const createKerntaakOnderdeel = actionClientWithMeta
+export const createKerntaakOnderdeel = systemAdminActionClient
   .metadata({ name: "kss.kerntaakOnderdeel.create" })
   .inputSchema(KSS.createKerntaakOnderdeelSchema)
   .action(async ({ parsedInput }) => {
@@ -77,7 +77,7 @@ export const createKerntaakOnderdeel = actionClientWithMeta
   });
 
 // Delete kerntaak onderdeel
-export const deleteKerntaakOnderdeel = actionClientWithMeta
+export const deleteKerntaakOnderdeel = systemAdminActionClient
   .metadata({ name: "kss.kerntaakOnderdeel.delete" })
   .inputSchema(KSS.deleteKerntaakOnderdeelSchema)
   .action(async ({ parsedInput }) => {
@@ -88,7 +88,7 @@ export const deleteKerntaakOnderdeel = actionClientWithMeta
   });
 
 // Create werkproces
-export const createWerkproces = actionClientWithMeta
+export const createWerkproces = systemAdminActionClient
   .metadata({ name: "kss.werkproces.create" })
   .inputSchema(KSS.createWerkprocesSchema)
   .action(async ({ parsedInput }) => {
@@ -98,7 +98,7 @@ export const createWerkproces = actionClientWithMeta
   });
 
 // Update werkproces
-export const updateWerkproces = actionClientWithMeta
+export const updateWerkproces = systemAdminActionClient
   .metadata({ name: "kss.werkproces.update" })
   .inputSchema(KSS.updateWerkprocesSchema)
   .action(async ({ parsedInput }) => {
@@ -108,7 +108,7 @@ export const updateWerkproces = actionClientWithMeta
   });
 
 // Delete werkproces
-export const deleteWerkproces = actionClientWithMeta
+export const deleteWerkproces = systemAdminActionClient
   .metadata({ name: "kss.werkproces.delete" })
   .inputSchema(KSS.deleteWerkprocesSchema)
   .action(async ({ parsedInput }) => {
@@ -118,7 +118,7 @@ export const deleteWerkproces = actionClientWithMeta
   });
 
 // Create beoordelingscriterium
-export const createBeoordelingscriterium = actionClientWithMeta
+export const createBeoordelingscriterium = systemAdminActionClient
   .metadata({ name: "kss.beoordelingscriterium.create" })
   .inputSchema(KSS.createBeoordelingscriteriumSchema)
   .action(async ({ parsedInput }) => {
@@ -129,7 +129,7 @@ export const createBeoordelingscriterium = actionClientWithMeta
   });
 
 // Update beoordelingscriterium
-export const updateBeoordelingscriterium = actionClientWithMeta
+export const updateBeoordelingscriterium = systemAdminActionClient
   .metadata({ name: "kss.beoordelingscriterium.update" })
   .inputSchema(KSS.updateBeoordelingscriteriumSchema)
   .action(async ({ parsedInput }) => {
@@ -140,7 +140,7 @@ export const updateBeoordelingscriterium = actionClientWithMeta
   });
 
 // Delete beoordelingscriterium
-export const deleteBeoordelingscriterium = actionClientWithMeta
+export const deleteBeoordelingscriterium = systemAdminActionClient
   .metadata({ name: "kss.beoordelingscriterium.delete" })
   .inputSchema(KSS.deleteBeoordelingscriteriumSchema)
   .action(async ({ parsedInput }) => {
@@ -151,7 +151,7 @@ export const deleteBeoordelingscriterium = actionClientWithMeta
   });
 
 // Bulk create beoordelingscriteria
-export const bulkCreateBeoordelingscriteria = actionClientWithMeta
+export const bulkCreateBeoordelingscriteria = systemAdminActionClient
   .metadata({ name: "kss.beoordelingscriterium.bulkCreate" })
   .inputSchema(
     z.object({
@@ -184,7 +184,7 @@ export const bulkCreateBeoordelingscriteria = actionClientWithMeta
   });
 
 // Assign werkprocessen to onderdeel
-export const assignWerkprocessenToOnderdeel = actionClientWithMeta
+export const assignWerkprocessenToOnderdeel = systemAdminActionClient
   .metadata({ name: "kss.werkproces.assignToOnderdeel" })
   .inputSchema(
     z.object({
@@ -200,7 +200,7 @@ export const assignWerkprocessenToOnderdeel = actionClientWithMeta
   });
 
 // List werkprocessen by onderdeel
-export const listWerkprocessenByOnderdeel = actionClientWithMeta
+export const listWerkprocessenByOnderdeel = systemAdminActionClient
   .metadata({ name: "kss.werkproces.listByOnderdeel" })
   .inputSchema(
     z.object({
