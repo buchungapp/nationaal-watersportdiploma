@@ -50,13 +50,13 @@ export class ValidationFailed extends Schema.Error<ValidationFailed>(
     "The request is malformed: a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
 }) {}
 
-/** 401: no token, a bad token, a user's token, or a suspended app. */
+/** 401: no token, a bad token, a user's token, or a suspended or deleted app. */
 export class Unauthorized extends Schema.Error<Unauthorized>("Unauthorized")(
   envelope("unauthorized"),
   {
     httpApiStatus: 401,
     description:
-      "No token, an invalid or expired token, a token not issued with client credentials, or a suspended app. The response carries WWW-Authenticate: Bearer.",
+      "No token, an invalid or expired token, a token not issued with client credentials, or a suspended or removed app. The response carries WWW-Authenticate: Bearer.",
   },
 ) {}
 
