@@ -15,7 +15,7 @@ catalog:
   postgres: 3.4.7
   zod: 3.25.76
   drizzle-kit: 0.31.8
-  drizzle-orm: 0.45.1
+  drizzle-orm: 0.45.2
 
   next: 16.1.6
   nuqs: 2.4.3
