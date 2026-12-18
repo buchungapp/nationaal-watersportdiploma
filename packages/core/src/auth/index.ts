@@ -1,6 +1,5 @@
-// Login on Better Auth. Nothing uses this yet: the application still logs in
-// through Supabase Auth until the switch (docs/designs/
-// public-api-and-oauth-provider.md, A2).
+// Login on Better Auth (docs/designs/public-api-and-oauth-provider.md,
+// track A).
 export {
   type ApiAccessToken,
   verifyApiAccessToken,
