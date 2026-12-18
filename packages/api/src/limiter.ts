@@ -1,3 +1,4 @@
+import { RATE_LIMIT_WINDOW_SECONDS } from "@nawadi/api-contract/constants";
 import {
   Cause,
   Context,
@@ -11,22 +12,11 @@ import {
 import { RateLimiter, Redis } from "effect/persistence";
 
 /**
- * Rate limit per connection: 60 requests a minute, fixed window. 6,000
- * certificates a minute; a large school issues about 1,000 a season.
- * Section 4 of the build spec.
+ * Both limits count in fixed windows. The limits and the window are defined,
+ * with their reasons, in the contract's constants (`RATE_LIMIT_*`), which the
+ * documentation is checked against.
  */
-export const CONNECTION_LIMIT_PER_MINUTE = 60;
-
-/**
- * Rate limit per app: 600 requests a minute, fixed window. Ten connections at
- * full rate at once; a nightly sync of 50 schools is about 500 requests. It
- * exists so requests with a wrong connection id cannot reach the database
- * without a limit. Section 4 of the build spec.
- */
-export const APP_LIMIT_PER_MINUTE = 600;
-
-/** Both limits count in windows of one minute. */
-export const LIMIT_WINDOW = Duration.minutes(1);
+export const LIMIT_WINDOW = Duration.seconds(RATE_LIMIT_WINDOW_SECONDS);
 
 /**
  * Every call to the store is bounded at 200 ms. Redis in the same region
