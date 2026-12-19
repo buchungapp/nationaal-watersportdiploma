@@ -16,7 +16,7 @@ Both count in fixed windows of one minute: the count starts again at the start o
 
 ## Headers
 
-A successful response carries the state of the **connection's** limit:
+Once the API has accepted your token, checked your app's limit and found the connection active, it counts the request against the **connection's** limit. From that point every response carries the state of that limit, errors included:
 
 | Header | Meaning |
 | --- | --- |
@@ -31,6 +31,8 @@ X-RateLimit-Remaining: 57
 X-RateLimit-Reset: 42
 ```
 
+A response the API gives before that point carries none of these headers, for example a refused token, an unknown or inactive connection, or a `429` for your app's own limit.
+
 ## When you reach a limit
 
 The API answers `429` with the code [`rate_limited`](/docs/api/errors#rate_limited) and a `Retry-After` header: the number of seconds to wait.
@@ -40,7 +42,11 @@ HTTP/1.1 429 Too Many Requests
 Retry-After: 18
 ```
 
-Wait that long before the next request for that connection. If many connections are limited at once, your app has reached its own limit: slow down across all connections.
+Wait that long before the next request for that connection. When the connection's limit was reached, the response also carries the `X-RateLimit-` headers above. When your app's own limit was reached, it carries only `Retry-After`: slow down across all connections.
+
+The API checks your app's limit before it reads `NWD-Connection`, so every request with a valid token counts against it, also one that is then refused. Only requests for an active connection count against the connection's limit.
+
+If NWD's counters are briefly unavailable, the API keeps answering and counts less strictly. Stay within the limits anyway.
 
 ## Staying under the limits
 
@@ -48,3 +54,5 @@ Wait that long before the next request for that connection. If many connections 
 - Use `limit=100` when you read many certificates: fewer requests for the same data.
 - Spread scheduled work for many schools over time, instead of starting all of them at the same second.
 - Do not retry a refused request in a tight loop: a refused request can count against the limits too.
+
+The token endpoint has a limit of its own per IP address. Keep your token for its whole lifetime and you will not reach it.

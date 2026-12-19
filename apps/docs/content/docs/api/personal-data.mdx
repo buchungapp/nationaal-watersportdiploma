@@ -7,7 +7,9 @@ Most certificate holders are minors: children and teenagers who took a course at
 
 ## Ask for the holder scope only if you need it
 
-The scope `certificates:read` returns certificates without the holder's personal data. The scope `certificate_holders:read` adds:
+The scope `certificates:read` returns, for each certificate, its `id`, `issuedAt`, `title`, `location`, `course`, `discipline`, `gearType`, `degree` and `ageGroup`, and for the holder only `holder.id`. It returns no name, no date of birth and no certificate number. That does not make it free of personal data: the certificate `id` opens a public page with the holder's first name, as described in [The certificate id opens a shareable page](#the-certificate-id-opens-a-shareable-page).
+
+The scope `certificate_holders:read` adds:
 
 | Field | What it reveals |
 | --- | --- |
@@ -33,12 +35,14 @@ So treat `number` like the personal data it unlocks:
 
 ## The certificate id opens a shareable page
 
-The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the holder's first name, the course and the school, and hides everything else.
+The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the holder's first name, the course, the school and the modules the holder completed, and hides everything else.
 
-Your app receives `id` with either scope. So even without `certificate_holders:read`, treat `id` as a link to a first name:
+Your app receives `id` with either scope. So even without `certificate_holders:read`, treat `id` as a link to a first name and to what that person completed:
 
 - Do not publish certificate ids or put them in addresses that others can read.
 - Do not hand them to third parties that have no need for them.
+
+With `certificate_holders:read` your app also receives the certificate number. The number and the issue date together open the full page: that is how a holder proves their certificate to someone else. Besides the data the API returns, the full page shows the holder's place of birth and offers the certificate as a PDF. Treat the number with the same care as the holder's name and date of birth.
 
 ## Protect what you store
 
@@ -48,4 +52,10 @@ Your app receives `id` with either scope. So even without `certificate_holders:r
 
 ## What NWD logs
 
-NWD logs one line per API request: the request id, your app, the connection, the location, the operation, the status, the number of items, the duration and the remaining rate limit. NWD does not log response bodies, names, dates of birth, certificate numbers, tokens or query strings.
+NWD logs one line for each request the API handles: the request id, the method, the operation, the status and error code, why a token was refused, your app, the connection, the location, the number of items, the duration, the remaining rate limit and which limit answered a `429`.
+
+While NWD has switched the API off, every request is answered with `404` `not_found` and NWD logs nothing for it. If the API fails to start, the request is answered with `500` `internal_error` and NWD logs only the request id and the type of the error.
+
+Two kinds of failure add a line of their own. A request that fails inside NWD and is answered with `500` `internal_error` adds a line with the request id, the type of the error and, where available, the operation and where in NWD's code the error occurred. It does not contain the error's message. If NWD fails to record when a connection was last used, it logs the request id, the connection and the same error details.
+
+None of these lines contain response bodies, names, dates of birth, certificate numbers, tokens or query strings.
