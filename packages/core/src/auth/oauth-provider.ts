@@ -1,0 +1,292 @@
+// The OAuth 2 provider behind the public API
+// (docs/designs/public-api-and-oauth-provider.md, C1). Off unless
+// OAUTH_PROVIDER_ENABLED=1; with the switch off, `runtime.ts` builds exactly
+// the login-only instance.
+//
+// Every option below was checked against @better-auth/oauth-provider
+// 1.8.0-beta.11. The flow test (models/api/flow.test.ts) is the guard on
+// every upgrade.
+
+import { AsyncLocalStorage } from "node:async_hooks";
+import { oauthProvider } from "@better-auth/oauth-provider";
+import {
+  AUDIENCE,
+  SCOPE_CERTIFICATE_HOLDERS_READ,
+  SCOPE_CERTIFICATES_READ,
+} from "@nawadi/api-contract";
+import { schema as s } from "@nawadi/db";
+import { APIError } from "better-auth/api";
+import type { BetterAuthOptions } from "better-auth/minimal";
+import { jwt } from "better-auth/plugins/jwt";
+
+import { isImpersonating, isSystemAdmin } from "./staff.ts";
+
+export function isOAuthProviderEnabled() {
+  return process.env.OAUTH_PROVIDER_ENABLED === "1";
+}
+
+/**
+ * The page that logs a visitor in, lets them pick a location and approves the
+ * connection (C2). The library sends every interactive step here.
+ */
+export const CONNECT_PAGE = "/koppelen";
+
+/**
+ * The API scopes, and nothing else: no `openid`, `profile`, `email` or
+ * `offline_access` until "Log in with NWD" is built, so no ID tokens and no
+ * refresh tokens exist.
+ */
+export const OAUTH_SCOPES = [
+  SCOPE_CERTIFICATES_READ,
+  SCOPE_CERTIFICATE_HOLDERS_READ,
+] as const;
+
+export type OAuthScope = (typeof OAUTH_SCOPES)[number];
+
+export function isOAuthScope(value: string): value is OAuthScope {
+  return (OAUTH_SCOPES as readonly string[]).includes(value);
+}
+
+/**
+ * Set on every token issued without a user, which is the client credentials
+ * grant (the only grant without one that is enabled). The API requires it, so
+ * a token issued to a user through the authorization code grant is refused
+ * there (decision 14). Namespaced with the audience, as RFC 9068 suggests for
+ * private claims.
+ */
+export const GRANT_CLAIM = `${AUDIENCE}/grant`;
+export const GRANT_CLAIM_CLIENT_CREDENTIALS = "client_credentials";
+
+/** One hour: Better Auth's default, and the default at Stripe Apps and Mollie. */
+const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 3600;
+
+/**
+ * Every client is owned by NWD, not by the staff member who created it.
+ * Otherwise deleting that account would delete the client.
+ */
+const CLIENT_OWNER = "nwd";
+
+/** What a system admin may do with a client; everything else is refused. */
+const STAFF_CLIENT_ACTIONS = new Set([
+  "create",
+  "update",
+  "rotate",
+  "configure-client-credentials-scopes",
+]);
+
+/**
+ * Endpoints the HTTP handler answers with 404. Server code still calls the
+ * ones it needs through `auth.api` (`disabledPaths` applies to the router
+ * only). Clients are managed on the staff page and consent through our own
+ * connections, never through the library's self-service endpoints.
+ */
+const DISABLED_PATHS = [
+  // Dynamic and self-service client registration and management.
+  "/oauth2/register",
+  "/oauth2/create-client",
+  "/oauth2/get-client",
+  "/oauth2/get-clients",
+  "/oauth2/update-client",
+  "/oauth2/delete-client",
+  "/oauth2/client/rotate-secret",
+  "/oauth2/client/rotate-keys",
+  "/oauth2/public-client",
+  "/oauth2/public-client-prelogin",
+  // The library's consent list, update and delete.
+  "/oauth2/get-consent",
+  "/oauth2/get-consents",
+  "/oauth2/update-consent",
+  "/oauth2/delete-consent",
+  // OpenID Connect surface; waits for "Log in with NWD".
+  "/oauth2/userinfo",
+  "/oauth2/end-session",
+  "/oauth2/end-session/confirm",
+  // The jwt() plugin's session-to-JWT endpoint. Tokens come from
+  // /oauth2/token only.
+  "/token",
+];
+
+/** The adapter models of the jwt() and oauth-provider plugins. */
+const oauthProviderSchema = {
+  jwks: s.betterAuthJwks,
+  oauthClient: s.betterAuthOauthClient,
+  oauthResource: s.betterAuthOauthResource,
+  oauthClientResource: s.betterAuthOauthClientResource,
+  oauthRefreshToken: s.betterAuthOauthRefreshToken,
+  oauthAccessToken: s.betterAuthOauthAccessToken,
+  oauthConsent: s.betterAuthOauthConsent,
+  oauthClientAssertion: s.betterAuthOauthClientAssertion,
+};
+
+type Approval = {
+  userId: string;
+  sessionId: string;
+  connectionId: string;
+};
+
+const approval = new AsyncLocalStorage<Approval>();
+
+/**
+ * Runs `job` as our approve action for this user, session and connection.
+ * Only inside it does the library continue past the connect page, and only
+ * with this connection as the consent's reference.
+ */
+export function runAsConnectApproval<T>(
+  entry: Approval,
+  job: () => Promise<T>,
+): Promise<T> {
+  return approval.run(entry, job);
+}
+
+function isOwnApproval(user: { id: string }, session: { id: string }) {
+  const active = approval.getStore();
+  return (
+    active !== undefined &&
+    active.userId === user.id &&
+    active.sessionId === session.id
+  );
+}
+
+function isStaff(
+  user: { email?: unknown } | undefined,
+  headers: Headers,
+): boolean {
+  return (
+    typeof user?.email === "string" &&
+    isSystemAdmin(user.email) &&
+    !isImpersonating(headers)
+  );
+}
+
+/**
+ * The library's exceptions can carry credentials in SQL bind values, so with
+ * the provider on, database errors are logged by name only. Better Auth's own
+ * errors (`BetterAuthError`, `APIError`) are written by the library and keep
+ * their message.
+ */
+function describeForLog(value: unknown) {
+  if (!(value instanceof Error)) return typeof value;
+  return value.name === "BetterAuthError" || value.name === "APIError"
+    ? `${value.name}: ${value.message}`
+    : value.name;
+}
+
+const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
+  log(level, message, ...args) {
+    const text =
+      typeof message === "string" ? message : describeForLog(message);
+    const line = `[Better Auth] ${text}`;
+    const details = args.map(describeForLog);
+    const write =
+      level === "error"
+        ? console.error
+        : level === "warn"
+          ? console.warn
+          : console.info;
+    if (details.length > 0) write(line, { args: details });
+    else write(line);
+  },
+};
+
+function createOAuthProviderPlugins() {
+  return [
+    // EdDSA (Ed25519), the plugin's default. No `set-auth-jwt` header on
+    // session reads: nothing uses session JWTs.
+    jwt({ disableSettingJwtHeader: true }),
+    oauthProvider({
+      scopes: [...OAUTH_SCOPES],
+      grantTypes: ["authorization_code", "client_credentials"],
+      loginPage: CONNECT_PAGE,
+      consentPage: CONNECT_PAGE,
+      postLogin: {
+        page: CONNECT_PAGE,
+        // False only when our approve action continues the request for the
+        // same user and session. The library calls this again on every
+        // continue; returning true there would send the user round in a
+        // circle without ever issuing a code.
+        shouldRedirect: ({ user, session, isContinuation }) =>
+          !(isContinuation && isOwnApproval(user, session)),
+        // The consent is stored under the connection id. The library only
+        // asks once `shouldRedirect` returned false, so outside our approve
+        // action this is never reached; throwing keeps it that way.
+        consentReferenceId: ({ user, session, consent }) => {
+          const active = approval.getStore();
+          if (!active || !isOwnApproval(user, session)) {
+            throw new APIError("FORBIDDEN", {
+              error: "access_denied",
+              error_description: "approve the connection on the connect page",
+            });
+          }
+          if (
+            consent?.referenceId !== undefined &&
+            consent.referenceId !== active.connectionId
+          ) {
+            throw new APIError("FORBIDDEN", {
+              error: "access_denied",
+              error_description: "the reference is not this connection",
+            });
+          }
+          return active.connectionId;
+        },
+      },
+      // One protected resource, the API. Per-client resource enforcement
+      // stays on (the default): a client must be linked to it.
+      resources: [
+        {
+          identifier: AUDIENCE,
+          name: "NWD API v1",
+          allowedScopes: [...OAUTH_SCOPES],
+        },
+      ],
+      accessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+      m2mAccessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+      // Exact https redirect addresses; http://localhost outside production
+      // only, for a partner's development setup.
+      allowInsecureRedirectUri: (url) =>
+        process.env.NODE_ENV !== "production" && url.hostname === "localhost",
+      allowDynamicClientRegistration: false,
+      allowUnauthenticatedClientRegistration: false,
+      clientPrivileges: ({ headers, action, user }) =>
+        STAFF_CLIENT_ACTIONS.has(action) && isStaff(user, headers),
+      // Creating a client links it to the API resource ("link"). Nothing
+      // else about resources is managed at runtime.
+      resourcePrivileges: ({ headers, action, user }) =>
+        action === "link" && isStaff(user, headers),
+      clientReference: () => CLIENT_OWNER,
+      // The app learns the connection id from the code grant's token
+      // response (decision 13), as Stripe does with `stripe_user_id`.
+      customTokenResponseFields: ({ grantType, verificationValue }) =>
+        grantType === "authorization_code" && verificationValue?.referenceId
+          ? { connection_id: verificationValue.referenceId }
+          : {},
+      // `user` is undefined only when no user applies: the client
+      // credentials grant. A user-bound token never carries the claim.
+      customAccessTokenClaims: ({ user }) =>
+        user === undefined
+          ? { [GRANT_CLAIM]: GRANT_CLAIM_CLIENT_CREDENTIALS }
+          : {},
+    }),
+  ];
+}
+
+/**
+ * What `runtime.ts` adds to the Better Auth options: nothing with the switch
+ * off, the plugins, their tables and the hardening below with it on.
+ */
+export function oauthProviderSettings() {
+  if (!isOAuthProviderEnabled()) {
+    return {
+      schema: {},
+      options: {},
+      plugins: [] as ReturnType<typeof createOAuthProviderPlugins>,
+    };
+  }
+  return {
+    schema: oauthProviderSchema,
+    options: {
+      disabledPaths: DISABLED_PATHS,
+      logger: redactingLogger,
+    },
+    plugins: createOAuthProviderPlugins(),
+  };
+}
