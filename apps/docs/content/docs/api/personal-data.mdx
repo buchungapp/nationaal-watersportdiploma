@@ -52,7 +52,9 @@ With `certificate_holders:read` your app also receives the certificate number. T
 
 ## What NWD logs
 
-NWD logs one line per API request: the request id, the method, the operation, the status and error code, why a token was refused, your app, the connection, the location, the number of items, the duration, the remaining rate limit and which limit answered a `429`.
+NWD logs one line for each request the API handles: the request id, the method, the operation, the status and error code, why a token was refused, your app, the connection, the location, the number of items, the duration, the remaining rate limit and which limit answered a `429`.
+
+While NWD has switched the API off, every request is answered with `404` `not_found` and NWD logs nothing for it. If the API fails to start, the request is answered with `500` `internal_error` and NWD logs only the request id and the type of the error.
 
 Two kinds of failure add a line of their own. A request that fails inside NWD and is answered with `500` `internal_error` adds a line with the request id, the type of the error and, where available, the operation and where in NWD's code the error occurred. It does not contain the error's message. If NWD fails to record when a connection was last used, it logs the request id, the connection and the same error details.
 
