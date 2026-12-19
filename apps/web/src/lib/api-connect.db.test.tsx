@@ -134,5 +134,7 @@ describe.runIf(hasDatabase)("getConnectViewer on a database", () => {
         locations: [{ id: managed.id, name: "Koppelen Beheer" }],
       });
     });
-  });
+    // The first import of core and nwd.ts in a cold worker takes longer than
+    // vitest's default five seconds on a CI runner.
+  }, 60_000);
 });
