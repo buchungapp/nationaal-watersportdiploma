@@ -5,9 +5,8 @@ import { schema as s } from "@nawadi/db";
 import { and, eq } from "@nawadi/db/drizzle";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { isSystemAdmin } from "~/lib/authorization";
-import { getUserOrThrow } from "~/lib/nwd";
-import { actionClientWithMeta } from "../safe-action";
+import { requireSystemAdmin } from "~/lib/staff-access";
+import { systemAdminActionClient } from "../safe-action";
 
 // Schema for adding a kwalificatie
 const addKwalificatieSchema = z.object({
@@ -18,17 +17,10 @@ const addKwalificatieSchema = z.object({
   opmerkingen: z.string().optional(),
 });
 
-export const addKwalificatieAction = actionClientWithMeta
+export const addKwalificatieAction = systemAdminActionClient
   .metadata({ name: "kss.add-kwalificatie" })
   .inputSchema(addKwalificatieSchema)
-  .action(async ({ parsedInput: input }) => {
-    const user = await getUserOrThrow();
-
-    // Check if user is system admin
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang tot deze functie");
-    }
-
+  .action(async ({ parsedInput: input, ctx: { user } }) => {
     await withTransaction(async (tx) => {
       // Check if this kwalificatie already exists
       const existing = await tx
@@ -76,17 +68,10 @@ const removeKwalificatieSchema = z.object({
   kerntaakOnderdeelId: z.string().uuid(),
 });
 
-export const removeKwalificatieAction = actionClientWithMeta
+export const removeKwalificatieAction = systemAdminActionClient
   .metadata({ name: "kss.remove-kwalificatie" })
   .inputSchema(removeKwalificatieSchema)
   .action(async ({ parsedInput: input }) => {
-    const user = await getUserOrThrow();
-
-    // Check if user is system admin
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang tot deze functie");
-    }
-
     await withTransaction(async (tx) => {
       const deleted = await tx
         .delete(s.persoonKwalificatie)
@@ -121,17 +106,10 @@ const addBulkKwalificatiesSchema = z.object({
   opmerkingen: z.string().optional(),
 });
 
-export const addBulkKwalificatiesAction = actionClientWithMeta
+export const addBulkKwalificatiesAction = systemAdminActionClient
   .metadata({ name: "kss.add-bulk-kwalificaties" })
   .inputSchema(addBulkKwalificatiesSchema)
-  .action(async ({ parsedInput: input }) => {
-    const user = await getUserOrThrow();
-
-    // Check if user is system admin
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang tot deze functie");
-    }
-
+  .action(async ({ parsedInput: input, ctx: { user } }) => {
     const results = await withTransaction(async (tx) => {
       // Get the actor who is adding this (system admin)
       const actor = user.persons[0]?.actors.find((a) => a.type === "system");
@@ -186,12 +164,7 @@ export const addBulkKwalificatiesAction = actionClientWithMeta
 
 // Helper function to fetch available kerntaakonderdelen for adding
 export async function getAvailableKerntaakonderdelen() {
-  const user = await getUserOrThrow();
-
-  // Check if user is system admin
-  if (!isSystemAdmin(user.email)) {
-    throw new Error("Geen toegang tot deze functie");
-  }
+  await requireSystemAdmin();
 
   const query = gebruikQuery();
 
@@ -223,12 +196,7 @@ export async function getAvailableKerntaakonderdelen() {
 
 // Helper function to get detailed kwalificaties for a person
 export async function getPersonKwalificaties(personId: string) {
-  const user = await getUserOrThrow();
-
-  // Check if user is system admin
-  if (!isSystemAdmin(user.email)) {
-    throw new Error("Geen toegang tot deze functie");
-  }
+  await requireSystemAdmin();
 
   const query = gebruikQuery();
 
@@ -277,12 +245,7 @@ export async function getExistingKerntaakOnderdeelIds(
   personId: string,
   courseId: string,
 ) {
-  const user = await getUserOrThrow();
-
-  // Check if user is system admin
-  if (!isSystemAdmin(user.email)) {
-    throw new Error("Geen toegang tot deze functie");
-  }
+  await requireSystemAdmin();
 
   const query = gebruikQuery();
 
@@ -305,12 +268,7 @@ export async function getExistingKerntaakOnderdeelIds(
 export async function getAllExistingKerntaakOnderdeelIdsByCourse(
   personId: string,
 ) {
-  const user = await getUserOrThrow();
-
-  // Check if user is system admin
-  if (!isSystemAdmin(user.email)) {
-    throw new Error("Geen toegang tot deze functie");
-  }
+  await requireSystemAdmin();
 
   const query = gebruikQuery();
 

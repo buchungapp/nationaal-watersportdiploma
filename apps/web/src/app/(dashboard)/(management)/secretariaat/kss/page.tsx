@@ -6,6 +6,8 @@ import {
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Link } from "~/app/(dashboard)/_components/link";
 import { Text } from "~/app/(dashboard)/_components/text";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 
 const kssManagementSections = [
   {
@@ -29,7 +31,11 @@ const kssManagementSections = [
   },
 ];
 
-export default function Page() {
+export default async function Page() {
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
+  }
+
   return (
     <div className="mx-auto max-w-7xl">
       <div className="mb-8">

@@ -3,6 +3,10 @@ import { createSafeActionClient } from "next-safe-action";
 import { z } from "zod";
 import { getUserOrThrow } from "~/lib/nwd";
 import posthog from "~/lib/posthog";
+import {
+  requireFinancialReportViewer,
+  requireSystemAdmin,
+} from "~/lib/staff-access";
 import { DEFAULT_SERVER_ERROR_MESSAGE } from "./utils";
 
 export const actionClientWithMeta = createSafeActionClient({
@@ -43,3 +47,23 @@ export const actionClientWithMeta = createSafeActionClient({
 
   return next();
 });
+
+// For every action used by the /secretariaat pages. A server action can be
+// posted to from any path, so the proxy's path check does not cover it; this
+// middleware runs before input validation and refuses anyone who is not a
+// system admin. The checked user is passed on as `ctx.user`.
+export const systemAdminActionClient = actionClientWithMeta.use(
+  async ({ next }) => {
+    const user = await requireSystemAdmin();
+    return next({ ctx: { user } });
+  },
+);
+
+// For every action used by the /penningmeester pages: the treasurer or a
+// system admin.
+export const financialReportActionClient = actionClientWithMeta.use(
+  async ({ next }) => {
+    const user = await requireFinancialReportViewer();
+    return next({ ctx: { user } });
+  },
+);

@@ -8,8 +8,9 @@ import {
 } from "~/app/_actions/kss/manage-kwalificaties";
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { isSystemAdmin } from "~/lib/authorization";
-import { getUserOrThrow, listCourses } from "~/lib/nwd";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
+import { listCourses } from "~/lib/nwd";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import KwalificatiesTable from "./_components/kwalificaties-table";
 import { PersonInfo } from "./_components/person-info";
 
@@ -60,15 +61,8 @@ export default async function PersonKwalificatiesPage({
   params: Promise<{ personId: string }>;
   searchParams: Promise<{ course?: string }>;
 }) {
-  const user = await getUserOrThrow();
-
-  if (!isSystemAdmin(user.email)) {
-    return (
-      <div className="mx-auto max-w-7xl">
-        <Heading level={1}>Geen toegang</Heading>
-        <Text className="mt-2">Je hebt geen toegang tot deze pagina.</Text>
-      </div>
-    );
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
   }
 
   const { personId } = await params;

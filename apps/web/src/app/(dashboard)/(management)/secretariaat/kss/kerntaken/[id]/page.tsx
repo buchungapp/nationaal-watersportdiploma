@@ -5,7 +5,9 @@ import { Button } from "~/app/(dashboard)/_components/button";
 import { Divider } from "~/app/(dashboard)/_components/divider";
 import { Heading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
 import { getKssKerntaakDetails } from "~/lib/nwd";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import KerntaakDetailClient from "./_components/kerntaak-detail-client";
 
 export default async function KerntaakDetailPage({
@@ -13,6 +15,10 @@ export default async function KerntaakDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
+  }
+
   const { id } = await params;
   const kerntaak = await getKssKerntaakDetails(id);
 

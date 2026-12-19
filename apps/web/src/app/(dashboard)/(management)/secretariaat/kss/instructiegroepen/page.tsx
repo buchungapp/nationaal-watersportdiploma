@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { Heading } from "~/app/(dashboard)/_components/heading";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
 import { listCourses, listKssInstructiegroepenWithCourses } from "~/lib/nwd";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import Search from "../../../_components/search";
 import InstructiegroepTableClient from "./_components/instructiegroep-table";
 
@@ -60,9 +62,13 @@ async function InstructiegroepTable(props: {
   );
 }
 
-export default function Page(props: {
+export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
+  }
+
   return (
     <>
       <div className="flex flex-wrap justify-between items-end gap-4">
