@@ -226,13 +226,21 @@ Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its o
          lower(au.email),
          coalesce(pu.display_name, nullif(split_part(au.email, '@', 1), ''), 'Gebruiker'),
          au.email_confirmed_at IS NOT NULL,
-         au.created_at,
-         coalesce(au.updated_at, au.created_at)
+         coalesce(au.created_at, now()),
+         coalesce(au.updated_at, au.created_at, now())
   FROM auth.users au
   LEFT JOIN "user" pu ON pu.auth_user_id = au.id
   WHERE au.deleted_at IS NULL AND au.email IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM better_auth."user" ba
+      WHERE ba.email = lower(au.email) AND ba.id <> au.id
+    )
   ON CONFLICT (id) DO UPDATE SET email = excluded.email, updated_at = excluded.updated_at;
   ```
+
+  It skips an account whose address already belongs to another Better Auth id
+  instead of failing on the unique address; the cutover's check lists what was
+  skipped (A3).
 
   Three differences from #450's backfill:
   - **The source is `auth.users`, not `public.user`.** That keeps the id of people
@@ -240,7 +248,8 @@ Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its o
     rows, and with a new id those would be orphaned.
   - **The email is the one in `auth.users`**, lower-cased. That is the address people
     log in with.
-  - It can be run again. A second run picks up accounts and address changes made
+  - It can be run again until the cutover's final sync step, and never after it
+    (A3). A second run picks up accounts and address changes made on the old login
     since the first.
 - Why dropping the key first is safe: the old build never relied on the database to
   enforce it, and with the key gone the old build can keep creating accounts while
