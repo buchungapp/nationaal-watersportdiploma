@@ -71,7 +71,7 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
       const options = createBetterAuthOptions();
       assert.deepStrictEqual(
         options.plugins.map((plugin) => plugin.id),
-        ["email-otp", "jwt", "oauth-provider"],
+        ["email-otp", "jwt", "oauth-provider", "bearer-tokens-only"],
       );
       assert.ok("disabledPaths" in options);
       assert.ok(options.disabledPaths?.includes("/oauth2/register"));
