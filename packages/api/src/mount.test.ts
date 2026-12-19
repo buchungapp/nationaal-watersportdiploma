@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 
 import { type ApiRuntime, apiEnabled, createApiMount } from "./mount.ts";
 import { readError } from "./test-harness.ts";
@@ -95,29 +96,66 @@ test("a runtime that cannot load answers 500 in the envelope", async () => {
   assert.ok(!JSON.stringify(reports).includes("module graph broken"));
 });
 
-/** The static imports of a module, from its source. */
-async function staticImports(file: string): Promise<Array<string>> {
+/**
+ * The modules a source file names, read from its syntax tree: `static` for
+ * import and export declarations, `dynamic` for `import()` calls. A computed
+ * specifier or a `require()` call fails the test, since neither can be
+ * checked.
+ */
+async function moduleImports(
+  file: string,
+): Promise<{ static: Array<string>; dynamic: Array<string> }> {
   const source = await readFile(file, "utf8");
-  return [
-    ...source.matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s+"([^"]+)"/gms),
-  ]
-    .map((match) => match[1] ?? "")
-    .concat(
-      [...source.matchAll(/^\s*import\s+"([^"]+)"/gm)].map((m) => m[1] ?? ""),
+  const found = { static: [] as Array<string>, dynamic: [] as Array<string> };
+  const literal = (node: ts.Node | undefined, what: string) => {
+    assert.ok(
+      node !== undefined && ts.isStringLiteralLike(node),
+      `${file}: ${what} with a computed specifier`,
     );
+    return node.text;
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier !== undefined)
+        found.static.push(literal(node.moduleSpecifier, "an import"));
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      found.static.push(
+        literal(node.moduleReference.expression, "import = require"),
+      );
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require"
+    ) {
+      assert.fail(`${file} calls require`);
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      found.dynamic.push(literal(node.arguments[0], "a dynamic import"));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
+  return found;
 }
 
 test("the light mount imports only the contract's constants", async () => {
-  assert.deepEqual((await staticImports(path.join(here, "mount.ts"))).sort(), [
+  const imports = await moduleImports(path.join(here, "mount.ts"));
+  assert.deepEqual(imports.static.sort(), [
     "@nawadi/api-contract/constants",
     "node:crypto",
   ]);
+  assert.deepEqual(imports.dynamic, []);
   // The constants module imports nothing at all.
   assert.deepEqual(
-    await staticImports(
+    await moduleImports(
       path.join(repository, "packages/api-contract/src/constants.ts"),
     ),
-    [],
+    { static: [], dynamic: [] },
   );
 });
 
@@ -126,17 +164,19 @@ test("the web app's mount loads the runtime only through a dynamic import", asyn
     repository,
     "apps/web/src/app/api/v1/[[...path]]/route.ts",
   );
-  assert.deepEqual((await staticImports(route)).sort(), [
-    "@nawadi/api/mount",
-    "next/server",
-  ]);
+  assert.deepEqual(await moduleImports(route), {
+    static: ["@nawadi/api/mount", "next/server"],
+    dynamic: ["@nawadi/api"],
+  });
   const source = await readFile(route, "utf8");
-  assert.match(source, /await import\("@nawadi\/api"\)/);
   // Node.js is the default runtime; Edge would have to be asked for.
   assert.doesNotMatch(source, /^export const runtime/m);
   const fallback = path.join(
     repository,
     "apps/web/src/app/api/api-host-fallback/route.ts",
   );
-  assert.deepEqual(await staticImports(fallback), ["@nawadi/api/mount"]);
+  assert.deepEqual(await moduleImports(fallback), {
+    static: ["@nawadi/api/mount"],
+    dynamic: [],
+  });
 });

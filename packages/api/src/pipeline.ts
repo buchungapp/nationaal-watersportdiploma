@@ -5,6 +5,7 @@ import {
   SCOPE_NAMES,
   type Scope,
 } from "@nawadi/api-contract";
+import { REQUEST_ID_HEADER } from "@nawadi/api-contract/constants";
 import type { Layer } from "effect";
 import { Schema } from "effect";
 
@@ -197,7 +198,8 @@ export function createTransport(options: TransportOptions): Transport {
       } else {
         // 2. The token. Its signature is checked without a database call.
         const authorization = request.headers.get("authorization");
-        if (authorization === null || !/^Bearer \S/i.test(authorization)) {
+        // One or more spaces after the scheme (RFC 6750 §2.1, `1*SP`).
+        if (authorization === null || !/^Bearer +\S/i.test(authorization)) {
           fields.token_refusal = "missing_token";
           refuse({ code: "unauthorized" });
         }
@@ -307,7 +309,12 @@ export function createTransport(options: TransportOptions): Transport {
       headers.set(name, value);
     for (const [name, value] of Object.entries(rateLimit))
       headers.set(name, value);
-    if (cacheControl !== undefined) headers.set("Cache-Control", cacheControl);
+    if (cacheControl !== undefined) {
+      headers.set("Cache-Control", cacheControl);
+      // A shared cache serves this response to later callers, so it carries
+      // no request id: not the caller's own, and not one made for it.
+      headers.delete(REQUEST_ID_HEADER);
+    }
     const final = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,

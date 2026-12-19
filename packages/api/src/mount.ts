@@ -95,7 +95,11 @@ export function createApiMount(options: {
   readonly enabled: () => boolean;
   readonly load: () => Promise<ApiRuntime>;
   readonly defer: (task: () => Promise<void>) => void;
-  /** Called when the runtime cannot be loaded or throws; never with request data. */
+  /**
+   * Called when the runtime cannot be loaded or throws, with the request id
+   * (the caller's own when it matches `REQUEST_ID_PATTERN`) and the error
+   * class; never with other request data.
+   */
   readonly report?: (
     event: string,
     fields: Record<string, string | undefined>,
