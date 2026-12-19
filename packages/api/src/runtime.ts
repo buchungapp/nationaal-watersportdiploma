@@ -72,10 +72,10 @@ const unavailableStore = Layer.succeed(
 /**
  * Connecting is a few round trips (TCP, TLS, the ready check), each a few
  * milliseconds to a Redis in the same region; one second means it is not
- * there. A new instance waits at most this long before its first request is
- * counted in memory instead.
+ * there. A new instance waits at most this long, the ready check included,
+ * before its first request is counted in memory instead.
  */
-const REDIS_CONNECT_TIMEOUT_MS = 1000;
+export const REDIS_CONNECT_TIMEOUT_MS = 1000;
 
 /**
  * The transport owns one long-lived Redis client per process. Every command
@@ -102,6 +102,21 @@ export function createRedisClient(url: string): Redis {
   return client;
 }
 
+/** Resolves once `client` is ready, has failed to connect, or the deadline passed. */
+async function waitForReady(client: Redis): Promise<void> {
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      client.connect().catch(() => {}),
+      new Promise<void>((resolve) => {
+        deadline = setTimeout(resolve, REDIS_CONNECT_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 export async function buildTransport(
   ports: AdmissionPorts,
   configuration: ApiConfiguration,
@@ -111,9 +126,12 @@ export async function buildTransport(
       ? undefined
       : createRedisClient(configuration.redisUrl);
   // Commands are refused until the connection is ready, so the first request
-  // waits for it. When Redis cannot be reached, requests are counted in
-  // memory and the client keeps reconnecting in the background.
-  await redis?.connect().catch(() => {});
+  // waits for it, for at most `REDIS_CONNECT_TIMEOUT_MS` in all. ioredis's
+  // `connectTimeout` ends once the socket is open, and a server still
+  // loading its data answers the ready check with `loading:1` for as long as
+  // that takes. When Redis is not ready in time, requests are counted in
+  // memory and the client keeps connecting in the background.
+  if (redis !== undefined) await waitForReady(redis);
   const limiter = await createLimiter({
     primary: redis === undefined ? unavailableStore : redisStoreLayer(redis),
     log: limiterLog,
