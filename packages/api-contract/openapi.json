@@ -759,7 +759,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
                 ]
               },
               "requestId": {
@@ -814,7 +814,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
                 ]
               },
               "requestId": {
@@ -853,7 +853,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
                 ]
               },
               "requestId": {
@@ -892,7 +892,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
                 ]
               },
               "requestId": {
@@ -931,7 +931,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
                 ]
               },
               "requestId": {
@@ -970,7 +970,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
                 ]
               },
               "requestId": {
@@ -1009,7 +1009,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
                 ]
               },
               "requestId": {
@@ -1048,7 +1048,7 @@
               "docUrl": {
                 "type": "string",
                 "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
                 ]
               },
               "requestId": {

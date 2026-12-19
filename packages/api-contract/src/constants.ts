@@ -33,8 +33,11 @@ export const API_BASE_URL = `${API_ORIGIN}/v1`;
  */
 export const AUDIENCE = API_ORIGIN;
 
-/** The documentation site; its DNS already points at Vercel. */
-export const DOCS_BASE_URL = "https://docs.nationaalwatersportdiploma.nl";
+/**
+ * The documentation site. It is for developers only, hence the name: the help
+ * centre for sailors and locations lives on the main site.
+ */
+export const DOCS_BASE_URL = "https://developers.nationaalwatersportdiploma.nl";
 
 /**
  * The page with one heading per error code. Each heading's anchor is the code

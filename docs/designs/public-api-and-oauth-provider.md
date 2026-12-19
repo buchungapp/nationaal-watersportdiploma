@@ -196,7 +196,7 @@ configuration until then; the defaults are what the code uses.
 | Issuer | `https://www.nationaalwatersportdiploma.nl/api/auth` | Better Auth's default base path. Login cookies live on `www`, so the authorize endpoint must too |
 | API base | `https://api.nationaalwatersportdiploma.nl/v1` | A host rewrite to the same deployment |
 | Audience (`resource`) | `https://api.nationaalwatersportdiploma.nl` | The value apps send as `resource` |
-| Docs | `https://docs.nationaalwatersportdiploma.nl` | Already points at Vercel's DNS |
+| Docs | `https://developers.nationaalwatersportdiploma.nl` | Named for its readers: the help centre for sailors and locations is on the main site, and "docs" would read as more of the same. `docs.`, `developer.` and `dev.` on this domain redirect to it, as do `developers.`, `developer.` and `dev.` on `nwd.nl` |
 | Scopes | `certificates:read`, `certificate_holders:read` | From #505 |
 | Header | `NWD-Connection` | |
 
@@ -1104,7 +1104,7 @@ Depends on: nothing.
 **Errors.** One envelope, camelCase like the resources:
 
 ```json
-{ "error": { "code": "connection_inactive", "message": "…", "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive", "requestId": "…", "details": [{ "path": "query.limit", "message": "…" }] } }
+{ "error": { "code": "connection_inactive", "message": "…", "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive", "requestId": "…", "details": [{ "path": "query.limit", "message": "…" }] } }
 ```
 
 | Status | Code | When |
