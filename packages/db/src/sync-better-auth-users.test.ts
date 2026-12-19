@@ -298,3 +298,55 @@ test("after the sync, the check lists every account it could not carry over", ()
     // Ids only: no column holds an address.
     assert.ok(!JSON.stringify(rows).includes("@"));
   }));
+
+test("the check lists an account that was deleted or lost its address after it was copied", () =>
+  withRollback(async (client) => {
+    // The expand migration copied both; then the old login deleted one and
+    // cleared the other's address.
+    const deleted = randomUUID();
+    const cleared = randomUUID();
+    await seedAuthUser(client, {
+      id: deleted,
+      email: `gekopieerd.${deleted}@example.com`,
+    });
+    await seedAuthUser(client, {
+      id: cleared,
+      email: `gewist.${cleared}@example.com`,
+    });
+    await client.query(syncStatement);
+    await client.query(
+      `UPDATE auth.users SET deleted_at = now() WHERE id = $1`,
+      [deleted],
+    );
+    await client.query(`UPDATE auth.users SET email = NULL WHERE id = $1`, [
+      cleared,
+    ]);
+
+    // The final sync leaves both copies as they are: their addresses still
+    // log in.
+    await client.query(syncStatement);
+    assert.ok(await betterAuthUser(client, deleted));
+    assert.ok(await betterAuthUser(client, cleared));
+
+    const { rows } = await client.query<{
+      auth_user_id: string;
+      reason: string;
+      better_auth_user_id: string | null;
+      has_public_user: boolean;
+    }>(listUnsynced);
+    assert.deepStrictEqual(
+      rows
+        .filter(
+          (row) => row.auth_user_id === deleted || row.auth_user_id === cleared,
+        )
+        .sort((a, b) => a.auth_user_id.localeCompare(b.auth_user_id)),
+      [deleted, cleared].sort().map((id) => ({
+        auth_user_id: id,
+        reason: "removed_after_copy",
+        better_auth_user_id: id,
+        has_public_user: false,
+      })),
+    );
+    // Ids only: no column holds an address.
+    assert.ok(!JSON.stringify(rows).includes("@"));
+  }));

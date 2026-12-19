@@ -14,19 +14,26 @@
 --   (deleted, or no address to log in with) that still has a public."user"
 --   row. Nobody can log in to it, and the contracting migration's foreign key
 --   would refuse that row.
+-- - removed_after_copy: a Supabase account that was deleted or lost its
+--   address after it had been copied (better_auth_user_id is the copy, under
+--   the same id). The sync carries over active accounts only, so it leaves
+--   the copy as it is and the copy's address still logs in.
 SELECT au.id AS auth_user_id,
        CASE
+         WHEN copy.id IS NOT NULL THEN 'removed_after_copy'
          WHEN au.deleted_at IS NOT NULL THEN 'deleted'
          WHEN au.email IS NULL THEN 'no_address'
          ELSE 'address_taken'
        END AS reason,
-       taken.id AS better_auth_user_id,
+       coalesce(copy.id, taken.id) AS better_auth_user_id,
        EXISTS (SELECT 1 FROM "user" pu WHERE pu.auth_user_id = au.id) AS has_public_user
 FROM auth.users au
+LEFT JOIN better_auth."user" copy
+  ON copy.id = au.id AND (au.deleted_at IS NOT NULL OR au.email IS NULL)
 LEFT JOIN better_auth."user" taken
   ON taken.email = lower(au.email) AND taken.id <> au.id
 WHERE (au.deleted_at IS NULL AND au.email IS NOT NULL AND taken.id IS NOT NULL)
+   OR copy.id IS NOT NULL
    OR ((au.deleted_at IS NOT NULL OR au.email IS NULL)
-       AND NOT EXISTS (SELECT 1 FROM better_auth."user" ba WHERE ba.id = au.id)
        AND EXISTS (SELECT 1 FROM "user" pu WHERE pu.auth_user_id = au.id))
 ORDER BY reason, au.id;
