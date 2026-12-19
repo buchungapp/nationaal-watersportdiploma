@@ -137,6 +137,7 @@
     "zod-form-data": "2.0.7"
   },
   "devDependencies": {
+    "@nawadi/api": "workspace:*",
     "@nawadi/core": "workspace:*",
     "@nawadi/db": "workspace:*",
     "@nawadi/lib": "workspace:*",
