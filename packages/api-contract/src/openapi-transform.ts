@@ -122,17 +122,38 @@ const headerRef = (name: HeaderName) => ({
   $ref: `#/components/headers/${name}`,
 });
 
+const RATE_LIMIT_HEADERS = [
+  "X-RateLimit-Limit",
+  "X-RateLimit-Remaining",
+  "X-RateLimit-Reset",
+] as const;
+
+/**
+ * A rate-limit header on an error. The connection's limit is counted once
+ * the connection is found active, so an error after that carries the
+ * headers and one before it does not. 401 and 404 always come before it.
+ */
+const optionalRateLimitHeader = (
+  name: (typeof RATE_LIMIT_HEADERS)[number],
+) => ({
+  ...responseHeaders[name],
+  description: `${responseHeaders[name].description} Present when the connection was found active before the request was refused.`,
+  required: false,
+});
+
 const headersFor = (status: string, secured: boolean) => {
   const names: Array<HeaderName> = [REQUEST_ID_HEADER, "Cache-Control"];
   if (status === "401") names.push("WWW-Authenticate");
   if (status === "429") names.push("Retry-After");
+  const headers: Record<string, unknown> = Object.fromEntries(
+    names.map((name) => [name, headerRef(name)]),
+  );
   if (secured && status === "200")
-    names.push(
-      "X-RateLimit-Limit",
-      "X-RateLimit-Remaining",
-      "X-RateLimit-Reset",
-    );
-  return Object.fromEntries(names.map((name) => [name, headerRef(name)]));
+    for (const name of RATE_LIMIT_HEADERS) headers[name] = headerRef(name);
+  else if (secured && status !== "401" && status !== "404")
+    for (const name of RATE_LIMIT_HEADERS)
+      headers[name] = optionalRateLimitHeader(name);
+  return headers;
 };
 
 const methods = ["get", "put", "post", "delete", "patch"] as const;

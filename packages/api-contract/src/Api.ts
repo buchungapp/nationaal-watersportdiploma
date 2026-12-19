@@ -67,7 +67,7 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
         OpenApi.annotations({
           summary: "Get the connection",
           description:
-            "Returns the connection named in NWD-Connection: the location it stands for, the scopes granted and when it was made. Needs no scope beyond a live connection.",
+            "Returns the connection named in NWD-Connection: the location it stands for, the scopes in effect for this connection (those the school approved that the token and the app also carry) and when it was made. Needs no scope beyond a live connection.",
         }),
       ),
   )
@@ -107,7 +107,7 @@ export class NwdApi extends HttpApi.make("nwd-api-v1")
       title: "Nationaal Watersportdiploma API",
       version: "1.0.0",
       description:
-        "Read the certificates a location issued, on behalf of a location that connected your app. Every request carries an access token from the client credentials grant and names the connection in the NWD-Connection header.",
+        "Read the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header.",
       servers: [{ url: API_ORIGIN }],
       transform: transformOpenApi,
     }),

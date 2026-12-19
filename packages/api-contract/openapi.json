@@ -3,7 +3,7 @@
   "info": {
     "title": "Nationaal Watersportdiploma API",
     "version": "1.0.0",
-    "description": "Read the certificates a location issued, on behalf of a location that connected your app. Every request carries an access token from the client credentials grant and names the connection in the NWD-Connection header."
+    "description": "Read the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header."
   },
   "paths": {
     "/v1/certificates": {
@@ -114,6 +114,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -160,6 +184,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -199,6 +247,30 @@
               },
               "Retry-After": {
                 "$ref": "#/components/headers/Retry-After"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -217,6 +289,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -235,6 +331,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           }
@@ -306,6 +426,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -352,6 +496,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -391,6 +559,30 @@
               },
               "Retry-After": {
                 "$ref": "#/components/headers/Retry-After"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -409,6 +601,30 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           },
@@ -427,11 +643,35 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           }
         },
-        "description": "Returns the connection named in NWD-Connection: the location it stands for, the scopes granted and when it was made. Needs no scope beyond a live connection.",
+        "description": "Returns the connection named in NWD-Connection: the location it stands for, the scopes in effect for this connection (those the school approved that the token and the app also carry) and when it was made. Needs no scope beyond a live connection.",
         "summary": "Get the connection"
       }
     },
@@ -853,7 +1093,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Scope"
-            }
+            },
+            "allOf": [
+              {
+                "description": "The scopes in effect for this connection: those the school approved that the token and the app also carry."
+              }
+            ]
           },
           "connectedAt": {
             "$ref": "#/components/schemas/Timestamp"

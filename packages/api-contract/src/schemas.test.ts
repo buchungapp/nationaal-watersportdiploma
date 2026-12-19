@@ -54,7 +54,17 @@ test("normalizeInstant keeps microseconds and converts offsets to UTC", () => {
     normalizeInstant("2026-01-01T00:30:00+01:00"),
     "2025-12-31T23:30:00.000000Z",
   );
+  // The first century is not read as the twentieth.
+  assert.equal(
+    normalizeInstant("0050-06-01T00:00:00Z"),
+    "0050-06-01T00:00:00.000000Z",
+  );
+  assert.equal(
+    normalizeInstant("0001-01-01T00:00:00Z"),
+    "0001-01-01T00:00:00.000000Z",
+  );
   for (const bad of [
+    "0000-12-31T23:59:59Z",
     "2026-05-01",
     "2026-05-01T09:30:00",
     "2026-05-01T09:30Z",
