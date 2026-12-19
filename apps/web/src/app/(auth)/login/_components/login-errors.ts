@@ -8,6 +8,9 @@ const TOO_MANY_REQUESTS =
 export const SOMETHING_WENT_WRONG =
   "Er is iets misgegaan. Probeer het opnieuw.";
 const REQUEST_NEW_CODE = "Er is iets misgegaan. Vraag een nieuwe pincode aan.";
+/** No answer from the server at all, for instance without a connection. */
+export const REQUEST_FAILED =
+  "Er is iets misgegaan. Controleer je internetverbinding en probeer het opnieuw.";
 
 /** For requesting a code. */
 export function loginErrorMessage(error: AuthClientError) {

@@ -92,7 +92,7 @@ describe("ResendCode", () => {
     });
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Er is iets misgegaan. Probeer het opnieuw.",
+      "Er is iets misgegaan. Controleer je internetverbinding en probeer het opnieuw.",
     );
     expect(button).toBeEnabled();
   });
