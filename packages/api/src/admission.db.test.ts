@@ -42,7 +42,7 @@ import { Schema } from "effect";
 import { admissionPorts, providerPorts } from "./admission.ts";
 import { coreBridgeLayer } from "./core-bridge.ts";
 import { refusingPorts } from "./ports.ts";
-import { seedCertificates } from "./test-database.ts";
+import { seedCertificates, testDatabaseUri } from "./test-database.ts";
 import {
   BOTH_SCOPES,
   createHarness,
@@ -531,9 +531,7 @@ test(
   "a key read that does not finish answers 503, not 500",
   { timeout: 30_000 },
   async () => {
-    const pgUri =
-      process.env.PGURI ??
-      "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+    const pgUri = await testDatabaseUri();
     // Another connection holds the key table, so reading the keys waits
     // until the library gives up after five seconds.
     const holder = createDatabase({ connectionString: pgUri, max: 1 });
