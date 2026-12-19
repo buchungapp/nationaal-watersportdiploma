@@ -7,9 +7,11 @@ import {
   API_ERRORS,
   API_ORIGIN,
   AUDIENCE,
+  AUTHORIZATION_CODE_LIFETIME_SECONDS,
   CertificatePage,
   CertificateWithHolder,
   CertificateWithoutHolder,
+  CONNECT_REQUEST_LIFETIME_SECONDS,
   CONNECTION_HEADER,
   Connection,
   CURSOR_MAX_LENGTH,
@@ -239,6 +241,22 @@ test("the token lifetime in the guides is the contract's", () => {
   );
   assert.equal(stated, ACCESS_TOKEN_LIFETIME_SECONDS);
   // Every `expires_in` in a JSON example is checked in checkTokenResponse.
+});
+
+test("the lifetimes of a connect request and a code in the guides are the contract's", () => {
+  const connect = pageAt("/docs/api/connect");
+  const [request] = numbersIn(
+    connect.prose,
+    /The request is valid for (\d+) minutes from the moment your app sends the administrator to NWD/,
+    connect.url,
+  );
+  assert.equal(request, CONNECT_REQUEST_LIFETIME_SECONDS / 60);
+  const [code] = numbersIn(
+    connect.prose,
+    /A code is valid for (\d+) minutes and works once/,
+    connect.url,
+  );
+  assert.equal(code, AUTHORIZATION_CODE_LIFETIME_SECONDS / 60);
 });
 
 test("the rate limits in the guides are the contract's", () => {

@@ -12,15 +12,15 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import {
   ACCESS_TOKEN_LIFETIME_SECONDS,
   AUDIENCE,
+  AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  CONNECT_PAGE_PATH_MAX_LENGTH,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "@nawadi/api-contract";
 import { schema as s } from "@nawadi/db";
 import { APIError } from "better-auth/api";
-import type { BetterAuthOptions } from "better-auth/minimal";
 import { jwt } from "better-auth/plugins/jwt";
 
-import { errorLogFields } from "../utils/error.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
 /** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
@@ -133,17 +133,57 @@ const DISABLED_PATHS = [
 ];
 
 /**
- * Discovery entries for endpoints that `DISABLED_PATHS` closes. The library
- * always lists them, so `metadata.ts` removes them.
+ * Discovery entries for what we do not offer. The library always lists them
+ * and has no option to leave them out, so `metadata.ts` removes them. An
+ * OAuth library that reads the document may otherwise pick one of them.
  */
 export const UNSERVED_METADATA_KEYS = [
+  // Endpoints that `DISABLED_PATHS` closes.
   "introspection_endpoint",
   "introspection_endpoint_auth_methods_supported",
   "introspection_endpoint_auth_signing_alg_values_supported",
   "revocation_endpoint",
   "revocation_endpoint_auth_methods_supported",
   "revocation_endpoint_auth_signing_alg_values_supported",
+  // Signing algorithms for client assertions (`private_key_jwt`). Every
+  // client authenticates with HTTP Basic, and RFC 8414 §2 asks for this
+  // entry only when a JWT-based method is listed.
+  "token_endpoint_auth_signing_alg_values_supported",
+  // DPoP (RFC 9449). The API takes bearer tokens only, and the token
+  // endpoint ignores a proof on the client credentials grant (see the
+  // `bearer-tokens-only` plugin).
+  "dpop_signing_alg_values_supported",
+  // OpenID Connect logout. No OpenID Connect surface exists until "Log in
+  // with NWD" (see `DISABLED_PATHS`).
+  "backchannel_logout_supported",
+  "backchannel_logout_session_supported",
+  "frontchannel_logout_supported",
+  "frontchannel_logout_session_supported",
 ] as const;
+
+/**
+ * The one client authentication method every client is registered for, and
+ * the only one discovery lists (`advertisedMetadata`). A secret sent as form
+ * parameters (`client_secret_post`) is refused.
+ */
+export const CLIENT_AUTH_METHOD = "client_secret_basic";
+
+/**
+ * Rate limits of the provider's two open endpoints, per IP address, in the
+ * auth instance's limiter (`runtime.ts`). Both are the plugin's defaults,
+ * stated here so an upgrade cannot change them unnoticed.
+ *
+ * The token endpoint: 20 requests a minute. A partner's server needs one
+ * token an hour plus one exchange per school that connects; guessing a
+ * client secret needs many orders of magnitude more.
+ */
+const TOKEN_RATE_LIMIT = { window: 60, max: 20 };
+/**
+ * The authorize endpoint: 30 requests a minute. One per connect attempt from
+ * an administrator's browser, so a school's network with several
+ * administrators connecting at once stays well below it.
+ */
+const AUTHORIZE_RATE_LIMIT = { window: 60, max: 30 };
 
 /** The adapter models of the jwt() and oauth-provider plugins. */
 const oauthProviderSchema = {
@@ -197,42 +237,6 @@ function isStaff(
   );
 }
 
-/**
- * A database error's message carries the failed SQL and its bind values
- * (Drizzle: `Failed query: ...` then `params: ...`), and with the provider on
- * those include client secrets, authorization codes and session tokens.
- */
-const FAILED_QUERY = "Failed query";
-
-/**
- * Better Auth's log lines with the provider on. An error argument is logged
- * by class and code only, never its message. The line itself is the
- * library's own text, except when it is a database error's message (the
- * router used to log those as the line), which is withheld.
- */
-export const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
-  log(level, message, ...args) {
-    const text =
-      typeof message !== "string"
-        ? JSON.stringify(errorLogFields(message))
-        : message.includes(FAILED_QUERY)
-          ? "database error (message withheld)"
-          : message;
-    const line = `[Better Auth] ${text}`;
-    const details = args.map((arg) =>
-      arg instanceof Error ? errorLogFields(arg) : typeof arg,
-    );
-    const write =
-      level === "error"
-        ? console.error
-        : level === "warn"
-          ? console.warn
-          : console.info;
-    if (details.length > 0) write(line, { args: details });
-    else write(line);
-  },
-};
-
 /** Whether an authorization request asks for a new sign-in. */
 export function requiresNewSignIn(query: {
   prompt?: string;
@@ -242,6 +246,40 @@ export function requiresNewSignIn(query: {
   return (
     prompts.has("login") || prompts.has("create") || query.max_age !== undefined
   );
+}
+
+/**
+ * The longest the connect page's address can be for an authorization
+ * request: `/koppelen?` and the signed query the provider builds from it.
+ * The provider signs every request parameter and adds `exp` (Unix seconds),
+ * `ba_iat` (milliseconds), `ba_pl` (the session id, on the consent step), one
+ * `ba_param` per parameter name and `sig` (checked against
+ * @better-auth/oauth-provider 1.8.0-beta.11, `signParams`). The added values
+ * are counted at the longest they can be; the flow test checks the bound
+ * against the addresses the provider actually sends.
+ */
+export function connectPagePathLength(query: Record<string, unknown>): number {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value == null) continue;
+    for (const item of Array.isArray(value) ? value : [value])
+      params.append(
+        key,
+        key === "claims" && typeof item === "object"
+          ? JSON.stringify(item)
+          : String(item),
+      );
+  }
+  // Ten and thirteen digits last until the year 2286.
+  params.set("exp", "9".repeat(10));
+  params.set("ba_iat", "9".repeat(13));
+  // A session id is a uuid (`generateId: "uuid"` in runtime.ts).
+  params.set("ba_pl", "0".repeat(36));
+  for (const name of new Set([...params.keys(), "ba_param"]))
+    params.append("ba_param", name);
+  // HMAC-SHA-256 in base64 is 44 characters, at most three each once encoded.
+  params.set("sig", "/".repeat(44));
+  return `${CONNECT_PAGE}?${params}`.length;
 }
 
 function createOAuthProviderPlugins() {
@@ -257,6 +295,12 @@ function createOAuthProviderPlugins() {
     oauthProvider({
       scopes: [...OAUTH_SCOPES],
       grantTypes: ["authorization_code", "client_credentials"],
+      // Discovery lists only HTTP Basic. Without this it lists every method
+      // the library supports, `client_secret_post` and `private_key_jwt`
+      // included, and the token endpoint refuses those for our clients.
+      advertisedMetadata: {
+        token_endpoint_auth_methods_supported: [CLIENT_AUTH_METHOD],
+      },
       loginPage: CONNECT_PAGE,
       consentPage: CONNECT_PAGE,
       postLogin: {
@@ -297,12 +341,27 @@ function createOAuthProviderPlugins() {
       // login: it shows a signed-in admin the approval screen, and after
       // approving the library would send them to log in again, round and
       // round. Runs before the user is sent anywhere.
-      beforeAuthorization: ({ query }) => {
+      //
+      // A request whose connect page address would be longer than
+      // `CONNECT_PAGE_PATH_MAX_LENGTH` is refused with `invalid_request`
+      // (RFC 6749 §4.1.2.1), so every request that reaches the connect page
+      // can be approved, also after the detour through the login. `ctx.query`
+      // still holds any client credentials the request carried, which the
+      // provider signs along.
+      beforeAuthorization: ({ query, ctx }) => {
         if (requiresNewSignIn(query)) {
           throw new APIError("BAD_REQUEST", {
             error: "login_required",
             error_description:
               "a new sign-in cannot be required: send the request without prompt=login, prompt=create or max_age",
+          });
+        }
+        const signed = { ...(ctx.query as object | undefined), ...query };
+        if (connectPagePathLength(signed) > CONNECT_PAGE_PATH_MAX_LENGTH) {
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_request",
+            error_description:
+              "the authorization request is too long: shorten state or the other parameters",
           });
         }
       },
@@ -317,6 +376,14 @@ function createOAuthProviderPlugins() {
       ],
       accessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
       m2mAccessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
+      // The lifetime of an authorization code and, in this plugin, also of
+      // the signed connect request (CONNECT_REQUEST_LIFETIME_SECONDS in the
+      // contract, which is this value).
+      codeExpiresIn: AUTHORIZATION_CODE_LIFETIME_SECONDS,
+      rateLimit: {
+        token: TOKEN_RATE_LIMIT,
+        authorize: AUTHORIZE_RATE_LIMIT,
+      },
       // Exact https redirect addresses; http://localhost outside production
       // only, for a partner's development setup.
       allowInsecureRedirectUri: (url) =>
@@ -372,7 +439,7 @@ function createOAuthProviderPlugins() {
 
 /**
  * What `runtime.ts` adds to the Better Auth options: nothing with the switch
- * off, the plugins, their tables and the hardening below with it on.
+ * off, the plugins, their tables and the closed paths with it on.
  */
 export function oauthProviderSettings() {
   if (!isOAuthProviderEnabled()) {
@@ -386,7 +453,6 @@ export function oauthProviderSettings() {
     schema: oauthProviderSchema,
     options: {
       disabledPaths: DISABLED_PATHS,
-      logger: redactingLogger,
     },
     plugins: createOAuthProviderPlugins(),
   };

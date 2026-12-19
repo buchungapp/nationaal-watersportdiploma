@@ -49,13 +49,64 @@ describe("withoutSensitiveQuery", () => {
     );
   });
 
-  it("keeps other addresses and strings as they are", () => {
+  it.each([
+    [
+      "the login code page (email address, signed request)",
+      `https://www.example.nl/login/code?${new URLSearchParams({ email: "jan@example.com", next: `/koppelen?${SIGNED_QUERY}` })}`,
+      "https://www.example.nl/login/code",
+    ],
+    [
+      "the authorize endpoint",
+      `https://www.example.nl/api/auth/oauth2/authorize?${SIGNED_QUERY}`,
+      "https://www.example.nl/api/auth/oauth2/authorize",
+    ],
+    [
+      "the certificate PDF link",
+      "/api/export/certificate/pdf/0b0e6b5e-7f6a-4c43-9d3e-1f9f4c1d2a3b?handle=1234567890&issuedDate=2024-06-01",
+      "/api/export/certificate/pdf/0b0e6b5e-7f6a-4c43-9d3e-1f9f4c1d2a3b",
+    ],
+    [
+      "an API page with a paging cursor",
+      "https://api.example.nl/v1/certificates?cursor=opaque-cursor&limit=100",
+      "https://api.example.nl/v1/certificates",
+    ],
+    [
+      "a dashboard search",
+      "/locatie/zeilschool/cursisten?query=Jan%20Jansen",
+      "/locatie/zeilschool/cursisten",
+    ],
+    [
+      "another site",
+      "https://www.google.com/search?q=jan+jansen+zeilen",
+      "https://www.google.com/search",
+    ],
+  ])("removes the query of %s", (_, value, expected) => {
+    expect(withoutSensitiveQuery(value)).toBe(expected);
+  });
+
+  it("keeps campaign parameters on every page, and nothing else", () => {
+    expect(
+      withoutSensitiveQuery(
+        "https://www.example.nl/?utm_source=nieuwsbrief&email=jan%40example.com&utm_campaign=voorjaar#top",
+      ),
+    ).toBe(
+      "https://www.example.nl/?utm_source=nieuwsbrief&utm_campaign=voorjaar",
+    );
+  });
+
+  it("keeps the query of the public pages that may keep it", () => {
     for (const value of [
-      "https://www.example.nl/locatie/zeilschool?tab=cursisten",
+      "https://www.example.nl/actueel?filter=nieuws&filter=zeilen",
+      "/diplomalijn/instructeur/eigenvaardigheid?discipline=zwaardboot",
+    ]) {
+      expect(withoutSensitiveQuery(value)).toBe(value);
+    }
+  });
+
+  it("keeps strings that are not addresses, and addresses without a query", () => {
+    for (const value of [
       "https://www.example.nl/koppelen",
-      "https://www.example.nl/koppelen-uitleg?x=1",
-      "https://www.example.nl/diplomalijn?x=1",
-      "https://www.example.nl/inloggen?next=/",
+      "/locatie/zeilschool",
       "$direct",
       "koppelen?state=1",
       "",
@@ -161,13 +212,49 @@ describe("scrubAnalyticsEvent", () => {
                 name: "https://www.example.nl/koppelen",
                 initiatorType: "fetch",
               },
-              { name: "https://www.example.nl/api/x?y=1" },
+              { name: "https://www.example.nl/api/x" },
             ],
           },
         },
       },
       { type: 5, data: { href: "https://www.example.nl/login" } },
     ]);
+  });
+
+  it("scrubs link addresses deep in a replay DOM snapshot", () => {
+    // A link 100 levels down the page, as rrweb serializes it.
+    let node: Record<string, unknown> = {
+      type: 2,
+      tagName: "a",
+      attributes: { href: `/login?${SIGNED_QUERY}` },
+      childNodes: [],
+    };
+    for (let level = 0; level < 100; level++) {
+      node = { type: 2, tagName: "div", attributes: {}, childNodes: [node] };
+    }
+    const event = {
+      event: "$snapshot",
+      properties: { $snapshot_data: [{ type: 2, data: { node } }] },
+    };
+
+    const scrubbed = JSON.stringify(scrubAnalyticsEvent(event));
+    expect(scrubbed).toContain('"href":"/login"');
+    expect(scrubbed).not.toContain("sig=");
+  });
+
+  it("scrubs link addresses in autocapture's $elements_chain", () => {
+    const href = `/api/export/certificate/pdf/abc?handle=1234567890&issuedDate=2024-06-01`;
+    const chain = `a.btn:attr__class="btn"attr__href="${href}"href="${href}"nth-child="1"nth-of-type="1"text="Download \\"PDF\\""`;
+    const event = {
+      event: "$autocapture",
+      properties: {
+        $elements_chain: `${chain};div:nth-child="2"nth-of-type="1"`,
+      },
+    };
+
+    expect(scrubAnalyticsEvent(event).properties.$elements_chain).toBe(
+      'a.btn:attr__class="btn"attr__href="/api/export/certificate/pdf/abc"href="/api/export/certificate/pdf/abc"nth-child="1"nth-of-type="1"text="Download \\"PDF\\"";div:nth-child="2"nth-of-type="1"',
+    );
   });
 
   it("returns an event without such addresses unchanged", () => {

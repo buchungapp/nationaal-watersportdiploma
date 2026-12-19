@@ -41,10 +41,10 @@ export class ConnectRequestError extends Error {
 
 /**
  * The request behind a signed query from the authorize endpoint, or null when
- * the signature does not verify, it has expired (the library's default is 10
- * minutes), or its app is unknown, deleted or suspended, or asks for more than
- * its ceiling. The client id and scopes always come from here, never from
- * form fields.
+ * the signature does not verify, it has expired (after
+ * `CONNECT_REQUEST_LIFETIME_SECONDS`), or its app is unknown, deleted or
+ * suspended, or asks for more than its ceiling. The client id and scopes
+ * always come from here, never from form fields.
  */
 export async function readConnectRequest(oauthQuery: string) {
   requireOAuthProvider();

@@ -47,6 +47,9 @@ When the request is wrong, the browser does not reach the approval screen:
 | --- | --- |
 | No code challenge, or `code_challenge_method=plain` | The browser returns to your redirect address with `error=invalid_request`. |
 | A scope that does not exist, or that NWD did not approve for your app | The browser returns to your redirect address with `error=invalid_scope`. |
+| `prompt=login`, `prompt=create` or `max_age`, which ask for a new sign-in | The browser returns to your redirect address with `error=login_required`. NWD cannot force a new sign-in: send the request without them. |
+| `prompt=none` | The browser returns to your redirect address with `error=login_required` when the administrator is not logged in to the NWD website, and with `error=interaction_required` when they are. An administrator always approves on the NWD website, so `prompt=none` never gives a code. |
+| A request so long that the address of the approval page would pass 4,096 characters, in practice a very long `state` | The browser returns to your redirect address with `error=invalid_request`. Keep `state` short. |
 | An unknown `client_id`, or a `redirect_uri` that is not registered for your app, character for character | NWD shows an error page. The browser does not return to your app. |
 
 ## 2. The administrator approves

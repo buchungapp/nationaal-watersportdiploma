@@ -54,6 +54,6 @@ You then receive a client id and a client secret. Keep the secret on your server
 | `resource` in token requests | `https://api.nationaalwatersportdiploma.nl` |
 | OpenAPI document | [`/openapi.json`](/openapi.json) on this site, and `https://api.nationaalwatersportdiploma.nl/v1/openapi.json` |
 
-The authorization server metadata (RFC 8414) is a JSON document with the issuer and the endpoints, under the names in brackets above. If your OAuth library reads it, give it the issuer. The metadata also lists methods and endpoints these guides do not use, such as client authentication methods other than HTTP Basic: use only what the guides describe.
+The authorization server metadata (RFC 8414) is a JSON document with the issuer and the endpoints, under the names in brackets above. If your OAuth library reads it, give it the issuer. Besides those, it lists only what these guides describe: the authorization code and client credentials grants, PKCE with `S256`, HTTP Basic as the only client authentication method, and the scopes. It also lists `jwks_uri`, the keys that sign access tokens; your app does not need them, because the token is opaque to your app. There is no introspection, revocation or registration endpoint.
 
 The [reference](/docs/api/reference) describes every operation, parameter and response.

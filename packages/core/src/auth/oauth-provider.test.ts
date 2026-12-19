@@ -4,8 +4,8 @@ import test, { mock } from "node:test";
 import { DrizzleQueryError } from "drizzle-orm";
 import { withTestTransaction } from "../contexts/index.ts";
 import * as Api from "../models/api/index.ts";
+import { redactingLogger } from "./logger.ts";
 import { authServerMetadataResponse } from "./metadata.ts";
-import { redactingLogger } from "./oauth-provider.ts";
 import { createBetterAuthOptions, getBetterAuth } from "./runtime.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
@@ -41,9 +41,32 @@ test("with OAUTH_PROVIDER_ENABLED unset, Better Auth is the login-only instance"
       ["email-otp", "otp-cooldown"],
     );
     assert.strictEqual("disabledPaths" in options, false);
-    assert.strictEqual("logger" in options, false);
+    // The redacting logger is not part of the provider's hardening: the
+    // login writes session tokens and login codes too.
+    assert.strictEqual(options.logger, redactingLogger);
 
     const auth = getBetterAuth();
+    // What the library logs through its context goes through that logger.
+    const secret = "session-token-value-0123456789";
+    const lines: unknown[][] = [];
+    const spy = mock.method(console, "error", (...args: unknown[]) => {
+      lines.push(args);
+    });
+    try {
+      (await auth.$context).logger.error(
+        `Failed query: update "better_auth"."session" set "token" = $1\nparams: ${secret}`,
+        new DrizzleQueryError("update", [secret], new Error(secret)),
+      );
+    } finally {
+      spy.mock.restore();
+    }
+    assert.deepStrictEqual(lines, [
+      [
+        "[Better Auth] database error (message withheld)",
+        { args: [{ error: "DrizzleQueryError" }] },
+      ],
+    ]);
+
     assert.strictEqual("oauth2Continue" in auth.api, false);
     assert.strictEqual("adminCreateOAuthClient" in auth.api, false);
     for (const [method, path] of providerPaths) {
@@ -90,7 +113,7 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
       );
       assert.ok("disabledPaths" in options);
       assert.ok(options.disabledPaths?.includes("/oauth2/register"));
-      assert.ok("logger" in options);
+      assert.strictEqual(options.logger, redactingLogger);
 
       const auth = getBetterAuth();
       assert.strictEqual(typeof auth.api.oauth2Continue, "function");
@@ -169,44 +192,4 @@ test("staff and impersonation checks", () => {
     false,
   );
   assert.strictEqual(isImpersonating(new Headers()), false);
-});
-
-test("the provider's logger never writes a database error's message or values", () => {
-  const secret = "client-secret-value-0123456789";
-  const failed = new DrizzleQueryError(
-    'update "better_auth"."oauth_client" set "client_secret" = $1',
-    [secret],
-    Object.assign(new Error(`violates check: ${secret}`), { code: "23514" }),
-  );
-  const lines: unknown[][] = [];
-  const record = (...args: unknown[]) => {
-    lines.push(args);
-  };
-  const spies = [
-    mock.method(console, "error", record),
-    mock.method(console, "warn", record),
-    mock.method(console, "info", record),
-  ];
-  try {
-    // The router used to log a failed query's message as the line itself.
-    redactingLogger.log?.("error", failed.message);
-    redactingLogger.log?.("error", "Failed to update the client", failed);
-    redactingLogger.log?.("warn", failed as unknown as string);
-    redactingLogger.log?.("error", "Invalid redirect URL: https://x.example");
-  } finally {
-    for (const spy of spies) spy.mock.restore();
-  }
-
-  const written = JSON.stringify(lines);
-  assert.ok(!written.includes(secret), written);
-  assert.ok(!written.includes("client_secret"), written);
-  assert.deepStrictEqual(lines, [
-    ["[Better Auth] database error (message withheld)"],
-    [
-      "[Better Auth] Failed to update the client",
-      { args: [{ error: "DrizzleQueryError", code: "23514" }] },
-    ],
-    ['[Better Auth] {"error":"DrizzleQueryError","code":"23514"}'],
-    ["[Better Auth] Invalid redirect URL: https://x.example"],
-  ]);
 });

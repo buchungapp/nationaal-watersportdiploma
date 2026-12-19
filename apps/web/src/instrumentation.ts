@@ -75,8 +75,8 @@ export const onRequestError: Instrumentation.onRequestError = async (
   const errorContext = buildErrorContextProps(err);
   const routeProps = extractRouteProps(request.path);
 
-  // Some pages' query string stays out of analytics, also in the path and
-  // the referer header (lib/analytics-url.ts).
+  // Query strings stay out of analytics except where lib/analytics-url.ts
+  // allows them, also in the path and the referer header.
   posthog.captureException(
     err,
     distinctId || undefined,

@@ -1,3 +1,4 @@
+import { CONNECT_REQUEST_LIFETIME_SECONDS } from "@nawadi/api-contract";
 import { Api, Auth } from "@nawadi/core";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -59,7 +60,8 @@ function InvalidRequest() {
     <Shell title="Deze koppeling is niet meer geldig">
       <Paragraph>
         De link waarmee je hier kwam is verlopen of niet compleet. Een aanvraag
-        om te koppelen is 10 minuten geldig.
+        om te koppelen is {CONNECT_REQUEST_LIFETIME_SECONDS / 60} minuten
+        geldig.
       </Paragraph>
       <Paragraph>
         Ga terug naar de app waar je vandaan kwam en start het koppelen daar
