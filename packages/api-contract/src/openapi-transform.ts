@@ -80,7 +80,7 @@ const queryParameters: Record<
 export const responseHeaders = {
   [REQUEST_ID_HEADER]: {
     description:
-      "The caller's X-Request-Id if it is 1 to 128 characters of [A-Za-z0-9_.-], otherwise a new UUID.",
+      "The caller's X-Request-Id if it is 1 to 128 characters of [A-Za-z0-9_.-], otherwise a new UUID. Not on the OpenAPI document, which a shared cache serves to every caller.",
     required: true,
     schema: { type: "string" },
   },
@@ -142,7 +142,11 @@ const optionalRateLimitHeader = (
 });
 
 const headersFor = (status: string, secured: boolean) => {
-  const names: Array<HeaderName> = [REQUEST_ID_HEADER, "Cache-Control"];
+  // The public document may be cached, so it carries no request id.
+  const names: Array<HeaderName> =
+    !secured && status === "200"
+      ? ["Cache-Control"]
+      : [REQUEST_ID_HEADER, "Cache-Control"];
   if (status === "401") names.push("WWW-Authenticate");
   if (status === "429") names.push("Retry-After");
   const headers: Record<string, unknown> = Object.fromEntries(

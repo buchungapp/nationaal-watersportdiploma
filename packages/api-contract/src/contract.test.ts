@@ -176,6 +176,15 @@ test("responses document the request id, cache and limit headers", () => {
     "500",
     "503",
   ]);
+  // The public document may be cached, so its 200 carries no request id.
+  const document = getOperation(spec, "/v1/openapi.json").responses;
+  assert.deepEqual(Object.keys(document[200]?.headers ?? {}), [
+    "Cache-Control",
+  ]);
+  assert.deepEqual(Object.keys(document[500]?.headers ?? {}).sort(), [
+    "Cache-Control",
+    "X-Request-Id",
+  ]);
 });
 
 test("every endpoint behind the bearer carries a scope requirement", () => {

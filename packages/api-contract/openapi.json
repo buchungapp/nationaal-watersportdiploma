@@ -693,9 +693,6 @@
               }
             },
             "headers": {
-              "X-Request-Id": {
-                "$ref": "#/components/headers/X-Request-Id"
-              },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
               }
@@ -1485,7 +1482,7 @@
     },
     "headers": {
       "X-Request-Id": {
-        "description": "The caller's X-Request-Id if it is 1 to 128 characters of [A-Za-z0-9_.-], otherwise a new UUID.",
+        "description": "The caller's X-Request-Id if it is 1 to 128 characters of [A-Za-z0-9_.-], otherwise a new UUID. Not on the OpenAPI document, which a shared cache serves to every caller.",
         "required": true,
         "schema": {
           "type": "string"
