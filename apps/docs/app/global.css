@@ -1,0 +1,25 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/*
+ * NWD blue as the accent. Contrast of link text (WCAG 2.x) against the
+ * neutral theme's page background:
+ * - light: #0047ab on hsl(0 0% 96%) = #f5f5f5 is 7.7:1
+ * - dark:  #66a3ff on hsl(0 0% 7.04%) = #121212 is 7.4:1
+ * Both clear the 4.5:1 minimum for normal text. The dark variant keeps the
+ * hue of #0047ab and raises the lightness.
+ */
+:root {
+  --color-fd-primary: #0047ab;
+  --color-fd-primary-foreground: #fafafa;
+}
+
+.dark {
+  --color-fd-primary: #66a3ff;
+  --color-fd-primary-foreground: #171717;
+}
+
+.prose {
+  --tw-prose-links: var(--color-fd-primary);
+}
