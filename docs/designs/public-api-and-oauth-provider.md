@@ -1333,9 +1333,11 @@ The safe order:
    If it still answers 500, a key was created with the old secret after step 2:
    run the `UPDATE` again.
 
-Checked on a lane database: with the old key expired, a new token is issued and
-both the old and the new token verify. Other effects of a new secret: every login
-session ends, and login codes and connect requests in flight stop working. Partner
+No automated test covers this order. Rehearse it on a copy of the database before
+the first rotation in production: with the old key expired, a new token must be
+issued and both the old and the new token must verify. Other effects of a new
+secret: every login session ends, and login codes and connect requests in flight
+stop working. Partner
 client secrets are hashed without it and are not affected. The library's versioned
 `BETTER_AUTH_SECRETS` is not used: `/koppelen` verifies the signed query with
 `BETTER_AUTH_SECRET` directly (`getAuthSecret`), so setting `BETTER_AUTH_SECRETS`
