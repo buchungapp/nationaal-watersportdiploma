@@ -149,8 +149,9 @@ export const UNSERVED_METADATA_KEYS = [
   // client authenticates with HTTP Basic, and RFC 8414 §2 asks for this
   // entry only when a JWT-based method is listed.
   "token_endpoint_auth_signing_alg_values_supported",
-  // DPoP (RFC 9449). The API accepts bearer tokens only and does not check a
-  // DPoP binding. cspell:ignore dpop
+  // DPoP (RFC 9449). The API takes bearer tokens only, and the token
+  // endpoint ignores a proof on the client credentials grant (see the
+  // `bearer-tokens-only` plugin). cspell:ignore dpop
   "dpop_signing_alg_values_supported",
   // OpenID Connect logout. No OpenID Connect surface exists until "Log in
   // with NWD" (see `DISABLED_PATHS`).
