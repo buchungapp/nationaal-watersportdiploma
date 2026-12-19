@@ -220,15 +220,32 @@ test("a Redis that never becomes ready holds the transport back for the connect 
     touchConnection: async () => {},
   };
   const started = performance.now();
-  const transport = await buildTransport(ports, {
+  const building = buildTransport(ports, {
     redisUrl: `redis://127.0.0.1:${port}`,
     anyHost: false,
   });
+  let transport: Awaited<typeof building> | undefined;
   try {
+    // The test's own deadline, so that a transport that waits for Redis
+    // without a bound fails here instead of hanging the run. 500 ms is the
+    // margin the assertion below allows. The signal's timer does not keep
+    // the process alive.
+    const giveUp = AbortSignal.timeout(REDIS_CONNECT_TIMEOUT_MS + 500);
+    transport = await Promise.race([
+      building,
+      new Promise<undefined>((resolve) => {
+        giveUp.addEventListener("abort", () => resolve(undefined));
+      }),
+    ]);
     const waited = performance.now() - started;
+    assert.ok(
+      transport,
+      `the transport was still waiting for Redis after ${waited} ms`,
+    );
     assert.ok(waited < REDIS_CONNECT_TIMEOUT_MS + 500, `waited ${waited} ms`);
+    const built = transport;
     const request = (path: string, headers: Record<string, string> = {}) =>
-      transport.handleRequest(
+      built.handleRequest(
         new Request(`https://${API_HOST}${path}`, {
           headers: { host: API_HOST, ...headers },
         }),
@@ -243,7 +260,9 @@ test("a Redis that never becomes ready holds the transport back for the connect 
     assert.ok(counted.headers.get("X-RateLimit-Remaining"));
     assert.equal(redis.counted.length, 0);
   } finally {
-    await transport.dispose();
+    // Stopping the server ends a connect still in progress, so a transport
+    // that was still waiting is built now and disposed of as well.
     await redis.stop();
+    await (transport ?? (await building.catch(() => undefined)))?.dispose();
   }
 });
