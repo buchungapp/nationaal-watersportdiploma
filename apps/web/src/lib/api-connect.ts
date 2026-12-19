@@ -9,10 +9,11 @@
 // (`getUserOrThrow` would return the impersonated user).
 
 import "server-only";
-import { Api, Auth, Location, User } from "@nawadi/core";
+import { Api, Auth, Location, User, withSupabaseClient } from "@nawadi/core";
 import { formatters } from "@nawadi/lib";
 import { headers } from "next/headers";
 import { getSession } from "~/lib/auth/server";
+import { supabaseConfig } from "~/lib/nwd";
 
 /**
  * Every message the connect actions can show. The shared action client sends
@@ -99,15 +100,15 @@ export async function getConnectViewer() {
 
   const person = await primaryPersonOf(session.user.id);
   const locationIds = person ? await adminLocationIdsOf(person.id) : [];
-  const locations =
-    locationIds.length === 0
-      ? []
-      : (await Location.list())
-          .filter((location) => locationIds.includes(location.id))
-          .map((location) => ({
-            id: location.id,
-            name: location.name ?? location.handle,
-          }));
+  // A location comes with its logos, whose URLs the storage client builds.
+  const locations = await withSupabaseClient(supabaseConfig, async () =>
+    (await Promise.all(locationIds.map((id) => Location.fromId(id))))
+      .map((location) => ({
+        id: location.id,
+        name: location.name ?? location.handle,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name, "nl")),
+  );
 
   return {
     status: "signed_in" as const,
