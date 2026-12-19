@@ -287,6 +287,7 @@ function createOAuthProviderPlugins() {
     // setting to stop that; the API would then refuse the token. The
     // authorization code grant keeps the plugin's handling: a code bound with
     // `dpop_jkt` needs its proof, and its token is not one the API takes.
+    // cspell:ignore dpop
     {
       id: "bearer-tokens-only",
       async onRequest(request: Request) {
