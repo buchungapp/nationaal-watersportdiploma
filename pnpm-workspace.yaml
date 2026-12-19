@@ -5,6 +5,7 @@ packages:
   - packages/emails
   - packages/scripts
   - packages/api-contract
+  - packages/api
   - apps/web
   - apps/docs
   - supabase

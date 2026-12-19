@@ -451,6 +451,9 @@ importers:
         specifier: 2.0.7
         version: 2.0.7(zod@3.25.76)
     devDependencies:
+      '@nawadi/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@nawadi/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -532,6 +535,49 @@ importers:
       vitest:
         specifier: ^4.1.4
         version: 4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))
+
+  packages/api:
+    dependencies:
+      '@nawadi/api-contract':
+        specifier: workspace:*
+        version: link:../api-contract
+      '@nawadi/core':
+        specifier: workspace:*
+        version: link:../core
+      '@opentelemetry/api':
+        specifier: 1.9.0
+        version: 1.9.0
+      '@opentelemetry/core':
+        specifier: 2.5.0
+        version: 2.5.0(@opentelemetry/api@1.9.0)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+      ioredis:
+        specifier: 5.6.1
+        version: 5.6.1
+    devDependencies:
+      '@effect/language-service':
+        specifier: 'catalog:'
+        version: 0.87.5
+      '@nawadi/db':
+        specifier: workspace:*
+        version: link:../db
+      '@tsconfig/node22':
+        specifier: 'catalog:'
+        version: 22.0.5
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.15.3
+      drizzle-orm:
+        specifier: 0.45.2
+        version: 0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1)
+      tsx:
+        specifier: 4.19.4
+        version: 4.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.8.3
 
   packages/api-contract:
     dependencies:
