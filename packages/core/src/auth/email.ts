@@ -21,14 +21,16 @@ export const AUTH_OTP_EMAIL_FAILED_EVENT = "auth_otp_email_failed";
  * (the response must not depend on it), so a failure is made visible as one
  * structured error log line instead: `auth_otp_email_failed` with the
  * provider's error code and message, without the code or the address.
+ * Returns whether the mail went out (or, without a key, was logged).
  */
 export async function sendAuthOtpEmail(args: {
   email: string;
   otp: string;
   expiresInMinutes: number;
-}) {
+}): Promise<boolean> {
   try {
     await send(args);
+    return true;
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -37,6 +39,7 @@ export async function sendAuthOtpEmail(args: {
         ...describeFailure(error, args),
       }),
     );
+    return false;
   }
 }
 

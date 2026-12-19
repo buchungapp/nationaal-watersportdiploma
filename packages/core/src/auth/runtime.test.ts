@@ -1,10 +1,13 @@
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import test, { mock } from "node:test";
-import { schema as s } from "@nawadi/db";
-import { eq } from "drizzle-orm";
+import { createDatabase, schema as s } from "@nawadi/db";
+import { betterAuth } from "better-auth/minimal";
+import { eq, sql } from "drizzle-orm";
 import { useQuery, withTestTransaction } from "../contexts/index.ts";
+import { otpCooldownKey } from "./otp-cooldown.ts";
 import {
+  createBetterAuthOptions,
   getBetterAuth,
   resolveAuthBaseUrl,
   resolveTrustedAuthOrigins,
@@ -132,17 +135,30 @@ async function requestCode(email: string) {
   );
 }
 
-async function moveCodeBack(email: string, seconds: number) {
-  const query = useQuery();
-  const [row] = await query
-    .select()
-    .from(s.betterAuthVerification)
-    .where(eq(s.betterAuthVerification.identifier, `sign-in-otp-${email}`));
-  assert.ok(row);
-  await query
-    .update(s.betterAuthVerification)
-    .set({ expiresAt: new Date(row.expiresAt.getTime() - seconds * 1000) })
-    .where(eq(s.betterAuthVerification.id, row.id));
+/** Moves the last code request for this address `seconds` into the past. */
+async function moveCooldownBack(email: string, seconds: number) {
+  const moved = await useQuery()
+    .update(s.betterAuthRateLimit)
+    .set({
+      lastRequest: sql`${s.betterAuthRateLimit.lastRequest} - ${seconds * 1000}`,
+    })
+    .where(eq(s.betterAuthRateLimit.key, otpCooldownKey(email)))
+    .returning();
+  assert.strictEqual(moved.length, 1);
+}
+
+/** The login codes mailed while `job` runs (the log, without a mail key). */
+async function mailedCodes(job: () => Promise<unknown>) {
+  const info = mock.method(console, "info", () => {});
+  try {
+    await job();
+  } finally {
+    info.mock.restore();
+  }
+  return info.mock.calls.flatMap((call) => {
+    const otp = /: (\d{6})$/.exec(String(call.arguments[0]))?.[1];
+    return otp ? [otp] : [];
+  });
 }
 
 test("a second code request within a minute sends nothing and keeps the code", () =>
@@ -166,7 +182,7 @@ test("after the cooldown a request re-sends the same code", () =>
 
     const [first] = await requestCode(email);
     assert.ok(first);
-    await moveCodeBack(email, 61);
+    await moveCooldownBack(email, 61);
     const [second] = await requestCode(email);
     assert.strictEqual(second, first);
 
@@ -174,6 +190,157 @@ test("after the cooldown a request re-sends the same code", () =>
       body: { email, otp: first },
     });
     assert.ok(result.token);
+  }));
+
+test("four wrong attempts and then a new request inside the minute send nothing", () =>
+  withTestTransaction(async () => {
+    const email = `uitgeput.${randomUUID()}@example.com`;
+    const auth = getBetterAuth();
+
+    const [otp] = await requestCode(email);
+    assert.ok(otp);
+    const wrong = otp === "000000" ? "111111" : "000000";
+    // Three wrong guesses, then the attempt that finds the code used up.
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await assert.rejects(
+        auth.api.signInEmailOTP({ body: { email, otp: wrong } }),
+      );
+    }
+
+    const sent = await mailedCodes(() =>
+      auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } }),
+    );
+    assert.deepStrictEqual(sent, [], "no new code inside the minute");
+    // Nor was a code created that could be guessed without a mail.
+    await assert.rejects(auth.api.signInEmailOTP({ body: { email, otp } }));
+
+    await moveCooldownBack(email, 61);
+    const [fresh] = await requestCode(email);
+    assert.ok(fresh, "a new code once the minute has passed");
+  }));
+
+test("logging in does not start a new minute for the next code", () =>
+  withTestTransaction(async () => {
+    const email = `gelukt.${randomUUID()}@example.com`;
+    const auth = getBetterAuth();
+
+    const [otp] = await requestCode(email);
+    assert.ok(otp);
+    assert.ok((await auth.api.signInEmailOTP({ body: { email, otp } })).token);
+
+    assert.deepStrictEqual(await requestCode(email), []);
+  }));
+
+// Two instances on two connections and no surrounding transaction, as two
+// simultaneous requests have. Inside one test transaction both requests would
+// share one connection and run their statements one after the other. The rows
+// this test writes are removed at the end.
+test("of two simultaneous code requests one creates a code, and that code is mailed", async (t) => {
+  const pgUri =
+    process.env.PGURI ??
+    "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+  const connections = [
+    createDatabase({ connectionString: pgUri, max: 1 }),
+    createDatabase({ connectionString: pgUri, max: 1 }),
+  ] as const;
+  const [query] = connections;
+  const email = `tegelijk.${randomUUID()}@example.com`;
+  const identifier = `sign-in-otp-${email}`;
+  t.after(async () => {
+    const users = await query
+      .delete(s.betterAuthUser)
+      .where(eq(s.betterAuthUser.email, email))
+      .returning({ id: s.betterAuthUser.id });
+    for (const { id } of users) {
+      await query.delete(s.user).where(eq(s.user.authUserId, id));
+    }
+    await query
+      .delete(s.betterAuthVerification)
+      .where(eq(s.betterAuthVerification.identifier, identifier));
+    await query
+      .delete(s.betterAuthRateLimit)
+      .where(eq(s.betterAuthRateLimit.key, otpCooldownKey(email)));
+    for (const connection of connections) await connection.$client.end();
+  });
+
+  const auths = connections.map((connection) =>
+    betterAuth(createBetterAuthOptions({ query: connection })),
+  );
+  const sent = await mailedCodes(() =>
+    Promise.all(
+      auths.map((auth) =>
+        auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } }),
+      ),
+    ),
+  );
+  assert.strictEqual(sent.length, 1, "one mail");
+
+  const codes = await query
+    .select({ id: s.betterAuthVerification.id })
+    .from(s.betterAuthVerification)
+    .where(eq(s.betterAuthVerification.identifier, identifier));
+  assert.strictEqual(codes.length, 1, "one code");
+
+  const result = await auths[1]?.api.signInEmailOTP({
+    body: { email, otp: sent[0] ?? "" },
+  });
+  assert.ok(result?.token, "the mailed code logs in");
+});
+
+test("a request the route refuses does not hold the address", () =>
+  withTestTransaction(async () => {
+    const email = `geweigerd.${randomUUID()}@example.com`;
+
+    // An untrusted origin without a cookie passes Better Auth's router and
+    // is refused by the route itself (its form check), after the hooks ran.
+    const error = mock.method(console, "error", () => {});
+    let status: number;
+    try {
+      const response = await post(
+        "/email-otp/send-verification-otp",
+        { email, type: "sign-in" },
+        { origin: "https://elders.example", "x-forwarded-for": "203.0.113.21" },
+      );
+      status = response.status;
+    } finally {
+      error.mock.restore();
+    }
+    assert.strictEqual(status, 403);
+
+    const [otp] = await requestCode(email);
+    assert.ok(otp, "the next request sends the code");
+  }));
+
+test("a failed mail does not hold up the next request", () =>
+  withTestTransaction(async () => {
+    const email = `mislukt.${randomUUID()}@example.com`;
+    const auth = getBetterAuth();
+
+    // A mail key without a sender address: the send fails before any network.
+    const previous = {
+      RESEND_API_KEY: process.env.RESEND_API_KEY,
+      AUTH_EMAIL_FROM: process.env.AUTH_EMAIL_FROM,
+    };
+    process.env.RESEND_API_KEY = "re_test_key";
+    delete process.env.AUTH_EMAIL_FROM;
+    const error = mock.method(console, "error", () => {});
+    try {
+      const response = await auth.api.sendVerificationOTP({
+        body: { email, type: "sign-in" },
+      });
+      assert.deepStrictEqual(response, { success: true });
+    } finally {
+      error.mock.restore();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+    assert.strictEqual(error.mock.callCount(), 1, "the failure is logged");
+
+    const [otp] = await requestCode(email);
+    assert.ok(otp, "the retry sends the code");
+    assert.ok((await auth.api.signInEmailOTP({ body: { email, otp } })).token);
   }));
 
 test("ten code requests a minute per address, and submitting has its own limit", () =>
