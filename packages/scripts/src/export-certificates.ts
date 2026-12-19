@@ -97,10 +97,10 @@ async function main() {
     );
   }
 
-  const multiple = result.coursesWithMultipleAgeGroups;
+  const multiple = result.coursesWithMultipleAgeCategories;
   if (multiple.length) {
     console.warn(
-      `Warning: ${multiple.length} course handles have multiple age groups: ${multiple.map((handle) => JSON.stringify(handle)).join(", ")}`,
+      `Warning: ${multiple.length} course handles have more than one age category, where a course should have one: ${multiple.map((handle) => JSON.stringify(handle)).join(", ")}`,
     );
   }
 }

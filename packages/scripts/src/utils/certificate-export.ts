@@ -301,7 +301,7 @@ export function validateCertificate(item: Certificate.IssuedCertificate) {
  * Reads the export inside the caller's transaction: validates the location
  * handles, counts the certificates the visibility rule leaves out, reads
  * every page of Certificate.listIssued, and finds courses with more than one
- * age group. Run it in one read-only repeatable-read transaction, started
+ * age category. Run it in one read-only repeatable-read transaction, started
  * with core's withTransaction so listIssued reads the same snapshot.
  */
 export async function queryCertificateExport(
@@ -384,24 +384,25 @@ export async function queryCertificateExport(
     after = page.nextAfter ?? undefined;
   } while (after);
 
-  const coursesWithMultipleAgeGroups = await queryCoursesWithMultipleAgeGroups(
-    tx,
-    [...new Set(items.map(({ course }) => course.handle))],
-  );
+  const coursesWithMultipleAgeCategories =
+    await queryCoursesWithMultipleAgeCategories(tx, [
+      ...new Set(items.map(({ course }) => course.handle)),
+    ]);
 
   return {
     items,
     locations: requestedLocations,
     exclusions,
-    coursesWithMultipleAgeGroups,
+    coursesWithMultipleAgeCategories,
   };
 }
 
 /**
- * The given courses that have more than one age group. The resource carries
- * the first by weight; the export warns about the others.
+ * The given courses that have more than one age category (a child of
+ * `leeftijdscategorie`). A course is meant to have one, so more is a data
+ * error; the resource lists them all and the export warns about the course.
  */
-async function queryCoursesWithMultipleAgeGroups(
+async function queryCoursesWithMultipleAgeCategories(
   tx: Transaction,
   courseHandles: string[],
 ) {

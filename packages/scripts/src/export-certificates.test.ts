@@ -39,7 +39,14 @@ const item: Certificate.IssuedCertificate = {
   discipline: { handle: "zeilen", title: "Zeilen" },
   gearType: { handle: "valk", title: "Valk" },
   degree: { handle: "niveau-1", title: "Niveau 1", rank: 1 },
-  ageGroup: { handle: "jeugd", title: "Jeugd" },
+  categories: [
+    {
+      type: { handle: "leeftijdscategorie", title: "Leeftijdscategorie" },
+      handle: "jeugd",
+      title: "Jeugd",
+    },
+    { type: null, handle: "zee", title: "Zee" },
+  ],
   holder: {
     id: "00000000-0000-4000-8000-000000000003",
     firstName: "Voornaam",
@@ -57,7 +64,10 @@ test("validates the exact certificate resource in the contract's field order", (
     JSON.stringify(validateCertificate({ degree, ...rest })),
     JSON.stringify(item),
   );
-  assert.equal(validateCertificate({ ...item, ageGroup: null }).ageGroup, null);
+  assert.deepEqual(
+    validateCertificate({ ...item, categories: [] }).categories,
+    [],
+  );
 });
 
 test("validation reports the certificate id and field path only", () => {
@@ -257,7 +267,7 @@ test("a temporary file that cannot be removed still leaves a checked export, and
 const testPgUri = process.env.CERTIFICATE_EXPORT_TEST_PGURI;
 
 test(
-  "queries visible certificates, counts exclusions, and selects one age group",
+  "queries visible certificates, counts exclusions, and returns every category",
   {
     skip: testPgUri
       ? false
@@ -380,17 +390,20 @@ test(
             /core's transaction context/,
           );
 
-          const withoutAgeGroups = await queryCertificateExport(tx, options);
+          const withoutCategories = await queryCertificateExport(tx, options);
           assert.deepEqual(
-            withoutAgeGroups.items.map(({ id }) => id),
+            withoutCategories.items.map(({ id }) => id),
             [lowerBoundId, earlierId, laterId],
           );
-          assert.deepEqual(withoutAgeGroups.exclusions, [
+          assert.deepEqual(withoutCategories.exclusions, [
             { locationId, count: 2 },
           ]);
-          assert.deepEqual(withoutAgeGroups.coursesWithMultipleAgeGroups, []);
-          for (const resource of withoutAgeGroups.items) {
-            assert.equal(resource.ageGroup, null);
+          assert.deepEqual(
+            withoutCategories.coursesWithMultipleAgeCategories,
+            [],
+          );
+          for (const resource of withoutCategories.items) {
+            assert.deepEqual(resource.categories, []);
             assert.equal(resource.holder.id, personId);
             assert.equal(resource.holder.dateOfBirth, "2015-04-03");
           }
@@ -426,15 +439,37 @@ test(
           await tx
             .insert(s.courseCategory)
             .values(categories.map(({ id }) => ({ courseId, categoryId: id })));
-          const withAgeGroups = await queryCertificateExport(tx, options);
-          assert.equal(withAgeGroups.items.length, 3);
-          for (const resource of withAgeGroups.items) {
-            assert.deepEqual(resource.ageGroup, {
-              handle: "export-b-light",
-              title: "export-b-light",
-            });
+          const withCategories = await queryCertificateExport(tx, options);
+          assert.equal(withCategories.items.length, 3);
+          const ageCategory = {
+            handle: "leeftijdscategorie",
+            title: "leeftijdscategorie",
+          };
+          for (const resource of withCategories.items) {
+            assert.deepEqual(resource.categories, [
+              {
+                type: ageCategory,
+                handle: "export-b-light",
+                title: "export-b-light",
+              },
+              {
+                type: ageCategory,
+                handle: "export-c-light",
+                title: "export-c-light",
+              },
+              {
+                type: ageCategory,
+                handle: "export-a-heavy",
+                title: "export-a-heavy",
+              },
+              {
+                type: null,
+                handle: "export-unrelated",
+                title: "export-unrelated",
+              },
+            ]);
           }
-          assert.deepEqual(withAgeGroups.coursesWithMultipleAgeGroups, [
+          assert.deepEqual(withCategories.coursesWithMultipleAgeCategories, [
             "export-course",
           ]);
 
