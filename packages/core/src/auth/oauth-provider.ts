@@ -13,6 +13,7 @@ import {
   ACCESS_TOKEN_LIFETIME_SECONDS,
   AUDIENCE,
   AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  CONNECT_PAGE_PATH_MAX_LENGTH,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "@nawadi/api-contract";
@@ -246,6 +247,40 @@ export function requiresNewSignIn(query: {
   );
 }
 
+/**
+ * The longest the connect page's address can be for an authorization
+ * request: `/koppelen?` and the signed query the provider builds from it.
+ * The provider signs every request parameter and adds `exp` (Unix seconds),
+ * `ba_iat` (milliseconds), `ba_pl` (the session id, on the consent step), one
+ * `ba_param` per parameter name and `sig` (checked against
+ * @better-auth/oauth-provider 1.8.0-beta.11, `signParams`). The added values
+ * are counted at the longest they can be; the flow test checks the bound
+ * against the addresses the provider actually sends.
+ */
+export function connectPagePathLength(query: Record<string, unknown>): number {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value == null) continue;
+    for (const item of Array.isArray(value) ? value : [value])
+      params.append(
+        key,
+        key === "claims" && typeof item === "object"
+          ? JSON.stringify(item)
+          : String(item),
+      );
+  }
+  // Ten and thirteen digits last until the year 2286.
+  params.set("exp", "9".repeat(10));
+  params.set("ba_iat", "9".repeat(13));
+  // A session id is a uuid (`generateId: "uuid"` in runtime.ts).
+  params.set("ba_pl", "0".repeat(36));
+  for (const name of new Set([...params.keys(), "ba_param"]))
+    params.append("ba_param", name);
+  // HMAC-SHA-256 in base64 is 44 characters, at most three each once encoded.
+  params.set("sig", "/".repeat(44));
+  return `${CONNECT_PAGE}?${params}`.length;
+}
+
 function createOAuthProviderPlugins() {
   return [
     // EdDSA (Ed25519), the plugin's default. No `set-auth-jwt` header on
@@ -305,12 +340,27 @@ function createOAuthProviderPlugins() {
       // login: it shows a signed-in admin the approval screen, and after
       // approving the library would send them to log in again, round and
       // round. Runs before the user is sent anywhere.
-      beforeAuthorization: ({ query }) => {
+      //
+      // A request whose connect page address would be longer than
+      // `CONNECT_PAGE_PATH_MAX_LENGTH` is refused with `invalid_request`
+      // (RFC 6749 §4.1.2.1), so every request that reaches the connect page
+      // can be approved, also after the detour through the login. `ctx.query`
+      // still holds any client credentials the request carried, which the
+      // provider signs along.
+      beforeAuthorization: ({ query, ctx }) => {
         if (requiresNewSignIn(query)) {
           throw new APIError("BAD_REQUEST", {
             error: "login_required",
             error_description:
               "a new sign-in cannot be required: send the request without prompt=login, prompt=create or max_age",
+          });
+        }
+        const signed = { ...(ctx.query as object | undefined), ...query };
+        if (connectPagePathLength(signed) > CONNECT_PAGE_PATH_MAX_LENGTH) {
+          throw new APIError("BAD_REQUEST", {
+            error: "invalid_request",
+            error_description:
+              "the authorization request is too long: shorten state or the other parameters",
           });
         }
       },

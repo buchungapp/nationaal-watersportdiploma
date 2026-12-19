@@ -1,5 +1,6 @@
 "use server";
 
+import { CONNECT_PAGE_PATH_MAX_LENGTH } from "@nawadi/api-contract";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { approveConnection, denyConnection } from "~/lib/api-connect";
@@ -15,8 +16,12 @@ import { actionClientWithMeta } from "../safe-action";
 // the request (`client_id`, `scope`, ...) is dropped by the schema and never
 // used.
 
-/** The signed query is under 1,000 characters; 4,096 matches `next`. */
-const oauthQuerySchema = z.string().min(1).max(4096);
+/**
+ * The signed query is part of the connect page's address, so it is never
+ * longer than that address's limit, which the OAuth provider enforces when
+ * the authorization starts.
+ */
+const oauthQuerySchema = z.string().min(1).max(CONNECT_PAGE_PATH_MAX_LENGTH);
 
 export const approveConnectAction = actionClientWithMeta
   .metadata({ name: "connect.approve" })
