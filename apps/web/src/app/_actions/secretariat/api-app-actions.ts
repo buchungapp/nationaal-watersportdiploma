@@ -31,8 +31,10 @@ function fail(error: unknown, message: string): never {
 }
 
 /**
- * https, or http://localhost outside production: the rule core applies
- * (`App.create`), repeated here to give a precise message.
+ * The rules core applies to a redirect address (`App.create`), repeated here
+ * because core does not export them, to give a precise message on the field.
+ * First: https, or http://localhost outside production, without fragment or
+ * credentials.
  */
 function isAllowedRedirectUri(value: string) {
   let url: URL;
@@ -48,6 +50,15 @@ function isAllowedRedirectUri(value: string) {
     url.hostname === "localhost" &&
     process.env.NODE_ENV !== "production"
   );
+}
+
+/**
+ * Second: no `error` parameter. The code is delivered as a query parameter
+ * next to the address's own, and a redirect that carries `error` is a refusal
+ * (RFC 6749 §4.1.2.1), so the app could never receive its code.
+ */
+function hasErrorParameter(value: string) {
+  return URL.canParse(value) && new URL(value).searchParams.has("error");
 }
 
 const scopeSchema = z.enum(["certificates:read", "certificate_holders:read"]);
@@ -72,6 +83,10 @@ const createApiAppSchema = z.object({
             .refine(
               isAllowedRedirectUri,
               "Elk adres moet met https:// beginnen (http://localhost mag alleen buiten productie).",
+            )
+            .refine(
+              (value) => !hasErrorParameter(value),
+              "Een adres mag geen parameter error bevatten: daarmee meldt de koppelpagina een weigering.",
             ),
         )
         .min(1, "Vul minstens één redirect-adres in."),
