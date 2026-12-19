@@ -518,6 +518,11 @@ account, so none is expected; confirm before step 3 that
    wait while other requests queue behind it. With the timeout the whole run rolls
    back and can be started again. Five seconds is a judgement: longer than an
    ordinary query here, short enough that queued requests do not pile up.
+   When A2 lands together with C1 and E1, as one merge, apply their migrations
+   (0042 to 0045) in this step too, with the same timeout. The build that goes
+   live in step 3 then contains C1, whose staff pages read its tables, and the
+   check for an empty account in step 5 reads them as well. The old build keeps
+   working with all of them applied: the rehearsal ran its rollback that way.
 3. Merge and deploy A2. From this moment every user is logged out once and logs in
    with a code from the new sender. No Supabase session survives, and none is needed.
 4. Run the sync statement (`packages/db/scripts/sync-better-auth-users.sql`) once
@@ -1409,7 +1414,7 @@ Files that several packages touch, and who goes first:
 | When | Action |
 | --- | --- |
 | Before B2 | Merge #506 |
-| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables and `AUTH_EMAIL_REPLY_TO` in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production |
+| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables and `AUTH_EMAIL_REPLY_TO` in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production, together with the migrations of C1 and E1 when the packages land as one merge (cutover step 2) |
 | A2 | Choose the cutover hour; announce the logout; merge |
 | Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
 | Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; the alerts below |
