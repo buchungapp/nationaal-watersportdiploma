@@ -3,6 +3,7 @@ import test from "node:test";
 import { createDatabase, migrateDatabase, schema as s } from "@nawadi/db";
 import dayjs from "dayjs";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { ZodError } from "zod";
 import {
   useDatabase,
   useQuery,
@@ -3908,6 +3909,11 @@ test("user.person.mergePersons rejects a non-script source without performer or 
           // Cast: the type already forbids this; the runtime validator must too.
           auditMetadata: { source } as never,
         }),
+        // The validator's refusal, not the database constraint's.
+        (error: unknown) =>
+          error instanceof Error &&
+          error.cause instanceof ZodError &&
+          error.cause.issues.some((issue) => issue.path[0] === "auditMetadata"),
         `source ${source} without performer and location must be rejected`,
       );
     }
