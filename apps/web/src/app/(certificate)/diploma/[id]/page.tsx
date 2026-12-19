@@ -36,13 +36,15 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
 
   const certificate = await retrieveCertificateById(id).catch(() => notFound());
 
+  // No name in either view: a link preview is made for whatever link is
+  // pasted, the share link included.
+  const title = "Bekijk dit NWD-diploma!";
+  const description = `Een nieuw diploma voor ${certificate.program.title} bij ${certificate.location.name}!`;
+
   return {
-    title: `Bekijk het NWD diploma van ${certificate.student.firstName}!`,
-    description: `${certificate.student.firstName} heeft een nieuwe diploma behaald voor ${certificate.program.title} bij ${certificate.location.name}!`,
-    openGraph: {
-      title: `Bekijk het NWD diploma van ${certificate.student.firstName}!`,
-      description: `${certificate.student.firstName} heeft een nieuwe diploma behaald voor ${certificate.program.title} bij ${certificate.location.name}!`,
-    },
+    title,
+    description,
+    openGraph: { title, description },
     robots: {
       index: false,
       follow: false,
@@ -107,7 +109,9 @@ export default async function Page(props: Props) {
     <div className="mx-auto px-4 sm:px-6 lg:px-8 max-w-7xl">
       <div className="mx-auto py-8 lg:py-12 max-w-prose text-center">
         <h2 className="font-bold text-slate-950 text-2xl">
-          {`Gefeliciteerd, ${certificate.student.firstName}! Een nieuw diploma!`}
+          {shouldMask
+            ? "Gefeliciteerd! Een nieuw diploma!"
+            : `Gefeliciteerd, ${certificate.student.firstName}! Een nieuw diploma!`}
         </h2>
 
         <Text>
