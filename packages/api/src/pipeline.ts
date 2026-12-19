@@ -201,7 +201,8 @@ export function createTransport(options: TransportOptions): Transport {
           refuse({ code: "unauthorized" });
         }
         // Reading the keys can reach the database, rarely: once per key-set
-        // lifetime, or for a key id the cached set does not know.
+        // lifetime, or for a key id the cached set does not know. A read that
+        // fails or does not finish is our outage, not a bad token: 503.
         const principal = await ports
           .resolvePrincipal(request)
           .catch((error: unknown) => {
@@ -209,6 +210,8 @@ export function createTransport(options: TransportOptions): Transport {
               refuse({ code: "service_unavailable" });
             throw error;
           });
+        if (principal.status === "unavailable")
+          return refuse({ code: "service_unavailable" });
         if (principal.status !== "authenticated") {
           fields.token_refusal = principal.reason;
           return refuse({ code: "unauthorized" });

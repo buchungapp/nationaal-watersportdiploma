@@ -28,7 +28,12 @@ export type PrincipalResolution =
       /** The scopes in the token. Unknown scopes are ignored. */
       readonly scopes: ReadonlyArray<string>;
     }
-  | { readonly status: "refused"; readonly reason: TokenRefusal };
+  | { readonly status: "refused"; readonly reason: TokenRefusal }
+  /**
+   * The signing keys could not be read in time, so the token could not be
+   * checked: 503 `service_unavailable`, as for an unreachable database.
+   */
+  | { readonly status: "unavailable" };
 
 /**
  * (a) Verifies the bearer token of a request. It must not read the body, and

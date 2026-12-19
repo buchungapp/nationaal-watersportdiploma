@@ -361,6 +361,15 @@ test("503 service_unavailable: the database is unreachable", async () => {
     503,
     "service_unavailable",
   );
+  // The keys could not be read in time.
+  const keysUnavailable = await createHarness({
+    ports: { resolvePrincipal: async () => ({ status: "unavailable" }) },
+  });
+  await expectError(
+    await keysUnavailable.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
 });
 
 test("every error code of the contract is produced by some request above", () => {
