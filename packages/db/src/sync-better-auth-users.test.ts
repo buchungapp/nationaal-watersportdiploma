@@ -89,17 +89,31 @@ async function countBetterAuthUsers(client: pg.Client) {
   return Number(rows[0]?.count);
 }
 
-test("the expand migration runs the same sync statement as the script", () => {
-  const migrationsFolder = path.join(projectRoot, "migrations");
-  const containing = readdirSync(migrationsFolder).filter(
-    (name) =>
-      name.endsWith(".sql") &&
-      readFileSync(path.join(migrationsFolder, name), "utf8").includes(
-        syncStatement,
-      ),
-  );
-  assert.strictEqual(containing.length, 1);
-});
+test("the expand migration backfills with the same statement as the script", () =>
+  withRollback(async (client) => {
+    const migrationsFolder = path.join(projectRoot, "migrations");
+    const containing = readdirSync(migrationsFolder).filter(
+      (name) =>
+        name.endsWith(".sql") &&
+        readFileSync(path.join(migrationsFolder, name), "utf8").includes(
+          syncStatement,
+        ),
+    );
+    assert.strictEqual(containing.length, 1);
+
+    // Run that migration's file again, as the migrator does, over an account
+    // it has not seen: the backfill must copy it. Its other statements can
+    // run twice.
+    const id = randomUUID();
+    await seedAuthUser(client, { id, email: `migratie.${id}@example.com` });
+    await client.query(
+      readFileSync(path.join(migrationsFolder, containing[0] ?? ""), "utf8"),
+    );
+    assert.strictEqual(
+      (await betterAuthUser(client, id))?.email,
+      `migratie.${id}@example.com`,
+    );
+  }));
 
 test("sync copies Supabase Auth accounts into better_auth.user", () =>
   withRollback(async (client) => {
