@@ -119,7 +119,7 @@ curl https://api.nationaalwatersportdiploma.nl/v1/connection \
 }
 ```
 
-`location.id` identifies the school. `scopes` are the scopes the school approved.
+`location.id` identifies the school. `scopes` are the scopes your requests on this connection can use: the ones that the school approved, that the access token of this request carries, and that NWD currently approves for your app. A scope missing from any of the three is missing here. See [Which scopes apply](/docs/api/authenticate#which-scopes-apply).
 
 ## Connecting again
 
