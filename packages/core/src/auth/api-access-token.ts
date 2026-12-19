@@ -80,10 +80,13 @@ function verifierFor(auth: BetterAuthInstance): Verifier {
  * does not know, and keeps using an expired set for up to ten minutes when a
  * refetch fails.
  *
- * A known limit: in the 30 seconds after a refetch, the library checks a key
- * id it does not know against the cached set alone, also when that refetch
- * failed. A token signed with a key rotated in during an outage is then
- * answered `invalid`, not `keys_unavailable`, until the next refetch.
+ * A known limit: while the cached set is within its five minutes, the
+ * library checks a key id it does not know against that set alone for 30
+ * seconds after a refetch, also when that refetch failed. A token signed
+ * with a key rotated in during an outage is then answered `invalid`, not
+ * `keys_unavailable`, until the next refetch. Once the cached set has
+ * expired, a failed refetch is reported as unavailable instead (see
+ * `isKeyReadUnavailable`).
  *
  * Pinned: the issuer of this auth instance (the provider's base URL, which in
  * production is the contract's `ISSUER`), the audience `AUDIENCE`, the
