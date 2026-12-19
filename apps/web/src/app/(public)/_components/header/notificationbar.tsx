@@ -1,7 +1,6 @@
-import { DataInteractive } from "@headlessui/react";
 import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { BellIcon } from "@heroicons/react/24/outline";
-import Link from "next/link";
+import { Link } from "~/app/(dashboard)/_components/link";
 
 const notification = {
   title: "Nieuws: Dit is een testbericht",
@@ -18,14 +17,12 @@ export default function NotificationBar() {
       </p>
 
       <div className="flex flex-1 justify-end">
-        <DataInteractive>
-          <Link
-            href={notification.link}
-            className="flex items-center gap-x-1.5 font-bold text-sm uppercase"
-          >
-            {notification.linkLabel} <ArrowRightIcon className="size-4" />
-          </Link>
-        </DataInteractive>
+        <Link
+          href={notification.link}
+          className="flex items-center gap-x-1.5 font-bold text-sm uppercase"
+        >
+          {notification.linkLabel} <ArrowRightIcon className="size-4" />
+        </Link>
       </div>
     </section>
   );
