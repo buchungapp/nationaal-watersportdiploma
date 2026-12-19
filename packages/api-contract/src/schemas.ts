@@ -183,7 +183,7 @@ const certificateFields = {
   degree: Degree,
   categories: Schema.Array(Category).annotate({
     description:
-      "Every category of the course; an empty list when it has none. Ordered by kind (the kind's weight, then its handle), then by the category's weight, then its handle; categories without a kind come last.",
+      "Every category of the course; an empty list when it has none. Grouped by kind, in a fixed order that NWD sets; categories without a kind come last.",
   }),
 };
 
