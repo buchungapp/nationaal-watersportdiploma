@@ -2405,17 +2405,28 @@ export const mergePersons = wrapCommand(
       targetPersonId: uuidSchema,
       // Optional audit metadata. When provided, mergePersons writes one
       // person_merge_audit row inside the same transaction. Operator-driven
-      // surfaces (personen_page, cohort_view) and the sysadmin path all use
-      // this. Bulk import has its own audit shape so it doesn't go through
-      // here.
+      // surfaces (personen_page, cohort_view) and the sysadmin path pass the
+      // performing person and the location; scripts (source "script") have
+      // neither. The database enforces the same rule with
+      // person_merge_audit_performer_location_required_check. Bulk import
+      // has its own audit shape so it doesn't go through here.
       auditMetadata: z
-        .object({
-          performedByPersonId: uuidSchema,
-          locationId: uuidSchema,
-          source: z.enum(["personen_page", "cohort_view", "sysadmin"]),
-          score: z.number().int().optional(),
-          reasons: z.array(z.string()).optional(),
-        })
+        .discriminatedUnion("source", [
+          z.object({
+            source: z.enum(["personen_page", "cohort_view", "sysadmin"]),
+            performedByPersonId: uuidSchema,
+            locationId: uuidSchema,
+            score: z.number().int().optional(),
+            reasons: z.array(z.string()).optional(),
+          }),
+          z.object({
+            source: z.literal("script"),
+            performedByPersonId: uuidSchema.optional(),
+            locationId: uuidSchema.optional(),
+            score: z.number().int().optional(),
+            reasons: z.array(z.string()).optional(),
+          }),
+        ])
         .optional(),
     }),
     async (input) => {
@@ -3180,8 +3191,9 @@ export const mergePersons = wrapCommand(
         // audit is impossible (rollback removes both, commit keeps both).
         if (input.auditMetadata) {
           await tx.insert(s.personMergeAudit).values({
-            performedByPersonId: input.auditMetadata.performedByPersonId,
-            locationId: input.auditMetadata.locationId,
+            performedByPersonId:
+              input.auditMetadata.performedByPersonId ?? null,
+            locationId: input.auditMetadata.locationId ?? null,
             sourcePersonId: input.personId,
             targetPersonId: input.targetPersonId,
             decisionKind: "merge",

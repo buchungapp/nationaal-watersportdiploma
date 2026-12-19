@@ -3,6 +3,7 @@ import test from "node:test";
 import { createDatabase, migrateDatabase, schema as s } from "@nawadi/db";
 import dayjs from "dayjs";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { ZodError } from "zod";
 import {
   useDatabase,
   useQuery,
@@ -3850,4 +3851,123 @@ test("commitBulkImport: cross-row same_person → N allocations, each with that 
       ["dinsdag", "optimist", "zondag-recital"],
       `Expected each allocation to carry its own row's tags, got ${JSON.stringify(tagSets)}`,
     );
+  }));
+
+// Scripted merges (packages/scripts) have no performing person and no
+// location, but must still leave an audit row so a former person id can be
+// resolved to the surviving one.
+test("user.person.mergePersons writes a script audit row without performer or location", () =>
+  withTestTransaction(async () => {
+    const query = useQuery();
+
+    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all([
+      User.Person.getOrCreate({ firstName: "ScriptSource", lastName: "X" }),
+      User.Person.getOrCreate({ firstName: "ScriptTarget", lastName: "X" }),
+    ]);
+
+    await User.Person.mergePersons({
+      personId: sourcePersonId,
+      targetPersonId,
+      auditMetadata: {
+        source: "script",
+        score: 87,
+        reasons: ["same_name", "same_date_of_birth"],
+      },
+    });
+
+    const rows = await query
+      .select()
+      .from(s.personMergeAudit)
+      .where(eq(s.personMergeAudit.sourcePersonId, sourcePersonId));
+
+    assert.equal(rows.length, 1);
+    const [row] = rows;
+    assert.ok(row);
+    assert.equal(row.source, "script");
+    assert.equal(row.targetPersonId, targetPersonId);
+    assert.equal(row.decisionKind, "merge");
+    assert.equal(row.performedByPersonId, null);
+    assert.equal(row.locationId, null);
+    assert.equal(row.score, 87);
+    assert.deepStrictEqual(row.reasons, ["same_name", "same_date_of_birth"]);
+  }));
+
+test("user.person.mergePersons rejects a non-script source without performer or location", () =>
+  withTestTransaction(async () => {
+    const query = useQuery();
+
+    const [{ id: sourcePersonId }, { id: targetPersonId }] = await Promise.all([
+      User.Person.getOrCreate({ firstName: "NoAuditSource", lastName: "X" }),
+      User.Person.getOrCreate({ firstName: "NoAuditTarget", lastName: "X" }),
+    ]);
+
+    for (const source of ["personen_page", "cohort_view", "sysadmin"]) {
+      await assert.rejects(
+        User.Person.mergePersons({
+          personId: sourcePersonId,
+          targetPersonId,
+          // Cast: the type already forbids this; the runtime validator must too.
+          auditMetadata: { source } as never,
+        }),
+        // The validator's refusal, not the database constraint's.
+        (error: unknown) =>
+          error instanceof Error &&
+          error.cause instanceof ZodError &&
+          error.cause.issues.some((issue) => issue.path[0] === "auditMetadata"),
+        `source ${source} without performer and location must be rejected`,
+      );
+    }
+
+    // Nothing was merged: the source person still exists.
+    const stillThere = await query
+      .select({ id: s.person.id })
+      .from(s.person)
+      .where(eq(s.person.id, sourcePersonId));
+    assert.equal(stillThere.length, 1);
+  }));
+
+test("person_merge_audit check constraint requires performer and location for non-script sources", () =>
+  withTestTransaction(async () => {
+    const query = useQuery();
+
+    const location = await Location.create({
+      handle: "merge-audit-check-loc",
+      name: "Merge Audit Check Location",
+    });
+
+    const isCheckViolation = (error: unknown) => {
+      const cause = (error as { cause?: { constraint?: string } }).cause;
+      return (
+        cause?.constraint ===
+        "person_merge_audit_performer_location_required_check"
+      );
+    };
+
+    const insert = (values: {
+      performedByPersonId: string | null;
+      locationId: string | null;
+    }) =>
+      // A nested transaction is a savepoint, so a rejected insert does not
+      // abort the surrounding test transaction.
+      query.transaction((tx) =>
+        tx.insert(s.personMergeAudit).values({
+          ...values,
+          targetPersonId: crypto.randomUUID(),
+          decisionKind: "merge",
+          source: "sysadmin",
+        }),
+      );
+
+    await assert.rejects(
+      insert({ performedByPersonId: null, locationId: location.id }),
+      isCheckViolation,
+    );
+    await assert.rejects(
+      insert({ performedByPersonId: crypto.randomUUID(), locationId: null }),
+      isCheckViolation,
+    );
+    await insert({
+      performedByPersonId: crypto.randomUUID(),
+      locationId: location.id,
+    });
   }));
