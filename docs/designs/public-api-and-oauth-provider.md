@@ -1262,8 +1262,12 @@ change feed is later work and would be a new endpoint, not a change to this one.
 - **One secret per app.** Rotation needs a moment agreed with the partner.
 - **A token outlives a suspension by up to an hour** at the token level. The
   per-request check on the app and the connection closes that for our API.
-- **`effect/http-api` may break in a minor release.** Pinned; the committed
-  `openapi.json` test catches contract drift.
+- **`effect/http-api` may break in a minor release.** Pinned. The committed
+  `openapi.json` is a snapshot: its test checks that the file equals the document
+  generated from the code in the same commit. An upgrade that changes the generated
+  document therefore fails that test until the file is regenerated, and the change
+  shows in the diff of the file. The test does not judge whether the change is
+  compatible for partners; the reviewer of that diff does.
 - **A certificate `id` leads to a first name and to completed modules.** The public
   diploma page is addressed by the certificate id and, without the number and issue
   date, shows the holder's first name, the course, the school and the completed
