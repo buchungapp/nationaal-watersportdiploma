@@ -1476,7 +1476,23 @@ Files that several packages touch, and who goes first:
 | After | Close #450 and #458 |
 
 Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
-connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`.
+connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`. The
+first two take effect on the next request. The two switches are environment
+variables, and Vercel applies a changed variable only to deployments made after the
+change (https://vercel.com/docs/environment-variables): removing one in the dashboard
+changes nothing until production is deployed again. To pull a switch:
+
+1. In the Vercel project settings, remove the variable from Production, or set it to
+   anything other than `1` or `true` (the two values that turn a switch on).
+2. Redeploy: on the Deployments page, open the menu of the current production
+   deployment and choose Redeploy. The new deployment reads the changed variable.
+3. Once the new deployment serves production, confirm the stop. With
+   `API_V1_ENABLED` off, every `/v1` path answers 404 before any other check, so
+   `https://api.nationaalwatersportdiploma.nl/v1/openapi.json` answers 404. With
+   `OAUTH_PROVIDER_ENABLED` off, `https://www.nationaalwatersportdiploma.nl/api/auth/jwks`
+   and `/.well-known/oauth-authorization-server/api/auth` answer 404, `/koppelen`
+   shows the not-found page, and the API answers 401 to every token, so no app can
+   read data even while `API_V1_ENABLED` is still on.
 
 **Alerts.** Each is one line in the function logs. The JSON lines are matched on
 `event`; the auth handler's line, which is not JSON, on its text:
