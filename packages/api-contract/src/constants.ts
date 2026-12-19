@@ -94,6 +94,18 @@ export const CONNECT_REQUEST_LIFETIME_SECONDS =
   AUTHORIZATION_CODE_LIFETIME_SECONDS;
 
 /**
+ * The connect page's address, `/koppelen?` and the signed connect request, is
+ * at most 4,096 characters. On the way through the login it travels
+ * percent-encoded in the login page's own address, up to three times as long,
+ * and Vercel refuses a URL over 14 KB
+ * (https://vercel.com/docs/errors/URL_TOO_LONG): 12,288 characters leaves
+ * room for the rest of that address. An authorization request too long for
+ * this limit is refused with `invalid_request` before the administrator is
+ * sent anywhere.
+ */
+export const CONNECT_PAGE_PATH_MAX_LENGTH = 4096;
+
+/**
  * Both rate limits count requests in fixed windows of one minute, so a limit
  * reads as "requests a minute" and `X-RateLimit-Reset` is at most 60 seconds.
  */

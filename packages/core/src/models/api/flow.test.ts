@@ -16,6 +16,7 @@ import { after, before, mock, test } from "node:test";
 import {
   AUDIENCE,
   AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  CONNECT_PAGE_PATH_MAX_LENGTH,
   CONNECT_REQUEST_LIFETIME_SECONDS,
 } from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
@@ -1239,6 +1240,63 @@ test("prompt and max_age end in a defined state: login and max_age are refused, 
       location(anonymous).searchParams.get("error"),
       "login_required",
     );
+  }));
+
+test("every request that reaches the connect page fits its limit and can be approved; a longer one is refused at once", () =>
+  withDb(async () => {
+    const { challenge } = pkce();
+    const authorize = (stateLength: number, headers?: Headers) =>
+      call("/oauth2/authorize", {
+        headers: browser(headers),
+        query: authorizeQuery(fixtures.app, challenge, {
+          state: "s".repeat(stateLength),
+        }),
+      }).then(location);
+    const reachesConnectPage = async (stateLength: number) =>
+      (await authorize(stateLength, fixtures.admin2.headers)).pathname ===
+      "/koppelen";
+    const pathOf = (url: URL) => `${url.pathname}${url.search}`;
+
+    // The longest accepted `state`, signed in: the consent step, whose
+    // signed query also carries the session id.
+    let accepted = 1;
+    let refused = CONNECT_PAGE_PATH_MAX_LENGTH;
+    assert.ok(await reachesConnectPage(accepted));
+    assert.ok(!(await reachesConnectPage(refused)));
+    while (refused - accepted > 1) {
+      const middle = Math.floor((accepted + refused) / 2);
+      if (await reachesConnectPage(middle)) accepted = middle;
+      else refused = middle;
+    }
+
+    const longest = await authorize(accepted, fixtures.admin2.headers);
+    const path = pathOf(longest);
+    assert.ok(path.length <= CONNECT_PAGE_PATH_MAX_LENGTH, `${path.length}`);
+    // The bound counts the signature at its longest encoding; it gives away
+    // no more than that.
+    assert.ok(
+      path.length > CONNECT_PAGE_PATH_MAX_LENGTH - 150,
+      `${path.length}`,
+    );
+    const approved = await approveConnectRequest({
+      headers: fixtures.admin2.headers,
+      oauthQuery: longest.search.slice(1),
+      locationId: fixtures.locationA,
+      displayName: fixtures.admin2.name,
+    });
+    assert.ok(new URL(approved.url).searchParams.get("code"));
+
+    // Signed out, the same request goes to the connect page first too.
+    const signedOut = await authorize(accepted);
+    assert.strictEqual(signedOut.pathname, "/koppelen");
+    assert.ok(pathOf(signedOut).length <= CONNECT_PAGE_PATH_MAX_LENGTH);
+
+    // One character more is refused back to the app, before any page.
+    const tooLong = await authorize(refused, fixtures.admin2.headers);
+    assert.strictEqual(`${tooLong.origin}${tooLong.pathname}`, REDIRECT_URI);
+    assert.strictEqual(tooLong.searchParams.get("error"), "invalid_request");
+    assert.strictEqual(tooLong.searchParams.get("state"), "s".repeat(refused));
+    assert.strictEqual(tooLong.searchParams.get("code"), null);
   }));
 
 test("one address may send 20 token requests and 30 authorize requests a minute", () =>
