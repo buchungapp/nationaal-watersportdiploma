@@ -20,6 +20,7 @@ import { APIError } from "better-auth/api";
 import type { BetterAuthOptions } from "better-auth/minimal";
 import { jwt } from "better-auth/plugins/jwt";
 
+import { errorLogFields } from "../utils/error.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
 /** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
@@ -113,7 +114,36 @@ const DISABLED_PATHS = [
   // The jwt() plugin's session-to-JWT endpoint. Tokens come from
   // /oauth2/token only.
   "/token",
+  // Token introspection and revocation. The API verifies its self-contained
+  // tokens against the published keys and never asks the provider; such a
+  // token cannot be revoked one by one (the API checks the app and the
+  // connection on every request instead).
+  "/oauth2/introspect",
+  "/oauth2/revoke",
+  // The approve and deny steps. Only the connect page's actions call them,
+  // in-process (models/api/connect.ts), with the approval context set.
+  "/oauth2/continue",
+  "/oauth2/consent",
+  // Pushed authorization requests (RFC 9126): not offered.
+  "/oauth2/par",
+  // The library's own copy of the discovery document under the base path.
+  // It is served at the site root (metadata.ts), where RFC 8414 §3.1 places
+  // it, without the endpoints closed here.
+  "/.well-known/oauth-authorization-server",
 ];
+
+/**
+ * Discovery entries for endpoints that `DISABLED_PATHS` closes. The library
+ * always lists them, so `metadata.ts` removes them.
+ */
+export const UNSERVED_METADATA_KEYS = [
+  "introspection_endpoint",
+  "introspection_endpoint_auth_methods_supported",
+  "introspection_endpoint_auth_signing_alg_values_supported",
+  "revocation_endpoint",
+  "revocation_endpoint_auth_methods_supported",
+  "revocation_endpoint_auth_signing_alg_values_supported",
+] as const;
 
 /** The adapter models of the jwt() and oauth-provider plugins. */
 const oauthProviderSchema = {
@@ -168,24 +198,30 @@ function isStaff(
 }
 
 /**
- * The library's exceptions can carry credentials in SQL bind values, so with
- * the provider on, database errors are logged by name only. Better Auth's own
- * errors (`BetterAuthError`, `APIError`) are written by the library and keep
- * their message.
+ * A database error's message carries the failed SQL and its bind values
+ * (Drizzle: `Failed query: ...` then `params: ...`), and with the provider on
+ * those include client secrets, authorization codes and session tokens.
  */
-function describeForLog(value: unknown) {
-  if (!(value instanceof Error)) return typeof value;
-  return value.name === "BetterAuthError" || value.name === "APIError"
-    ? `${value.name}: ${value.message}`
-    : value.name;
-}
+const FAILED_QUERY = "Failed query";
 
-const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
+/**
+ * Better Auth's log lines with the provider on. An error argument is logged
+ * by class and code only, never its message. The line itself is the
+ * library's own text, except when it is a database error's message (the
+ * router used to log those as the line), which is withheld.
+ */
+export const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
   log(level, message, ...args) {
     const text =
-      typeof message === "string" ? message : describeForLog(message);
+      typeof message !== "string"
+        ? JSON.stringify(errorLogFields(message))
+        : message.includes(FAILED_QUERY)
+          ? "database error (message withheld)"
+          : message;
     const line = `[Better Auth] ${text}`;
-    const details = args.map(describeForLog);
+    const details = args.map((arg) =>
+      arg instanceof Error ? errorLogFields(arg) : typeof arg,
+    );
     const write =
       level === "error"
         ? console.error
@@ -196,6 +232,17 @@ const redactingLogger: NonNullable<BetterAuthOptions["logger"]> = {
     else write(line);
   },
 };
+
+/** Whether an authorization request asks for a new sign-in. */
+export function requiresNewSignIn(query: {
+  prompt?: string;
+  max_age?: number | string;
+}) {
+  const prompts = new Set(query.prompt?.split(" ").filter(Boolean));
+  return (
+    prompts.has("login") || prompts.has("create") || query.max_age !== undefined
+  );
+}
 
 function createOAuthProviderPlugins() {
   return [
@@ -242,6 +289,22 @@ function createOAuthProviderPlugins() {
           }
           return active.connectionId;
         },
+      },
+      // A request that asks for a new sign-in (`prompt=login`,
+      // `prompt=create`, or `max_age`) is refused back to the app with
+      // `login_required`, the error OIDC Core §3.1.2.1 names for a server
+      // that cannot reauthenticate. The connect page cannot force a new
+      // login: it shows a signed-in admin the approval screen, and after
+      // approving the library would send them to log in again, round and
+      // round. Runs before the user is sent anywhere.
+      beforeAuthorization: ({ query }) => {
+        if (requiresNewSignIn(query)) {
+          throw new APIError("BAD_REQUEST", {
+            error: "login_required",
+            error_description:
+              "a new sign-in cannot be required: send the request without prompt=login, prompt=create or max_age",
+          });
+        }
       },
       // One protected resource, the API. Per-client resource enforcement
       // stays on (the default): a client must be linked to it.

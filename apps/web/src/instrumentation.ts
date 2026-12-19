@@ -21,6 +21,7 @@ export const onRequestError: Instrumentation.onRequestError = async (
   const { buildErrorContextProps, extractRouteProps } = await import(
     "./lib/posthog-error-context"
   );
+  const { scrubAnalyticsEvent } = await import("./lib/analytics-url");
 
   let distinctId: string | null = null;
   if (request.headers.cookie) {
@@ -74,15 +75,21 @@ export const onRequestError: Instrumentation.onRequestError = async (
   const errorContext = buildErrorContextProps(err);
   const routeProps = extractRouteProps(request.path);
 
-  posthog.captureException(err, distinctId || undefined, {
-    ...flatten({ request: sanitizedRequest, context }),
-    ...errorContext,
-    ...routeProps,
-    route_path: context.routePath,
-    route_type: context.routeType,
-    router_kind: context.routerKind,
-    render_source: context.renderSource,
-    request_path: request.path,
-    request_method: request.method,
-  });
+  // Some pages' query string stays out of analytics, also in the path and
+  // the referer header (lib/analytics-url.ts).
+  posthog.captureException(
+    err,
+    distinctId || undefined,
+    scrubAnalyticsEvent({
+      ...flatten({ request: sanitizedRequest, context }),
+      ...errorContext,
+      ...routeProps,
+      route_path: context.routePath,
+      route_type: context.routeType,
+      router_kind: context.routerKind,
+      render_source: context.renderSource,
+      request_path: request.path,
+      request_method: request.method,
+    }),
+  );
 };

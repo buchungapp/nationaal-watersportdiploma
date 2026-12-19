@@ -12,7 +12,7 @@
 
 import assert from "node:assert";
 import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { AUDIENCE } from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
@@ -22,8 +22,9 @@ import {
   GRANT_CLAIM,
   OAUTH_SCOPES,
   runAsConnectApproval,
+  UNSERVED_METADATA_KEYS,
 } from "../../auth/oauth-provider.ts";
-import { getBetterAuth } from "../../auth/runtime.ts";
+import { getBetterAuth, handleAuthRequest } from "../../auth/runtime.ts";
 import { useQuery, withDatabase } from "../../contexts/index.ts";
 import {
   App,
@@ -259,6 +260,18 @@ after(async () => {
     );
     await query.execute(
       sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_consent()`,
+    );
+    await query.execute(
+      sql`DROP TRIGGER IF EXISTS c1_flow_test_fail_token ON better_auth.oauth_access_token`,
+    );
+    await query.execute(
+      sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_token()`,
+    );
+    await query.execute(
+      sql`DROP TRIGGER IF EXISTS c1_flow_test_fail_consent_delete ON better_auth.oauth_consent`,
+    );
+    await query.execute(
+      sql`DROP FUNCTION IF EXISTS public.c1_flow_test_fail_consent_delete()`,
     );
     const appIds = query
       .select({ id: s.apiApp.id })
@@ -812,6 +825,74 @@ test("7. client credentials with resource give a verified JWT for the API; witho
     assert.ok(!(await asUser.text()).includes("access_token"));
   }));
 
+test("a database error in the HTTP handler is logged by class and code, without the query's values", () =>
+  withDb(async () => {
+    const clientId = fixtures.app.clientId;
+    assert.match(clientId, /^[A-Za-z0-9]+$/);
+    const query = useQuery();
+    await query.execute(sql`
+      CREATE FUNCTION public.c1_flow_test_fail_token() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'token write refused by the flow test';
+      END;
+      $$`);
+    await query.execute(
+      sql.raw(`
+      CREATE TRIGGER c1_flow_test_fail_token
+      BEFORE INSERT ON better_auth.oauth_access_token
+      FOR EACH ROW WHEN (NEW.client_id = '${clientId}')
+      EXECUTE FUNCTION public.c1_flow_test_fail_token()`),
+    );
+    const lines: unknown[][] = [];
+    const record = (...args: unknown[]) => {
+      lines.push(args);
+    };
+    const spies = [
+      mock.method(console, "error", record),
+      mock.method(console, "warn", record),
+      mock.method(console, "info", record),
+      mock.method(console, "log", record),
+    ];
+    let response: Response;
+    try {
+      // Without `resource` the token is opaque and stored: the insert fails.
+      response = await handleAuthRequest(
+        new Request(`${BASE}/api/auth/oauth2/token`, {
+          method: "POST",
+          headers: {
+            ...basic(fixtures.app),
+            "content-type": "application/x-www-form-urlencoded",
+            "x-forwarded-for": `10.200.${randomBytes(1)[0]}.${randomBytes(1)[0]}`,
+          },
+          body: new URLSearchParams({
+            grant_type: "client_credentials",
+          }).toString(),
+        }),
+      );
+    } finally {
+      for (const spy of spies) spy.mock.restore();
+      await query.execute(
+        sql`DROP TRIGGER c1_flow_test_fail_token ON better_auth.oauth_access_token`,
+      );
+      await query.execute(sql`DROP FUNCTION public.c1_flow_test_fail_token()`);
+    }
+
+    assert.strictEqual(response.status, 500);
+    assert.strictEqual(await response.text(), "");
+    const written = JSON.stringify(lines);
+    assert.ok(lines.length > 0, "nothing was logged");
+    for (const forbidden of [
+      "Failed query",
+      "params",
+      "refused by the flow test",
+      clientId,
+    ]) {
+      assert.ok(!written.includes(forbidden), `${forbidden}: ${written}`);
+    }
+    assert.ok(written.includes("P0001"), written);
+  }));
+
 test("8. a token from the code grant, requested with resource, does not carry the grant claim", () =>
   withDb(async () => {
     const { payload } = await verifyJwt(state.codeGrantToken);
@@ -945,6 +1026,199 @@ test("a disconnected connection is dead; connecting again gives a new id", () =>
     const rows = await connectionRows(fixtures.locationB);
     assert.strictEqual(rows.length, 2);
     assert.strictEqual(rows.filter((row) => row.revokedAt === null).length, 1);
+  }));
+
+test("a disconnect is one transaction: if removing the consent fails, the connection stays live", () =>
+  withDb(async () => {
+    const locationD = await createLocation("d");
+    const connected = await connect(fixtures.admin1, locationD);
+    const connectionId = connected.connectionId;
+    assert.match(connectionId, /^[0-9a-f-]{36}$/);
+    const consents = () =>
+      useQuery()
+        .select({ id: s.betterAuthOauthConsent.id })
+        .from(s.betterAuthOauthConsent)
+        .where(eq(s.betterAuthOauthConsent.referenceId, connectionId));
+    assert.strictEqual((await consents()).length, 1);
+
+    const query = useQuery();
+    await query.execute(sql`
+      CREATE FUNCTION public.c1_flow_test_fail_consent_delete() RETURNS trigger
+      LANGUAGE plpgsql AS $$
+      BEGIN
+        RAISE EXCEPTION 'consent delete refused by the flow test';
+      END;
+      $$`);
+    await query.execute(
+      sql.raw(`
+      CREATE TRIGGER c1_flow_test_fail_consent_delete
+      BEFORE DELETE ON better_auth.oauth_consent
+      FOR EACH ROW WHEN (OLD.reference_id = '${connectionId}')
+      EXECUTE FUNCTION public.c1_flow_test_fail_consent_delete()`),
+    );
+    try {
+      await assert.rejects(
+        Connection.revoke({
+          id: connectionId,
+          locationId: locationD,
+          userId: fixtures.admin1.id,
+        }),
+      );
+    } finally {
+      await query.execute(
+        sql`DROP TRIGGER c1_flow_test_fail_consent_delete ON better_auth.oauth_consent`,
+      );
+      await query.execute(
+        sql`DROP FUNCTION public.c1_flow_test_fail_consent_delete()`,
+      );
+    }
+
+    const afterFailure = await Connection.resolve({
+      id: connectionId,
+      oauthClientId: fixtures.app.clientId,
+    });
+    assert.strictEqual(afterFailure?.live, true);
+    assert.strictEqual((await consents()).length, 1);
+
+    // The retry succeeds, and so does a second one.
+    const revoked = await Connection.revoke({
+      id: connectionId,
+      locationId: locationD,
+      userId: fixtures.admin1.id,
+    });
+    assert.ok(revoked.revokedAt);
+    assert.deepStrictEqual(await consents(), []);
+    const again = await Connection.revoke({
+      id: connectionId,
+      locationId: locationD,
+      userId: fixtures.admin2.id,
+    });
+    assert.deepStrictEqual(again.revokedAt, revoked.revokedAt);
+  }));
+
+test("the auth handler answers 404 for the provider routes the flow does not use over HTTP", () =>
+  withDb(async () => {
+    // Each with credentials or a session a real caller would send, so a 404
+    // is the closed route and not a refusal for missing input.
+    const started = await startConnect(fixtures.admin1);
+    const token = (await (await clientCredentials(fixtures.app)).json()) as {
+      access_token: string;
+    };
+    const closed: Array<[string, Parameters<typeof call>[1]]> = [
+      [
+        "/oauth2/introspect",
+        { headers: basic(fixtures.app), form: { token: token.access_token } },
+      ],
+      [
+        "/oauth2/revoke",
+        { headers: basic(fixtures.app), form: { token: token.access_token } },
+      ],
+      [
+        "/oauth2/continue",
+        {
+          headers: fixtures.admin1.headers,
+          json: { postLogin: true, oauth_query: started.oauthQuery },
+        },
+      ],
+      [
+        "/oauth2/consent",
+        {
+          headers: fixtures.admin1.headers,
+          json: { accept: true, oauth_query: started.oauthQuery },
+        },
+      ],
+      [
+        "/oauth2/par",
+        {
+          headers: basic(fixtures.app),
+          form: authorizeQuery(fixtures.app, pkce().challenge),
+        },
+      ],
+      ["/.well-known/oauth-authorization-server", {}],
+    ];
+    for (const [path, init] of closed) {
+      const response = await call(path, init);
+      assert.strictEqual(response.status, 404, path);
+      // A trailing slash is the same path.
+      const slashed = await call(`${path}/`, init);
+      assert.strictEqual(slashed.status, 404, `${path}/`);
+    }
+
+    // The flow itself, which calls continue and consent in-process, still
+    // ends with a token for the connection.
+    const location = await createLocation("closed-routes");
+    const connected = await connect(fixtures.admin1, location);
+    const exchanged = await exchangeCode(connected.code, connected.verifier);
+    assert.strictEqual(exchanged.status, 200);
+    const body = (await exchanged.json()) as { connection_id?: string };
+    assert.strictEqual(body.connection_id, connected.connectionId);
+  }));
+
+test("prompt and max_age end in a defined state: login and max_age are refused, none is answered, consent asks again", () =>
+  withDb(async () => {
+    const authorizeAs = (overrides: Record<string, string>) => {
+      const query = authorizeQuery(fixtures.app, pkce().challenge, overrides);
+      return call("/oauth2/authorize", {
+        headers: browser(fixtures.admin2.headers),
+        query,
+      }).then((response) => ({ response, state: query.state }));
+    };
+    const expectRefused = async (
+      overrides: Record<string, string>,
+      error: string,
+    ) => {
+      const { response, state } = await authorizeAs(overrides);
+      assert.strictEqual(response.status, 302, JSON.stringify(overrides));
+      const target = location(response);
+      assert.strictEqual(
+        `${target.origin}${target.pathname}`,
+        REDIRECT_URI,
+        JSON.stringify(overrides),
+      );
+      assert.strictEqual(
+        target.searchParams.get("error"),
+        error,
+        JSON.stringify(overrides),
+      );
+      assert.strictEqual(target.searchParams.get("state"), state);
+      assert.strictEqual(target.searchParams.get("code"), null);
+    };
+
+    // A signed-in admin is sent back to the app at once, not to /koppelen.
+    await expectRefused({ prompt: "login" }, "login_required");
+    await expectRefused({ prompt: "login consent" }, "login_required");
+    await expectRefused({ prompt: "create" }, "login_required");
+    await expectRefused({ max_age: "3600" }, "login_required");
+    await expectRefused({ max_age: "0" }, "login_required");
+
+    // prompt=none: the connect page is always needed, so no code without
+    // interaction.
+    await expectRefused({ prompt: "none" }, "interaction_required");
+
+    // prompt=consent: the connect page, and approving there gives a code.
+    const { response } = await authorizeAs({ prompt: "consent" });
+    assert.strictEqual(response.status, 302);
+    const next = location(response);
+    assert.strictEqual(next.pathname, "/koppelen");
+    const approved = await approveConnectRequest({
+      headers: fixtures.admin2.headers,
+      oauthQuery: next.search.slice(1),
+      locationId: fixtures.locationA,
+      displayName: fixtures.admin2.name,
+    });
+    assert.ok(new URL(approved.url).searchParams.get("code"));
+
+    // Without a session: refused at once as well, before the login page.
+    const anonymous = await call("/oauth2/authorize", {
+      headers: browser(),
+      query: authorizeQuery(fixtures.app, pkce().challenge, {
+        prompt: "login",
+      }),
+    });
+    assert.strictEqual(
+      location(anonymous).searchParams.get("error"),
+      "login_required",
+    );
   }));
 
 test("9. deleting the approving user leaves the connection in place", () =>
@@ -1101,9 +1375,20 @@ test("the provider publishes OAuth metadata and no OpenID Connect surface", () =
     );
     assert.strictEqual(atRoot.status, 200);
     assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
+    // The library's document without the endpoints the handler closes.
+    const served = { ...metadata } as Record<string, unknown>;
+    for (const key of UNSERVED_METADATA_KEYS) {
+      assert.ok(key in served, `the library no longer lists ${key}`);
+      delete served[key];
+    }
+    const document = (await atRoot.json()) as Record<string, unknown>;
+    assert.deepStrictEqual(document, JSON.parse(JSON.stringify(served)));
     assert.deepStrictEqual(
-      await atRoot.json(),
-      JSON.parse(JSON.stringify(metadata)),
+      Object.keys(document).filter(
+        (key) =>
+          key.startsWith("introspection") || key.startsWith("revocation"),
+      ),
+      [],
     );
 
     for (const path of [

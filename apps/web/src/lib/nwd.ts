@@ -6,6 +6,7 @@ import {
   Cohort,
   Course,
   Curriculum,
+  errorLogFields,
   KSS,
   Location,
   Logbook,
@@ -192,6 +193,21 @@ async function makeRequest<T>(cb: () => Promise<T>) {
     });
   } catch (error) {
     console.error(error);
+    throw error;
+  }
+}
+
+/**
+ * `makeRequest` for the API app functions. Their errors come from Better
+ * Auth and the database, whose messages can carry SQL bind values (an app's
+ * secret among them), so the error is logged by class and code only. The
+ * action replaces it with a fixed text for the browser.
+ */
+async function makeApiAppRequest<T>(event: string, cb: () => Promise<T>) {
+  try {
+    return await withSupabaseClient(supabaseConfig, cb);
+  } catch (error) {
+    console.error(`[api-apps] ${event} failed`, errorLogFields(error));
     throw error;
   }
 }
@@ -989,7 +1005,7 @@ async function requireSystemAdminHeaders() {
 }
 
 export const listApiApps = async () => {
-  return makeRequest(async () => {
+  return makeApiAppRequest("list", async () => {
     await requireSystemAdminHeaders();
     return Api.App.list();
   });
@@ -1002,7 +1018,7 @@ export const createApiApp = async (input: {
   redirectUris: string[];
   maxScopes: Auth.OAuthScope[];
 }) => {
-  return makeRequest(async () => {
+  return makeApiAppRequest("create", async () => {
     const requestHeaders = await requireSystemAdminHeaders();
     const created = await Api.App.create({ headers: requestHeaders, ...input });
     return { clientId: created.clientId, clientSecret: created.clientSecret };
@@ -1010,7 +1026,7 @@ export const createApiApp = async (input: {
 };
 
 export const setApiAppSuspended = async (id: string, suspended: boolean) => {
-  return makeRequest(async () => {
+  return makeApiAppRequest(suspended ? "suspend" : "resume", async () => {
     const requestHeaders = await requireSystemAdminHeaders();
     if (suspended) {
       await Api.App.suspend({ headers: requestHeaders, id });
@@ -1021,7 +1037,7 @@ export const setApiAppSuspended = async (id: string, suspended: boolean) => {
 };
 
 export const rotateApiAppSecret = async (id: string) => {
-  return makeRequest(async () => {
+  return makeApiAppRequest("rotate-secret", async () => {
     const requestHeaders = await requireSystemAdminHeaders();
     return Api.App.rotateSecret({ headers: requestHeaders, id });
   });

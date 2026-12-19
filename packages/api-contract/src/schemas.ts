@@ -24,6 +24,13 @@ const NonEmptyString = Schema.String.check(Schema.isNonEmpty());
  * because Postgres keeps microseconds and a cursor must not lose them.
  */
 export const Timestamp = Schema.String.check(
+  // A real date and time, not February 31 or 24:00: already in the
+  // normalized form, so normalizing changes nothing. Before the pattern,
+  // which carries the annotations below into the OpenAPI document.
+  Schema.makeFilter(
+    (input: string) =>
+      normalizeInstant(input) === input || "Expected an existing date and time",
+  ),
   Schema.isPattern(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/u),
 ).annotate({
   identifier: "Timestamp",

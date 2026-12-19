@@ -29,6 +29,7 @@ export {
   getAuthBaseUrl,
   getAuthSecret,
   getBetterAuth,
+  handleAuthRequest,
   resolveAuthBaseUrl,
   resolveTrustedAuthOrigins,
   type Session,

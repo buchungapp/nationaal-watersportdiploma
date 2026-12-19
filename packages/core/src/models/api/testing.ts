@@ -233,16 +233,21 @@ export function clientCredentials(
  * Signs a JWT with the provider's own current key, as `at+jwt`, with the
  * claims given. For tokens the provider would never issue (expired, another
  * audience, a user's token with odd claims), to check what the API refuses.
- * `iss` and `aud` default to the provider's issuer.
+ * `iss` and `aud` default to the provider's issuer. `header` replaces the
+ * protected header's fields other than `alg` and `kid` (by default
+ * `typ: "at+jwt"`); without `typ` in it the token has none.
  */
-export async function signWithProviderKey(payload: Record<string, unknown>) {
+export async function signWithProviderKey(
+  payload: Record<string, unknown>,
+  header: Record<string, unknown> = { typ: "at+jwt" },
+) {
   const context = await getBetterAuth().$context;
   const plugin = context.getPlugin("jwt");
   assert.ok(plugin, "the jwt() plugin is not configured");
   return signJWT({ context } as GenericEndpointContext, {
     options: plugin.options,
     payload,
-    header: { typ: "at+jwt" },
+    header,
   });
 }
 
