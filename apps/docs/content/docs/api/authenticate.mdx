@@ -1,0 +1,103 @@
+---
+title: Authenticate
+description: Get an access token with the client credentials grant and name the connection on every request.
+---
+
+Every API request carries two things:
+
+- an **access token** for your app, in the `Authorization` header;
+- the **connection id** of the school the request is for, in the `NWD-Connection` header.
+
+Your server gets the token with the OAuth 2.0 client credentials grant, using your client id and secret. One token serves every school that connected your app: the `NWD-Connection` header says which one a request is for.
+
+## Get a token
+
+```bash title="Request"
+curl -X POST https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token \
+  -u "$NWD_CLIENT_ID:$NWD_CLIENT_SECRET" \
+  -d grant_type=client_credentials \
+  --data-urlencode resource=https://api.nationaalwatersportdiploma.nl \
+  --data-urlencode "scope=certificates:read certificate_holders:read"
+```
+
+| Parameter | Value |
+| --- | --- |
+| `grant_type` | `client_credentials` |
+| `resource` | `https://api.nationaalwatersportdiploma.nl`, exactly. Without it you get a token the API refuses. |
+| `scope` | The scopes NWD approved for your app, separated by spaces. Asking for a scope your app was not approved for is refused. |
+
+The client id and secret go in an HTTP Basic `Authorization` header, which is what `curl -u` sends.
+
+{/* schema: oauth-token */}
+```json title="Response"
+{
+  "access_token": "EXAMPLE_ACCESS_TOKEN",
+  "token_type": "Bearer",
+  "expires_in": 3600,
+  "scope": "certificates:read certificate_holders:read"
+}
+```
+
+`expires_in` is the lifetime of the token in seconds: one hour.
+
+The token is opaque to your app. Do not read or decode its contents; its format can change.
+
+## Keep the token until it expires
+
+Request a token, keep it in memory on your server, and use it for every request until it expires. Then request a new one. Do not request a token for each API call.
+
+If the API answers `401` with [`unauthorized`](/docs/api/errors#unauthorized) while your token should still be valid, request a new token and retry once. If a new token is refused too, stop and check the next section.
+
+## Name the connection
+
+Send the token and the connection id with every request:
+
+```bash title="Request"
+curl https://api.nationaalwatersportdiploma.nl/v1/connection \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "NWD-Connection: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+```
+
+{/* schema: Connection */}
+```json title="Response"
+{
+  "id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f",
+  "location": {
+    "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
+    "handle": "jachthaven",
+    "name": "Jachthaven"
+  },
+  "scopes": ["certificates:read"],
+  "connectedAt": "2026-04-01T08:00:00.000000Z"
+}
+```
+
+A request without `NWD-Connection`, or with a value that is not a UUID, is refused with [`validation_failed`](/docs/api/errors#validation_failed). A connection that is unknown, belongs to another app, or was disconnected is refused with [`connection_inactive`](/docs/api/errors#connection_inactive).
+
+## Which scopes apply
+
+A request can use a scope only when all three of these include it:
+
+- the token;
+- the connection, as the school approved it;
+- your app, as NWD currently approves it.
+
+So ask for every scope your app was approved for when you request a token, and the school's approval decides the rest.
+
+## When credentials stop working
+
+| What happened | What you see | What to do |
+| --- | --- | --- |
+| The token expired | `401` [`unauthorized`](/docs/api/errors#unauthorized) | Request a new token. |
+| The token was requested without `resource`, or came from connecting a school | `401` [`unauthorized`](/docs/api/errors#unauthorized) | Request a token with the client credentials grant and `resource`. |
+| NWD suspended your app | `401` [`unauthorized`](/docs/api/errors#unauthorized) on every request; no new tokens | Contact NWD. |
+| NWD replaced your client secret | The token endpoint refuses the old secret | Use the new secret. |
+| The school disconnected your app | `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | Stop calling for that connection. |
+
+Your app has one client secret at a time. A new secret replaces the old one at once, so NWD agrees the moment with you beforehand.
+
+Tokens of a suspended app stay valid until they expire, but the API checks your app and the connection on every request and refuses them straight away.
+
+## Keep the secret on your server
+
+The client secret and the access token belong on your server. Never put them in a browser, a mobile app or a public repository. The API sends no CORS headers: browsers cannot call it.

@@ -1,0 +1,16 @@
+---
+title: Reference
+description: Every operation of API v1, generated from its OpenAPI document.
+---
+
+Each page describes one operation: its address, the scope it needs, the `NWD-Connection` header, the query parameters, every response with its body, and the response headers.
+
+| Operation | Address | Scope |
+| --- | --- | --- |
+| [List certificates](/docs/api/reference/list-certificates) | `GET /v1/certificates` | `certificates:read` |
+| [Get the connection](/docs/api/reference/get-connection) | `GET /v1/connection` | none beyond an active connection |
+| [Get the OpenAPI document](/docs/api/reference/get-openapi-document) | `GET /v1/openapi.json` | none; no token needed |
+
+All addresses are relative to `https://api.nationaalwatersportdiploma.nl`. There is no way to send requests from these pages: the API has no test environment, and its data concerns minors.
+
+Download the OpenAPI 3.1 document from [`/openapi.json`](/openapi.json) on this site.

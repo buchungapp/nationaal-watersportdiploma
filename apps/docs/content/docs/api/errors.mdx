@@ -1,0 +1,135 @@
+---
+title: Errors
+description: Every error the API returns, what causes it and what to do.
+---
+
+When a request fails, the API answers with an HTTP status of 400 or higher and a JSON body in one shape:
+
+{/* schema: ValidationFailed */}
+```json title="Response"
+{
+  "error": {
+    "code": "validation_failed",
+    "message": "The query is not valid.",
+    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed",
+    "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c",
+    "details": [
+      { "path": "query.limit", "message": "Expected a value between 1 and 100, got 500" }
+    ]
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `code` | What went wrong. Act on this. The codes are listed below. |
+| `message` | An explanation for you, the developer. It can change at any time: do not act on it or show it to your users. |
+| `docUrl` | The section of this page about the code. |
+| `requestId` | The id of the request, the same as the `X-Request-Id` response header. Quote it when you ask NWD for help. |
+| `details` | Only with `validation_failed`: the problems with the request, at most 20. Each has a `path`, such as `query.limit` or `header.nwd-connection`, and a `message` of at most 200 characters. |
+
+You can send your own `X-Request-Id` header with a request: 1 to 128 letters, digits, `_`, `.` or `-`. The API then uses it as the request id. Otherwise the API makes one.
+
+## Error codes
+
+### `validation_failed` [#validation_failed]
+
+Status `400`. The request is malformed:
+
+- a query parameter is unknown or has a bad value;
+- the cursor is malformed, or belongs to other filters;
+- the `NWD-Connection` header is missing or is not a UUID.
+
+`details` lists the problems. Fix the request; sending it again unchanged fails again. For a cursor problem, start again from the first page with the filters you want.
+
+### `unauthorized` [#unauthorized]
+
+Status `401`, with the header `WWW-Authenticate: Bearer`. The token is missing, not valid, or expired; it was not issued to your app with the client credentials grant and `resource`; or NWD suspended your app.
+
+Request a new token and retry once. If a new token is refused too, check how you request it on [Authenticate](/docs/api/authenticate). If it still fails, contact NWD: your app may be suspended.
+
+### `connection_inactive` [#connection_inactive]
+
+Status `403`. The connection in `NWD-Connection` is unknown, belongs to another app, or the school disconnected it. The API does not say which, so that no app can find out which connection ids exist.
+
+Check that you sent the right connection id for this school. If you did, the school disconnected your app: stop calling the API for this connection, and show in your app that the school is no longer connected. The school can connect again, which gives a new connection id. See [Connect a school](/docs/api/connect#connecting-again).
+
+### `forbidden` [#forbidden]
+
+Status `403`. The connection does not have the scope this operation needs. Each operation in the [reference](/docs/api/reference) lists its scope.
+
+A request can use a scope only when the token, the connection and your app's approval all include it. Request your token with every scope your app was approved for. If the school did not approve the scope, ask its administrator to connect again. See [Which scopes apply](/docs/api/authenticate#which-scopes-apply).
+
+### `not_found` [#not_found]
+
+Status `404`. There is no such operation at this address. Check the method, the path and the host: every operation starts with `https://api.nationaalwatersportdiploma.nl/v1`. The API also answers `not_found` to every request while NWD has switched it off.
+
+### `rate_limited` [#rate_limited]
+
+Status `429`, with the header `Retry-After`. Your app or this connection sent too many requests this minute. Wait the number of seconds in `Retry-After`, then continue. See [Rate limits](/docs/api/rate-limits).
+
+### `internal_error` [#internal_error]
+
+Status `500`. Something went wrong at NWD. Retry later, and wait longer after each failed attempt. If it keeps failing, contact NWD and quote the `requestId`.
+
+### `service_unavailable` [#service_unavailable]
+
+Status `503`. A service the API depends on is unavailable. Retry later, and wait longer after each failed attempt.
+
+## When several errors apply
+
+The API checks a request in this order and answers with the first error it finds:
+
+| Order | Check | Code |
+| --- | --- | --- |
+| 1 | Host, and whether the API is switched on | `not_found` |
+| 2 | Operation | `not_found` |
+| 3 | Token | `unauthorized` |
+| 4 | Rate limit of your app | `rate_limited` |
+| 5 | `NWD-Connection` header | `validation_failed` |
+| 6 | Connection | `connection_inactive` |
+| 7 | Rate limit of the connection | `rate_limited` |
+| 8 | Scope | `forbidden` |
+| 9 | Query | `validation_failed` |
+
+For example, a request with an expired token and a bad query parameter gets `unauthorized`. After you fix the token, the same request gets `validation_failed`.
+
+## Examples
+
+{/* schema: Unauthorized */}
+```json title="401 Unauthorized"
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "The access token has expired.",
+    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized",
+    "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
+  }
+}
+```
+
+{/* schema: ConnectionInactive */}
+```json title="403 Forbidden"
+{
+  "error": {
+    "code": "connection_inactive",
+    "message": "The connection is not active.",
+    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive",
+    "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
+  }
+}
+```
+
+{/* schema: RateLimited */}
+```json title="429 Too Many Requests"
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "Too many requests for this connection.",
+    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited",
+    "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
+  }
+}
+```
+
+Messages in these examples are illustrations: the real ones can differ.

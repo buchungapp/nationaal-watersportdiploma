@@ -1,0 +1,151 @@
+---
+title: Certificates
+description: List the certificates a location issued, field by field.
+---
+
+`GET /v1/certificates` lists the certificates that the connected location issued. It needs the scope `certificates:read`. With the scope `certificate_holders:read` as well, each certificate also carries the holder's name, date of birth and the certificate number.
+
+## List certificates
+
+```bash title="Request"
+curl "https://api.nationaalwatersportdiploma.nl/v1/certificates?limit=2" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "NWD-Connection: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+```
+
+With `certificate_holders:read`:
+
+{/* schema: CertificatePage */}
+```json title="Response"
+{
+  "items": [
+    {
+      "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
+      "issuedAt": "2026-05-01T09:30:00.123456Z",
+      "title": "Jachtzeilen Zee 3",
+      "location": {
+        "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
+        "handle": "jachthaven",
+        "name": "Jachthaven"
+      },
+      "course": { "handle": "jacht-kajuitzeilen-zee-volwassenen", "title": "Jachtzeilen Zee" },
+      "discipline": { "handle": "jachtzeilen", "title": "Jachtzeilen" },
+      "gearType": { "handle": "scherp-jacht-enkel-roer-8-9m", "title": "Scherp jacht enkel roer (8-9m)" },
+      "degree": { "handle": "niveau-3", "title": "3", "rank": 3 },
+      "categories": [
+        {
+          "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
+          "handle": "volwassenen",
+          "title": "(Jong)Volwassenen"
+        },
+        {
+          "type": { "handle": "vaarwater", "title": "Vaarwater" },
+          "handle": "zee",
+          "title": "Zee"
+        }
+      ],
+      "holder": {
+        "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70",
+        "firstName": "Sanne",
+        "lastNamePrefix": "van der",
+        "lastName": "Berg",
+        "dateOfBirth": "1986-03-09"
+      },
+      "number": "AB12CD34EF"
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+Without `certificate_holders:read`, the holder has only its `id`, and `number` is absent:
+
+{/* schema: CertificatePage */}
+```json title="Response"
+{
+  "items": [
+    {
+      "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
+      "issuedAt": "2026-05-01T09:30:00.123456Z",
+      "title": "Zwaardboot 1-mans Jeugd 1",
+      "location": {
+        "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
+        "handle": "jachthaven",
+        "name": "Jachthaven"
+      },
+      "course": { "handle": "zwaardboot-1-mans-jeugd", "title": "Zwaardboot 1-mans Jeugd" },
+      "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
+      "gearType": { "handle": "optimist", "title": "Optimist" },
+      "degree": { "handle": "niveau-1", "title": "1", "rank": 1 },
+      "categories": [
+        {
+          "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
+          "handle": "jeugd",
+          "title": "Jeugd"
+        }
+      ],
+      "holder": { "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70" }
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+The personal fields are **absent**, not `null`. Every certificate on a page has the same form.
+
+## Which certificates
+
+The list holds the certificates of the connection's location that:
+
+- have been issued;
+- have not been withdrawn;
+- are already visible. A school can issue a certificate that becomes visible later.
+
+They are sorted by `issuedAt`, oldest first, then by `id`. A page holds 20 certificates unless you set `limit`; see [Pagination](/docs/api/pagination).
+
+## Query parameters
+
+| Parameter | Meaning |
+| --- | --- |
+| `limit` | Certificates per page, 1 to 100. Default 20. |
+| `cursor` | The `nextCursor` of the previous page. See [Pagination](/docs/api/pagination). |
+| `issuedAfter` | Only certificates issued at or after this moment (inclusive). |
+| `issuedBefore` | Only certificates issued before this moment (exclusive). |
+
+Write `issuedAfter` and `issuedBefore` as an ISO 8601 date and time with an offset, `Z` or `±HH:MM`, and at most six fractional digits: `2026-05-01T11:30:00+02:00` or `2026-05-01T09:30:00Z`. Encode `+` as `%2B` in the query string.
+
+An unknown query parameter is refused with [`validation_failed`](/docs/api/errors#validation_failed), and so is a value outside these rules.
+
+`issuedAfter` is not a way to fetch only what changed: see [Staying in step](/docs/api/staying-in-step).
+
+## Fields
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | UUID | The certificate. Use it as the key in your own data. |
+| `issuedAt` | date-time | When the certificate was issued. UTC, always six fractional digits, such as `2026-05-01T09:30:00.123456Z`. |
+| `title` | string | The course title, a space, and the degree title. Never empty. |
+| `location` | object | The location that issued the certificate: `id` (UUID), `handle` and `name`. |
+| `course` | object | The course: `handle` and `title`. |
+| `discipline` | object | The discipline of the course: `handle` and `title`. |
+| `gearType` | object | The type of gear used: `handle` and `title`. |
+| `degree` | object | The degree obtained: `handle`, `title` and `rank`. A higher `rank` is a higher degree within the course. |
+| `categories` | array | Every category of the course, such as its age category and, for some courses, the sailing water. An empty list when the course has none, as instructor courses do, never `null`. Each entry has a `handle`, a `title` and a `type`: the kind of category, with its own `handle` and `title`, or `null` for a category that has no kind. The order is fixed: grouped by kind, kinds and the categories within a kind each in NWD's own order, entries without a kind last. To find the age category, take the entry whose `type.handle` is `leeftijdscategorie`. |
+| `holder.id` | UUID | The person who holds the certificate. It can change: see [Staying in step](/docs/api/staying-in-step#holder-ids-can-change). |
+| `holder.firstName` | string | Needs `certificate_holders:read`. |
+| `holder.lastNamePrefix` | string or `null` | The part of a Dutch last name that comes before it, such as `van der`. `null` when there is none. Needs `certificate_holders:read`. |
+| `holder.lastName` | string or `null` | Needs `certificate_holders:read`. |
+| `holder.dateOfBirth` | date or `null` | `YYYY-MM-DD`. `null` when none is stored. Needs `certificate_holders:read`. |
+| `number` | string | The certificate number, 10 characters. Needs `certificate_holders:read`. |
+
+A **handle** is a short, readable identifier, such as `zwaardboot-1-mans`. When no title or name is stored, the API returns the handle in its place, so titles and names are never empty.
+
+## When it fails
+
+| Answer | Cause | What to do |
+| --- | --- | --- |
+| `400` [`validation_failed`](/docs/api/errors#validation_failed) | A bad parameter, or a cursor used with other filters | Read `details`, fix the request. |
+| `403` [`forbidden`](/docs/api/errors#forbidden) | The connection does not have `certificates:read` | See [Which scopes apply](/docs/api/authenticate#which-scopes-apply). |
+| `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | The school disconnected your app | Stop calling for this connection. |
+
+All errors are listed on [Errors](/docs/api/errors).
