@@ -379,11 +379,14 @@ SELECT
   count(*) FILTER (WHERE deleted_at IS NOT NULL)                       AS deleted
 FROM auth.users;
 
--- 4. Ids used by keyless tables that have no auth.users row. Must be 0.
+-- 4. User ids without an auth.users row, in the columns that hold a user id
+--    and have no foreign key (all of them; cutover step 5 lists them). Must be 0.
 SELECT count(*) FROM (
   SELECT user_id FROM leercoach.chat
   UNION SELECT user_id FROM leercoach.portfolio
   UNION SELECT user_id FROM leercoach.upload_job
+  UNION SELECT contributed_by_user_id FROM ai_corpus.source
+        WHERE contributed_by_user_id IS NOT NULL
 ) k LEFT JOIN auth.users au ON au.id = k.user_id
 WHERE au.id IS NULL;
 ```
@@ -396,6 +399,17 @@ time and then the check of step 5, check `count(better_auth."user")` against que
 3's complement, start the A2
 build against the copy, log in as an existing account, create a new account, then
 run the rollback below and log in on the old build as both.
+
+**No address changes during the cutover.** From step 2 of the cutover until step
+5 has passed, no address may change: not with the staff script for address
+changes (`packages/scripts/src/update-user-email.ts`, the only way to change an
+address on the new build) and not on the old login. Step 4 writes
+every address in `auth.users` over the one in `better_auth.user`
+(`ON CONFLICT (id) DO UPDATE SET email = excluded.email`), and the staff script
+does not write `auth.users`: a change made with it before step 4 is undone in
+`better_auth.user` and kept in `public.user`, so the person logs in with the old
+address and the two tables disagree. Tell staff before step 2, and keep requests
+that arrive until after step 5.
 
 **Cutover**, in a quiet hour:
 
@@ -410,32 +424,86 @@ run the rollback below and log in on the old build as both.
    now on Better Auth is the source of truth for addresses, `auth.users` is no
    longer updated (the staff script for address changes writes only
    `better_auth.user` and `public.user`), and a later run would put old addresses
-   back. Keep steps 3 and 4 minutes apart: an account created on the old build
+   back. Until step 5 has passed, no address changes (see above). Keep steps 3
+   and 4 minutes apart: an account created on the old build
    between steps 2 and 3 that logs in on the new build before this step gets a
    second id, and this step then skips the original.
 5. Right after step 4, run `packages/db/scripts/list-unsynced-auth-users.sql`
    (read-only, ids only). The expected result is no rows. Each row is handled by
    hand as a reviewed step: one person writes the statements for the row, a second
-   checks the ids and the statements, and only then are they committed. Per
-   `reason`:
+   checks the ids and the statements, and only then are they committed.
+
+   The columns that hold a user id, from `packages/db/src/schema`:
+   - with a foreign key to `public."user"(auth_user_id)` (psql's `\d "user"` lists
+     them under "Referenced by"): `person.user_id`, `token.user_id` and
+     `feedback.inserted_by`, which refuse the delete of the row they point at,
+     and `api_connection.connected_by_user_id` and
+     `api_connection.revoked_by_user_id`, which are set to null by it;
+   - without a foreign key, so nothing checks them: `leercoach.chat.user_id`,
+     `leercoach.portfolio.user_id`, `leercoach.upload_job.user_id` and
+     `ai_corpus.source.contributed_by_user_id`, the columns of pre-flight query 4;
+   - in `better_auth`, referring to `better_auth.user(id)` with `ON DELETE
+     CASCADE`: `session`, `account`, `oauth_client`, `oauth_access_token`,
+     `oauth_refresh_token` and `oauth_consent`.
+
+   Ids also appear inside text: `ai_corpus.source.source_identifier`
+   (`user:<id>:…`) and the paths of uploaded files (`<id>/<hash>.pdf`). Nothing
+   looks rows up by them, so they may keep an old id. `public."user"` has no
+   foreign key itself until M2, so its row can exist before the account's
+   `better_auth.user` row.
+
+   **Removing an account** X, in one transaction: delete X's `token` rows, and its
+   chats, portfolios and upload jobs in `leercoach` and the `ai_corpus.source` rows
+   it contributed (their messages, versions and chunks go with them by cascade).
+   The files it uploaded are in the `portfolio-uploads` bucket under `<X>/`;
+   remove them there, since no foreign key reaches the bucket. Set `person.user_id` and `feedback.inserted_by` to null where
+   they hold X: the person and their certificates stay, without a login. Then
+   delete X's `public."user"` row, which sets the two `api_connection` columns to
+   null, and X's `better_auth.user` row if there is one, which takes the
+   `better_auth` rows above with it.
+
+   Per `reason`:
    - `address_taken`: Supabase account A (`auth_user_id`) was skipped because
      Better Auth account B (`better_auth_user_id`) has its address. B was created
-     by a login on the new build during the gap; A holds the person's data. In one
-     transaction: list what points at B, in every table with a foreign key to
-     `public."user"(auth_user_id)` (psql's `\d "user"` lists them under
-     "Referenced by") and in the keyless tables of pre-flight query 4. B is minutes old, so this is usually nothing.
-     Re-point each such row to A, or delete it where A already has the same.
-     Then delete B's `public."user"` row and `better_auth.user` B (its sessions and
-     login accounts go with it by `ON DELETE CASCADE`), and copy A with the sync
-     statement limited to that account (`AND au.id = '<A>'` added to its `WHERE`).
-     Run the check again. The person is logged out and next logs in as A.
+     by a login on the new build during the gap; A holds the person's data. B is
+     minutes old, so it usually holds little more than its `public."user"` row and
+     a session. In one transaction, in this order, because the foreign keys to
+     `public."user"` refuse any other:
+     1. Make sure A has a `public."user"` row. It may have none: the application
+        makes that row when Better Auth creates an account (the user hook in
+        `databaseHooks`, `packages/core/src/auth/runtime.ts`) or when it first
+        reads an account that exists in `better_auth.user`, and the sync
+        statement makes none. Insert it as the hook does:
+        `INSERT INTO "user" (auth_user_id, email, display_name) SELECT id,
+        lower(email), (SELECT display_name FROM "user" WHERE auth_user_id = '<B>')
+        FROM auth.users WHERE id = '<A>' ON CONFLICT (auth_user_id) DO NOTHING`.
+     2. In each column of the first two groups above, re-point the rows that hold
+        B to A, or delete a row where A already has the same. A `person` of B that
+        is primary while A already has a primary one (index `unq_primary_person`)
+        is re-pointed with `is_primary = false`; merge it afterwards if it is the
+        same person.
+     3. Delete B's `public."user"` row; nothing points at it any more.
+     4. Delete `better_auth.user` B; its sessions, login accounts and OAuth rows go
+        with it by `ON DELETE CASCADE`.
+     5. Copy A with the sync statement limited to that account (`AND au.id =
+        '<A>'` added to its `WHERE`). B no longer holds the address, so A is
+        inserted.
+
+     Then run the check again, and count B in every column above: the count must
+     be 0. The person is logged out and next logs in as A.
    - `deleted` or `no_address`: a Supabase account the sync leaves out on purpose
      (deleted, or no address to log in with) that a `public."user"` row still
      refers to. Nobody can log in to it, and M2's foreign key would refuse the
-     row. Decide per account before M2: remove the `public."user"` row and what
-     refers to it, as when deleting an account; or, if the person must keep
-     access, insert the `better_auth.user` row with that id and an address they
-     receive mail at.
+     row. Decide per account before M2: remove the account as above; or, if the
+     person must keep access, insert the `better_auth.user` row with that id and
+     an address they receive mail at.
+   - `removed_after_copy`: account X has the same id in `better_auth.user` and
+     `auth.users`, and its `auth.users` row was deleted, or lost its address, on
+     the old login after M1 or a sync copied it. The sync never removes a row, so
+     the copied address still logs in to X on the new build. Decide per account as
+     for `deleted` and `no_address`: normally remove the account as above, which
+     takes X's sessions and login accounts with it; or, if the person must keep
+     access, keep X and make sure its address is one they receive mail at.
 6. Watch login success and mail delivery for a day.
 
 **Rollback**, possible until the contracting migration:
