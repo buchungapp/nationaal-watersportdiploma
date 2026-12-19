@@ -49,16 +49,35 @@ test("each code section states the status the contract gives it", () => {
   }
 });
 
+// How the errors page names each check of the contract's precedence list.
+const checkOnPage: Record<(typeof ERROR_PRECEDENCE)[number]["check"], string> =
+  {
+    "API switched off or wrong host":
+      "Host, and whether the API is switched on",
+    "unknown route": "Operation",
+    token: "Token",
+    "per-app rate limit": "Rate limit of your app",
+    "connection header": "`NWD-Connection` header",
+    connection: "Connection",
+    "per-connection rate limit": "Rate limit of the connection",
+    scope: "Scope",
+    query: "Query",
+  };
+
 test("the precedence table follows the contract's order", () => {
   assert.ok(page);
-  const section = page.prose.slice(
-    page.prose.indexOf("## When several errors apply"),
-  );
-  const rows = [...section.matchAll(/^\| (\d+) \|.*\| `([a-z_]+)` \|$/gm)].map(
-    (match) => match[2],
-  );
+  const start = page.prose.indexOf("## When several errors apply");
+  assert.ok(start >= 0, "no precedence section");
+  const section = page.prose.slice(start);
+  const rows = [
+    ...section.matchAll(/^\| (\d+) \| (.+?) \| `([a-z_]+)` \|$/gm),
+  ].map(([, order, check, code]) => ({ order: Number(order), check, code }));
   assert.deepEqual(
     rows,
-    ERROR_PRECEDENCE.map((entry) => entry.code),
+    ERROR_PRECEDENCE.map((entry, index) => ({
+      order: index + 1,
+      check: checkOnPage[entry.check],
+      code: entry.code,
+    })),
   );
 });
