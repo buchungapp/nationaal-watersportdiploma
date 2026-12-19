@@ -1,5 +1,7 @@
 import type { RedisConfiguration, SupabaseConfiguration } from "@nawadi/core";
 import {
+  Api,
+  Auth,
   Certificate,
   Cohort,
   Course,
@@ -17,7 +19,7 @@ import {
   withTransaction,
 } from "@nawadi/core";
 import slugify from "@sindresorhus/slugify";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import "server-only";
@@ -972,6 +974,58 @@ export const countStartedStudentsForCurriculum = cache(
     });
   },
 );
+
+// Apps of the public API, for the staff page /secretariaat/api-apps
+// (docs/designs/public-api-and-oauth-provider.md, C2). Each function checks
+// the role itself, like `copyCurriculum`; the core functions also hand the
+// request's session to Better Auth, whose `clientPrivileges` refuses anyone
+// who is not a system admin or who is impersonating.
+
+async function requireSystemAdminHeaders() {
+  // Imported lazily because staff-access imports this module.
+  const { requireSystemAdmin } = await import("~/lib/staff-access");
+  await requireSystemAdmin();
+  return new Headers(await headers());
+}
+
+export const listApiApps = async () => {
+  return makeRequest(async () => {
+    await requireSystemAdminHeaders();
+    return Api.App.list();
+  });
+};
+
+export const createApiApp = async (input: {
+  name: string;
+  vendorName: string;
+  contactEmail: string;
+  redirectUris: string[];
+  maxScopes: Auth.OAuthScope[];
+}) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    const created = await Api.App.create({ headers: requestHeaders, ...input });
+    return { clientId: created.clientId, clientSecret: created.clientSecret };
+  });
+};
+
+export const setApiAppSuspended = async (id: string, suspended: boolean) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    if (suspended) {
+      await Api.App.suspend({ headers: requestHeaders, id });
+    } else {
+      await Api.App.resume({ headers: requestHeaders, id });
+    }
+  });
+};
+
+export const rotateApiAppSecret = async (id: string) => {
+  return makeRequest(async () => {
+    const requestHeaders = await requireSystemAdminHeaders();
+    return Api.App.rotateSecret({ headers: requestHeaders, id });
+  });
+};
 
 export const copyCurriculum = async ({
   curriculumId,
@@ -2103,6 +2157,68 @@ export const updateLocationLogos = async (
       removeLogoSquareMedia?.(),
       removeLogoCertificateMedia?.(),
     ]);
+  });
+};
+
+/**
+ * The live API connections of a location, for its settings page
+ * (docs/designs/public-api-and-oauth-provider.md, C2). Null when the OAuth
+ * provider is off or the user is not location_admin here: the page then
+ * hides the section.
+ */
+export const listApiConnectionsForLocation = cache(
+  async (locationId: string) => {
+    if (!Auth.isOAuthProviderEnabled()) return null;
+
+    return makeRequest(async () => {
+      const user = await getUserOrThrow();
+      const person = await getPrimaryPerson(user);
+
+      // The role query of `isActiveActorTypeInLocation`, without its throw:
+      // "not admin here" hides the section, a failed query does not.
+      const adminLocations = await User.Person.listLocationsByRole({
+        personId: person.id,
+        roles: ["location_admin"],
+      });
+
+      if (!adminLocations.some((link) => link.locationId === locationId)) {
+        return null;
+      }
+
+      return Api.Connection.listForLocation(locationId);
+    });
+  },
+);
+
+/**
+ * Disconnects an app from a location. Any current location_admin of this
+ * location may do this, whoever connected; the connection must belong to the
+ * location. Takes effect on the app's next API request. Refused while
+ * impersonating, like connecting: the revoke records who did it, and that
+ * must be the person at the keyboard.
+ */
+export const revokeApiConnection = async (
+  locationId: string,
+  connectionId: string,
+) => {
+  return makeRequest(async () => {
+    const authUser = await getUserOrThrow();
+    if (authUser._impersonation?.isImpersonating) {
+      throw new Error("Unauthorized");
+    }
+    const primaryPerson = await getPrimaryPerson(authUser);
+
+    await isActiveActorTypeInLocation({
+      actorType: ["location_admin"],
+      locationId,
+      personId: primaryPerson.id,
+    });
+
+    await Api.Connection.revoke({
+      id: connectionId,
+      locationId,
+      userId: authUser.authUserId,
+    });
   });
 };
 

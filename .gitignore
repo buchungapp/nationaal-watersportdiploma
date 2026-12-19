@@ -10,6 +10,8 @@
 !.editorconfig
 !.npmrc
 !.node-version
+# RFC 8414 metadata route of the OAuth provider.
+!apps/web/src/app/.well-known/
 
 node_modules/
 out/

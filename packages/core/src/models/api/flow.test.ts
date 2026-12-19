@@ -17,6 +17,7 @@ import { AUDIENCE } from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { authServerMetadataResponse } from "../../auth/metadata.ts";
 import {
   GRANT_CLAIM,
   OAUTH_SCOPES,
@@ -1092,6 +1093,18 @@ test("the provider publishes OAuth metadata and no OpenID Connect surface", () =
     assert.deepStrictEqual(metadata.code_challenge_methods_supported, ["S256"]);
     assert.deepStrictEqual(metadata.scopes_supported, ALL_SCOPES);
     assert.strictEqual(metadata.registration_endpoint, undefined);
+
+    // RFC 8414 §3.1: the same document at the origin's well-known path with
+    // the issuer's path appended, which apps/web routes to this helper.
+    const atRoot = await authServerMetadataResponse(
+      new Request(`${BASE}/.well-known/oauth-authorization-server/api/auth`),
+    );
+    assert.strictEqual(atRoot.status, 200);
+    assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
+    assert.deepStrictEqual(
+      await atRoot.json(),
+      JSON.parse(JSON.stringify(metadata)),
+    );
 
     for (const path of [
       "/.well-known/openid-configuration",

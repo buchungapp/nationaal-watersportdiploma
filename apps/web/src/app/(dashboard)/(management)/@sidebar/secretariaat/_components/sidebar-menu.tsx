@@ -9,7 +9,12 @@ import {
   SidebarSection,
 } from "~/app/(dashboard)/_components/sidebar";
 
-export function SecretariaatSidebarMenu() {
+export function SecretariaatSidebarMenu({
+  showApiApps,
+}: {
+  /** The API apps page exists only with the OAuth provider on. */
+  showApiApps: boolean;
+}) {
   const segments = useSelectedLayoutSegments();
 
   const lastSegment = segments.at(-1);
@@ -130,6 +135,27 @@ export function SecretariaatSidebarMenu() {
           </SidebarItem>
         ))}
       </SidebarSection>
+
+      {showApiApps ? (
+        <SidebarSection>
+          <SidebarHeading>API</SidebarHeading>
+          {[
+            {
+              name: "Apps",
+              href: "/secretariaat/api-apps",
+              current: segments[0] === "api-apps",
+            },
+          ].map((item) => (
+            <SidebarItem
+              key={item.name}
+              href={item.href}
+              current={item.current}
+            >
+              <SidebarLabel> {item.name}</SidebarLabel>
+            </SidebarItem>
+          ))}
+        </SidebarSection>
+      ) : null}
 
       <SidebarSection>
         <SidebarHeading>Opleidingen</SidebarHeading>

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import test from "node:test";
 import { withTestTransaction } from "../contexts/index.ts";
 import * as Api from "../models/api/index.ts";
+import { authServerMetadataResponse } from "./metadata.ts";
 import { createBetterAuthOptions, getBetterAuth } from "./runtime.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
@@ -47,6 +48,12 @@ test("with OAUTH_PROVIDER_ENABLED unset, Better Auth is the login-only instance"
       const response = await request(method, path);
       assert.strictEqual(response.status, 404, `${method} ${path}`);
     }
+    const metadata = await authServerMetadataResponse(
+      new Request(
+        "http://localhost:3000/.well-known/oauth-authorization-server/api/auth",
+      ),
+    );
+    assert.strictEqual(metadata.status, 404);
     // The login endpoints are untouched.
     const ok = await request("GET", "/ok");
     assert.strictEqual(ok.status, 200);

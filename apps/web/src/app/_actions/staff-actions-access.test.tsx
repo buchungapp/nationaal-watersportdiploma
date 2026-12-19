@@ -8,6 +8,8 @@
 // refused before its body runs.
 //
 // Run by vitest (`pnpm --filter @nawadi/web test:components`).
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,22 +39,64 @@ vi.mock("next/server", async (importOriginal) => ({
   after: vi.fn(),
 }));
 
-// Modules whose every export is staff-only, by the role they require.
-const SYSTEM_ADMIN_MODULES = {
-  "kss/instructiegroep": () => import("./kss/instructiegroep"),
-  "kss/kwalificatieprofiel": () => import("./kss/kwalificatieprofiel"),
-  "kss/manage-kwalificaties": () => import("./kss/manage-kwalificaties"),
-  "person/merge-persons-action": () => import("./person/merge-persons-action"),
-  "secretariat/copy-curriculum-action": () =>
-    import("./secretariat/copy-curriculum-action"),
+// The staff modules, found by reading every "use server" module in src/app:
+// a module that uses a staff action client or a staff `require*` helper is
+// staff-only, by the role that client or helper checks. Each of them is
+// tested below, so a new staff module cannot be left out by forgetting a list.
+const APP_DIRECTORY = path.resolve(__dirname, "..");
+
+const ROLE_MARKERS = {
+  "system admin": /\b(?:systemAdminActionClient|requireSystemAdmin)\b/,
+  "financial report":
+    /\b(?:financialReportActionClient|requireFinancialReportViewer)\b/,
+} as const;
+
+type Role = keyof typeof ROLE_MARKERS;
+
+/** Other role checks a staff module can make, outside the helpers above. */
+const OTHER_ROLE_CHECK = /\bassertCanUseImpersonation\b/;
+
+/**
+ * Staff-only modules that check the role elsewhere and are tested there,
+ * with the reason. Each must still exist and still be a server module.
+ */
+const CHECKED_ELSEWHERE: Record<string, string> = {
+  // Its actions read their input first; startImpersonation and
+  // stopImpersonation (lib/nwd.ts) check the role, with the helpers tested in
+  // lib/impersonation.test.tsx and lib/get-user-or-throw.test.tsx.
+  "_actions/admin/impersonation-actions.ts": "own role check in lib/nwd.ts",
 };
 
-const FINANCIAL_REPORT_MODULES = {
-  "penningmeester/_actions/export": () =>
-    import("~/app/(dashboard)/(management)/penningmeester/_actions/export"),
-  "penningmeester/_components/queries": () =>
-    import("~/app/(dashboard)/(management)/penningmeester/_components/queries"),
-};
+function serverModules() {
+  return readdirSync(APP_DIRECTORY, { recursive: true, encoding: "utf8" })
+    .filter((file) => file.endsWith(".ts") && !file.includes(".test."))
+    .map((file) => ({
+      file: file.split(path.sep).join("/"),
+      source: readFileSync(path.join(APP_DIRECTORY, file), "utf8"),
+    }))
+    .filter(({ source }) => /^\s*["']use server["']/.test(source));
+}
+
+function staffModules() {
+  return serverModules().flatMap(({ file, source }) => {
+    if (Object.hasOwn(CHECKED_ELSEWHERE, file)) return [];
+    const role = (Object.keys(ROLE_MARKERS) as Role[]).find((name) =>
+      ROLE_MARKERS[name].test(source),
+    );
+    return role
+      ? [
+          {
+            name: file.replace(/\.ts$/, ""),
+            role,
+            load: () =>
+              import(
+                /* @vite-ignore */ path.join(APP_DIRECTORY, file)
+              ) as Promise<Record<string, unknown>>,
+          },
+        ]
+      : [];
+  });
+}
 
 type AnyFunction = (...args: unknown[]) => Promise<unknown>;
 
@@ -101,18 +145,41 @@ function expectDenied(outcome: Awaited<ReturnType<typeof call>>) {
   }
 }
 
-const cases = [
-  ...Object.entries(SYSTEM_ADMIN_MODULES).map(
-    ([name, load]) => ({ name, load, role: "system admin" }) as const,
-  ),
-  ...Object.entries(FINANCIAL_REPORT_MODULES).map(
-    ([name, load]) => ({ name, load, role: "financial report" }) as const,
-  ),
-];
+const cases = staffModules();
 
 beforeEach(() => {
   getUserOrThrow.mockReset();
   copyCurriculum.mockReset();
+});
+
+describe("the staff module list", () => {
+  it("finds the staff modules of both roles", () => {
+    const names = cases.map(({ name, role }) => `${name} (${role})`);
+    expect(names).toContain(
+      "_actions/secretariat/copy-curriculum-action (system admin)",
+    );
+    expect(names).toContain(
+      "(dashboard)/(management)/penningmeester/_actions/export (financial report)",
+    );
+  });
+
+  it("lists only existing server modules as checked elsewhere", () => {
+    const files = serverModules().map(({ file }) => file);
+    for (const file of Object.keys(CHECKED_ELSEWHERE)) {
+      expect(files).toContain(file);
+    }
+  });
+
+  it("leaves no module with another role check untested", () => {
+    const tested = new Set(cases.map(({ name }) => `${name}.ts`));
+    const untested = serverModules()
+      .filter(({ source }) => OTHER_ROLE_CHECK.test(source))
+      .map(({ file }) => file)
+      .filter(
+        (file) => !tested.has(file) && !Object.hasOwn(CHECKED_ELSEWHERE, file),
+      );
+    expect(untested).toEqual([]);
+  });
 });
 
 describe.each(cases)("$name ($role)", ({ load }) => {
