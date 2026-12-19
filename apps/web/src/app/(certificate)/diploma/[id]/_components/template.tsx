@@ -27,21 +27,16 @@ const DataField = ({
   label,
   value,
   mask = true,
-  customMask,
 }: {
   label: string;
   value: React.ReactNode;
   mask?: boolean;
-  customMask?: (mask: React.ElementType) => React.ReactNode;
 }) => {
-  const renderMask = () =>
-    customMask ? customMask(MaskComponent) : <MaskComponent />;
-
   return (
     <div className="text-base">
       <DataLabel>{label}</DataLabel>
       <span>
-        {mask ? renderMask() : <p className="font-medium">{value}</p>}
+        {mask ? <MaskComponent /> : <p className="font-medium">{value}</p>}
       </span>
     </div>
   );
@@ -148,14 +143,6 @@ export default async function CertificateTemplate({
             <DataField
               label="Naam diplomahouder"
               mask={maskPii}
-              customMask={(Mask) => (
-                <span className="flex items-center gap-x-2">
-                  <span className="font-medium">
-                    {certificate.student.firstName}
-                  </span>
-                  <Mask />
-                </span>
-              )}
               value={[
                 certificate.student.firstName,
                 certificate.student.lastNamePrefix,
