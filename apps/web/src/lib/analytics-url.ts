@@ -13,10 +13,11 @@
 //   parameters are filters that carry nothing personal.
 //
 // This applies wherever an address appears in an event: the pageview,
-// PostHog's automatic properties ($current_url, $referrer,
-// $initial_current_url, ...), the link addresses in autocapture's
-// `$elements_chain`, and the page, link and network addresses in session
-// replay events.
+// PostHog's automatic properties ($current_url, $session_entry_url,
+// $referrer, ...), the link addresses in autocapture's `$elements_chain`, and
+// the page, link and network addresses in session replay events. PostHog's
+// flags request is not an event and does not pass this rule, so the SDK is
+// set up to store no address for it to send (posthog-client.ts).
 
 /** Public pages whose query string is kept: /actueel?filter=, /diplomalijn/...?discipline=. */
 const PAGES_WITH_QUERY = [/^\/actueel\/?$/, /^\/diplomalijn(?:\/.*)?$/];
