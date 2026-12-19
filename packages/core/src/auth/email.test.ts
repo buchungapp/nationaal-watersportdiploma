@@ -64,6 +64,51 @@ test("a provider error is logged once, with its code and status, without its mes
   });
 });
 
+/** Sends one code with the given settings and returns what the provider was sent. */
+async function sentMessage(
+  t: { after: (fn: () => void) => void },
+  env: Record<string, string | undefined>,
+) {
+  const restore = withEnv({
+    RESEND_API_KEY: "re_test_key",
+    AUTH_EMAIL_FROM: "NWD <inloggen@example.com>",
+    ...env,
+  });
+  t.after(restore);
+  const fetchMock = mock.method(
+    globalThis,
+    "fetch",
+    async (_input: unknown, _init?: RequestInit) =>
+      Response.json({ id: "4ef9a417-02e9-4d39-ad75-9611e0fcc33c" }),
+  );
+  t.after(() => fetchMock.mock.restore());
+
+  assert.strictEqual(await sendAuthOtpEmail(args), true);
+
+  assert.strictEqual(fetchMock.mock.calls.length, 1);
+  const init = fetchMock.mock.calls[0]?.arguments[1];
+  return JSON.parse(String(init?.body)) as Record<string, unknown>;
+}
+
+test("the reply address is sent when AUTH_EMAIL_REPLY_TO is set", async (t) => {
+  const message = await sentMessage(t, {
+    AUTH_EMAIL_REPLY_TO: "info@example.com",
+  });
+
+  assert.strictEqual(message.from, "NWD <inloggen@example.com>");
+  assert.strictEqual(message.to, args.email);
+  assert.strictEqual(message.reply_to, "info@example.com");
+});
+
+test("no reply address is sent when AUTH_EMAIL_REPLY_TO is unset or empty", async (t) => {
+  for (const value of [undefined, ""]) {
+    const message = await sentMessage(t, { AUTH_EMAIL_REPLY_TO: value });
+
+    assert.ok(!("reply_to" in message), JSON.stringify(Object.keys(message)));
+    assert.ok(!("replyTo" in message), JSON.stringify(Object.keys(message)));
+  }
+});
+
 test("a missing mail key in production is logged with its message", async (t) => {
   const restore = withEnv({
     RESEND_API_KEY: undefined,

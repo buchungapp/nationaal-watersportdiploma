@@ -17,6 +17,9 @@ export const AUTH_OTP_EMAIL_FAILED_EVENT = "auth_otp_email_failed";
  * written to the server log and nothing is sent, so local development works
  * without a mail account. In production a missing key is an error.
  *
+ * `AUTH_EMAIL_REPLY_TO` is optional. Set it when the sender address has no
+ * mailbox behind it, so that a reply reaches someone and does not bounce.
+ *
  * Never throws. The code request answers 200 whatever the mail provider does
  * (the response must not depend on it), so a failure is made visible as one
  * structured error log line instead: `auth_otp_email_failed` with the
@@ -102,6 +105,8 @@ async function send(args: {
     );
   }
 
+  const replyTo = process.env.AUTH_EMAIL_REPLY_TO || undefined;
+
   const { subject, html, text } = await renderOtpCodeEmail({
     otp: args.otp,
     expiresInMinutes: args.expiresInMinutes,
@@ -110,6 +115,7 @@ async function send(args: {
   const { error } = await getResend(apiKey).emails.send({
     from,
     to: args.email,
+    ...(replyTo ? { replyTo } : {}),
     subject,
     html,
     text,
