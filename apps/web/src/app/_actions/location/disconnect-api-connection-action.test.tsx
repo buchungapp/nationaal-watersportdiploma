@@ -20,12 +20,19 @@ const mocks = vi.hoisted(() => {
     listLocationsByRole: vi.fn(),
     revoke: vi.fn(),
     listForLocation: vi.fn(),
+    cookieValues: new Map<string, string>(),
   };
 });
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
-  cookies: async () => ({ get: () => undefined, delete: vi.fn() }),
+  cookies: async () => ({
+    get: (name: string) => {
+      const value = mocks.cookieValues.get(name);
+      return value === undefined ? undefined : { name, value };
+    },
+    delete: vi.fn(),
+  }),
   headers: async () => new Headers(),
 }));
 vi.mock("next/cache", () => ({
@@ -68,6 +75,7 @@ const PERSON_ID = "00000000-0000-4000-8000-000000000002";
 const LOCATION_X = "00000000-0000-4000-8000-00000000000a";
 const LOCATION_Y = "00000000-0000-4000-8000-00000000000b";
 const CONNECTION = "00000000-0000-4000-8000-0000000000c1";
+const STAFF_ID = "00000000-0000-4000-8000-000000000005";
 
 function signedInAsAdminOf(...locationIds: string[]) {
   mocks.getSession.mockResolvedValue({
@@ -89,8 +97,19 @@ function signedInAsAdminOf(...locationIds: string[]) {
   );
 }
 
+/** A system admin's session, looking as the admin of `locationIds`. */
+function impersonatingAdminOf(...locationIds: string[]) {
+  signedInAsAdminOf(...locationIds);
+  mocks.getSession.mockResolvedValue({
+    user: { id: STAFF_ID, email: "info@nationaalwatersportdiploma.nl" },
+    session: { id: "session-staff" },
+  });
+  mocks.cookieValues.set("impersonated_user_id", USER_ID);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.cookieValues.clear();
   mocks.providerEnabled.mockReturnValue(true);
   mocks.revoke.mockResolvedValue({ id: CONNECTION });
   mocks.listForLocation.mockResolvedValue([]);
@@ -114,6 +133,15 @@ describe("revokeApiConnection", () => {
     signedInAsAdminOf(LOCATION_X);
 
     await expect(revokeApiConnection(LOCATION_Y, CONNECTION)).rejects.toThrow(
+      "Unauthorized",
+    );
+    expect(mocks.revoke).not.toHaveBeenCalled();
+  });
+
+  it("refuses while impersonating an admin of the location", async () => {
+    impersonatingAdminOf(LOCATION_X);
+
+    await expect(revokeApiConnection(LOCATION_X, CONNECTION)).rejects.toThrow(
       "Unauthorized",
     );
     expect(mocks.revoke).not.toHaveBeenCalled();
@@ -182,5 +210,14 @@ describe("listApiConnectionsForLocation", () => {
 
     expect(await listApiConnectionsForLocation(LOCATION_X)).toEqual([]);
     expect(mocks.listForLocation).toHaveBeenCalledWith(LOCATION_X);
+  });
+
+  it("fails, rather than hiding the section, when the role check fails", async () => {
+    signedInAsAdminOf(LOCATION_X);
+    mocks.listLocationsByRole.mockRejectedValue(new Error("connection lost"));
+
+    await expect(listApiConnectionsForLocation(LOCATION_X)).rejects.toThrow(
+      "connection lost",
+    );
   });
 });

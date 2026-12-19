@@ -2174,13 +2174,14 @@ export const listApiConnectionsForLocation = cache(
       const user = await getUserOrThrow();
       const person = await getPrimaryPerson(user);
 
-      const isLocationAdmin = await isActiveActorTypeInLocation({
-        actorType: ["location_admin"],
-        locationId,
+      // The role query of `isActiveActorTypeInLocation`, without its throw:
+      // "not admin here" hides the section, a failed query does not.
+      const adminLocations = await User.Person.listLocationsByRole({
         personId: person.id,
-      }).catch(() => false);
+        roles: ["location_admin"],
+      });
 
-      if (!isLocationAdmin) {
+      if (!adminLocations.some((link) => link.locationId === locationId)) {
         return null;
       }
 
@@ -2192,7 +2193,9 @@ export const listApiConnectionsForLocation = cache(
 /**
  * Disconnects an app from a location. Any current location_admin of this
  * location may do this, whoever connected; the connection must belong to the
- * location. Takes effect on the app's next API request.
+ * location. Takes effect on the app's next API request. Refused while
+ * impersonating, like connecting: the revoke records who did it, and that
+ * must be the person at the keyboard.
  */
 export const revokeApiConnection = async (
   locationId: string,
@@ -2200,6 +2203,9 @@ export const revokeApiConnection = async (
 ) => {
   return makeRequest(async () => {
     const authUser = await getUserOrThrow();
+    if (authUser._impersonation?.isImpersonating) {
+      throw new Error("Unauthorized");
+    }
     const primaryPerson = await getPrimaryPerson(authUser);
 
     await isActiveActorTypeInLocation({
