@@ -100,6 +100,15 @@ Numbers continue from the nine decisions in #505.
     lines exist to answer which app read a school's data and when, they are not an
     archive, and they hold no holder data (B3). The function logs keep lines for a
     much shorter time (10.2), so this needs a log drain before the first partner.
+26. **Login codes are sent from `inloggen@mail.nationaalwatersportdiploma.nl`, and
+    a reply goes to `info@nationaalwatersportdiploma.nl`.** A subdomain, as Resend
+    advises for sending ("to isolate your sending reputation"), so the login mail
+    and the association's own mail on the root domain do not share one. `mail.` and
+    not `auth.`, so other mail the app sends to a person can use it later; a
+    newsletter would get a subdomain of its own. The subdomain has no mailbox, so
+    the message carries a Reply-To, set with `AUTH_EMAIL_REPLY_TO`: without it a
+    reply bounces. Resend stores account data in the United States whatever sending
+    region is chosen, which belongs in the privacy statement.
 
 ## 3. How the pieces fit
 
@@ -310,7 +319,8 @@ Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its o
   person creation call them inside a transaction. Emails are lower-cased on the way
   in.
 - `email.ts`: sends the code through Resend. Without `RESEND_API_KEY` outside
-  production it writes the code to the server log and sends nothing.
+  production it writes the code to the server log and sends nothing. With
+  `AUTH_EMAIL_REPLY_TO` set, the message carries that address as Reply-To.
 
 **Emails** (`packages/emails`)
 
@@ -380,7 +390,8 @@ says so.
   from `public.user` and `better_auth.user`. The seven scripts that call
   `getOrCreateFromEmail` need no change.
 - `.env.example` and `apps/web/turbo.json`: add `BETTER_AUTH_SECRET`,
-  `BETTER_AUTH_URL`, `AUTH_TRUSTED_ORIGINS`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`.
+  `BETTER_AUTH_URL`, `AUTH_TRUSTED_ORIGINS`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`,
+  and the optional `AUTH_EMAIL_REPLY_TO`.
   `NEXT_PUBLIC_SUPABASE_ANON_KEY` is no longer read and is removed.
 - `supabase/config.toml` keeps `[auth] enabled = true`. Local development and the
   snapshot tooling still expect the schema.
@@ -496,7 +507,8 @@ account, so none is expected; confirm before step 3 that
 **Cutover**, in a quiet hour:
 
 1. Before the day: sender domain verified at the mail provider (SPF, DKIM); the five
-   environment variables set in Vercel.
+   environment variables and `AUTH_EMAIL_REPLY_TO` set in Vercel (decision 26 has
+   the two addresses).
 2. Apply M1 in production. The old build keeps working. Run it with a lock
    timeout, `PGOPTIONS='-c lock_timeout=5s'` in the environment of the migration
    command: 0040 drops a foreign key on `public.user`, and 0041 enables row-level
@@ -1397,7 +1409,7 @@ Files that several packages touch, and who goes first:
 | When | Action |
 | --- | --- |
 | Before B2 | Merge #506 |
-| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production |
+| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables and `AUTH_EMAIL_REPLY_TO` in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production |
 | A2 | Choose the cutover hour; announce the logout; merge |
 | Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
 | Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; the alerts below |
@@ -1485,7 +1497,6 @@ None of these blocks building. Each has a default that the code uses.
 | 3 | Error fields in camelCase (`docUrl`, `requestId`), like the resources? | camelCase | Before B1 merges |
 | 4 | Does whoever handles privacy for the association confirm the roles in decision 24 and the partner terms (section 12)? | As written there | First partner |
 | 5 | Does a school approve all requested scopes or a subset? | All or nothing in v1 | Before C2 merges |
-| 6 | Sender address for login codes | `auth@nationaalwatersportdiploma.nl` | Before A2 merges |
 
 ## 14. Kept open for later
 
