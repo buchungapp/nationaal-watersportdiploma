@@ -654,9 +654,20 @@ the old build gets a second, empty account.
    Supabase session cookies, so a browser whose Supabase session is still valid
    is logged in on the old build at once, also if it logged out on the new build.
    Everyone else logs in again with a Supabase code.
-4. Run both lists once more and handle what they return: an account created or an
-   address changed on the new build while steps 1 to 3 ran. With the old build
-   live, nothing new can appear in them.
+4. Straight after step 3, run both lists once more and handle what they return:
+   an account created or an address changed on the new build while steps 1 to 3
+   ran. With the old build live, nothing new can appear in them.
+
+   One of these people may have logged in on the old build before this step. The
+   old login then made them a second account, and Supabase's admin API refuses
+   the address in this step, because that account holds it. Find it with
+   `SELECT id FROM auth.users WHERE lower(email) = lower('<address>')`. It is
+   minutes old. Check that it is empty with the query for account B in cutover
+   step 5, using this id. Then delete it through the admin API, delete its
+   `public."user"` row if it has one, and create the account with its own id (or
+   change the address). This build has no switch that stops new accounts on the
+   new login while a rollback is prepared, so this window is repaired afterwards
+   and not prevented, the way cutover step 5 repairs `address_taken`.
 
 Steps 1 and 2 put some minutes between the decision and the old login being back.
 In the first hours the lists are short, and each account is one admin call.
