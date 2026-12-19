@@ -198,8 +198,15 @@ test("four wrong attempts and then a new request inside the minute send nothing"
     const email = `uitgeput.${randomUUID()}@example.com`;
     const auth = getBetterAuth();
 
+    const codeRows = () =>
+      useQuery()
+        .select({ id: s.betterAuthVerification.id })
+        .from(s.betterAuthVerification)
+        .where(eq(s.betterAuthVerification.identifier, `sign-in-otp-${email}`));
+
     const [otp] = await requestCode(email);
     assert.ok(otp);
+    assert.strictEqual((await codeRows()).length, 1, "the mailed code");
     const wrong = otp === "000000" ? "111111" : "000000";
     // Three wrong guesses, then the attempt that finds the code used up.
     for (let attempt = 1; attempt <= 4; attempt++) {
@@ -207,13 +214,14 @@ test("four wrong attempts and then a new request inside the minute send nothing"
         auth.api.signInEmailOTP({ body: { email, otp: wrong } }),
       );
     }
+    assert.deepStrictEqual(await codeRows(), [], "the used-up code is gone");
 
     const sent = await mailedCodes(() =>
       auth.api.sendVerificationOTP({ body: { email, type: "sign-in" } }),
     );
     assert.deepStrictEqual(sent, [], "no new code inside the minute");
     // Nor was a code created that could be guessed without a mail.
-    await assert.rejects(auth.api.signInEmailOTP({ body: { email, otp } }));
+    assert.deepStrictEqual(await codeRows(), [], "no code without a mail");
 
     await moveCooldownBack(email, 61);
     const [fresh] = await requestCode(email);
