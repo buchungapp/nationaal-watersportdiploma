@@ -32,7 +32,18 @@ With `certificate_holders:read`:
       "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
       "gearType": { "handle": "optimist", "title": "Optimist" },
       "degree": { "handle": "basis", "title": "Basis", "rank": 1 },
-      "ageGroup": { "handle": "jeugd", "title": "Jeugd" },
+      "categories": [
+        {
+          "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
+          "handle": "jeugd",
+          "title": "Jeugd"
+        },
+        {
+          "type": { "handle": "vaarwater", "title": "Vaarwater" },
+          "handle": "zee",
+          "title": "Zee"
+        }
+      ],
       "holder": {
         "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70",
         "firstName": "Sanne",
@@ -66,7 +77,7 @@ Without `certificate_holders:read`, the holder has only its `id`, and `number` i
       "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
       "gearType": { "handle": "optimist", "title": "Optimist" },
       "degree": { "handle": "basis", "title": "Basis", "rank": 1 },
-      "ageGroup": null,
+      "categories": [],
       "holder": { "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70" }
     }
   ],
@@ -113,7 +124,7 @@ An unknown query parameter is refused with [`validation_failed`](/docs/api/error
 | `discipline` | object | The discipline of the course: `handle` and `title`. |
 | `gearType` | object | The type of gear used: `handle` and `title`. |
 | `degree` | object | The degree obtained: `handle`, `title` and `rank`. A higher `rank` is a higher degree within the course. |
-| `ageGroup` | object or `null` | The age group of the course: `handle` and `title`. When a course has several, the first. `null` when it has none. |
+| `categories` | array | Every category of the course, such as its age category and, for some courses, the sailing water. An empty list when the course has none, never `null`. Each entry has a `handle`, a `title` and a `type`: the kind of category, with its own `handle` and `title`, or `null` for a category that has no kind. The order is fixed: grouped by kind, kinds and the categories within a kind each in NWD's own order, entries without a kind last. To find the age category, take the entry whose `type.handle` is `leeftijdscategorie`. |
 | `holder.id` | UUID | The person who holds the certificate. It can change: see [Staying in step](/docs/api/staying-in-step#holder-ids-can-change). |
 | `holder.firstName` | string | Needs `certificate_holders:read`. |
 | `holder.lastNamePrefix` | string or `null` | The part of a Dutch last name that comes before it, such as `van der`. `null` when there is none. Needs `certificate_holders:read`. |
