@@ -35,7 +35,7 @@ test("with OAUTH_PROVIDER_ENABLED unset, Better Auth is the login-only instance"
     const options = createBetterAuthOptions();
     assert.deepStrictEqual(
       options.plugins.map((plugin) => plugin.id),
-      ["email-otp"],
+      ["email-otp", "otp-cooldown"],
     );
     assert.strictEqual("disabledPaths" in options, false);
     assert.strictEqual("logger" in options, false);
@@ -71,7 +71,13 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
       const options = createBetterAuthOptions();
       assert.deepStrictEqual(
         options.plugins.map((plugin) => plugin.id),
-        ["email-otp", "jwt", "oauth-provider", "bearer-tokens-only"],
+        [
+          "email-otp",
+          "jwt",
+          "oauth-provider",
+          "bearer-tokens-only",
+          "otp-cooldown",
+        ],
       );
       assert.ok("disabledPaths" in options);
       assert.ok(options.disabledPaths?.includes("/oauth2/register"));

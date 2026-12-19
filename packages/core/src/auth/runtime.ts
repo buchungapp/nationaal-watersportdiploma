@@ -10,7 +10,7 @@ import { useQuery } from "../contexts/query.ts";
 import { sendAuthOtpEmail } from "./email.ts";
 import { oauthProviderSettings } from "./oauth-provider.ts";
 import {
-  createOtpCooldownHooks,
+  otpCooldown,
   otpCooldownClaimOf,
   releaseOtpCooldown,
 } from "./otp-cooldown.ts";
@@ -207,8 +207,6 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         generateId: "uuid",
       },
     },
-    // One login code mail per address per minute (otp-cooldown.ts).
-    hooks: createOtpCooldownHooks({ query }),
     databaseHooks: {
       user: {
         create: {
@@ -252,7 +250,7 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
             throw new Error(`Unsupported login code type: ${type}`);
           }
           // Only a request that holds the address's cooldown gets here: the
-          // `before` hook claimed it for this request. A failed mail gives
+          // cooldown plugin's before hook claimed it for this request. A failed mail gives
           // exactly that claim back, so the person's retry sends.
           const sent = await sendAuthOtpEmail({
             email,
@@ -264,6 +262,10 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         },
       }),
       ...provider.plugins,
+      // One login code mail per address per minute (otp-cooldown.ts). Last,
+      // so that it claims the address only after every other before hook
+      // let the request through.
+      otpCooldown({ query }),
     ],
   } satisfies BetterAuthOptions;
 }
