@@ -6,6 +6,9 @@ settings:
 
 catalogs:
   default:
+    '@effect/language-service':
+      specifier: 0.87.5
+      version: 0.87.5
     '@tsconfig/node22':
       specifier: 22.0.5
       version: 22.0.5
@@ -18,6 +21,9 @@ catalogs:
     drizzle-kit:
       specifier: 0.31.8
       version: 0.31.8
+    effect:
+      specifier: 4.2.1
+      version: 4.2.1
     nuqs:
       specifier: 2.4.3
       version: 2.4.3
@@ -468,6 +474,28 @@ importers:
       vitest:
         specifier: ^4.1.4
         version: 4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.6.1)(terser@5.46.2)(tsx@4.19.4)(yaml@2.8.2))
+
+  packages/api-contract:
+    dependencies:
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@effect/language-service':
+        specifier: 'catalog:'
+        version: 0.87.5
+      '@tsconfig/node22':
+        specifier: 'catalog:'
+        version: 22.0.5
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.15.3
+      tsx:
+        specifier: 4.19.4
+        version: 4.19.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.8.3
 
   packages/core:
     dependencies:
@@ -1334,6 +1362,10 @@ packages:
   '@edge-runtime/cookies@5.0.2':
     resolution: {integrity: sha512-Sd8LcWpZk/SWEeKGE8LT6gMm5MGfX/wm+GPnh1eBEtCpya3vYqn37wYknwAHw92ONoyyREl1hJwxV/Qx2DWNOg==}
     engines: {node: '>=16'}
+
+  '@effect/language-service@0.87.5':
+    resolution: {integrity: sha512-np/zJgk71/PyHxtoqyUKLYcpQhoRBI+L6+1Z0ILk35JSQ/lvXzwlwOwddYZLDkeC4bdF2ukKekqKlla/F88R5w==}
+    hasBin: true
 
   '@emnapi/core@1.7.1':
     resolution: {integrity: sha512-o1uhUASyo921r2XtHYOHy7gdkGLge8ghBEQHMWmyJFoXlpU58kIrhhN3w26lpQb6dspetweapMn2CSNwQ8I4wg==}
@@ -6174,6 +6206,9 @@ packages:
 
   ee-first@1.1.1:
     resolution: {integrity: sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow==}
+
+  effect@4.2.1:
+    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
 
   electron-to-chromium@1.5.283:
     resolution: {integrity: sha512-3vifjt1HgrGW/h76UEeny+adYApveS9dH2h3p57JYzBSXJIKUJAvtmIytDKjcSCt9xHfrNCFJ7gts6vkhuq++w==}
@@ -11653,6 +11688,8 @@ snapshots:
 
   '@edge-runtime/cookies@5.0.2': {}
 
+  '@effect/language-service@0.87.5': {}
+
   '@emnapi/core@1.7.1':
     dependencies:
       '@emnapi/wasi-threads': 1.1.0
@@ -16970,6 +17007,8 @@ snapshots:
       safe-buffer: 5.2.1
 
   ee-first@1.1.1: {}
+
+  effect@4.2.1: {}
 
   electron-to-chromium@1.5.283: {}
 
