@@ -37,7 +37,17 @@ const instantSchema = z
   .datetime({ offset: true })
   .refine((value) => !/\.\d{7,}/.test(value), {
     message: "At most six fractional digits",
-  });
+  })
+  // PostgreSQL accepts offsets up to ±15:59 and refuses 60 minutes or more.
+  .refine(
+    (value) => {
+      const offset = /([+-])(\d{2}):?(\d{2})$/.exec(value);
+      return (
+        offset === null || (Number(offset[2]) <= 15 && Number(offset[3]) <= 59)
+      );
+    },
+    { message: "An offset between -15:59 and +15:59" },
+  );
 
 /**
  * The position after which a page starts: the `issuedAt` and `id` of the last

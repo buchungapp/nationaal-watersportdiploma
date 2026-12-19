@@ -1,16 +1,13 @@
 #!/usr/bin/env tsx
 import { withDatabase, withTransaction } from "@nawadi/core";
 import "dotenv/config";
-import { link, mkdir, open, unlink } from "node:fs/promises";
-import path from "node:path";
 import {
-  assertWrittenOutsideRepository,
   CertificateExportError,
   defaultExportPath,
   guardOutputPath,
-  hasErrorCode,
   parseExportOptions,
   queryCertificateExport,
+  writeExportFile,
 } from "./utils/certificate-export.ts";
 
 const usage = `Usage:
@@ -25,48 +22,6 @@ const usage = `Usage:
 
 Dates use YYYY-MM-DD (midnight UTC) or an ISO date-time with a UTC offset.
 Set PGURI to the database connection string.`;
-
-async function writeExport(
-  output: string,
-  content: string,
-  createDirectory: boolean,
-) {
-  try {
-    if (createDirectory) {
-      await mkdir(path.dirname(output), { recursive: true, mode: 0o700 });
-    }
-
-    const checkedOutput = await guardOutputPath(output);
-    // Write a private temporary file first, so the final path never holds a
-    // partial export. link() publishes it and fails if the path exists.
-    const temporary = `${checkedOutput}.${process.pid}.tmp`;
-    const file = await open(temporary, "wx", 0o600);
-    try {
-      try {
-        await file.writeFile(content, "utf8");
-      } finally {
-        await file.close();
-      }
-      await link(temporary, checkedOutput);
-    } finally {
-      await unlink(temporary);
-    }
-    try {
-      await assertWrittenOutsideRepository(checkedOutput);
-    } catch (error) {
-      await unlink(checkedOutput);
-      throw error;
-    }
-  } catch (error) {
-    if (error instanceof CertificateExportError) throw error;
-    if (hasErrorCode(error, "EEXIST")) {
-      throw new CertificateExportError(
-        "Refusing to overwrite an existing output file.",
-      );
-    }
-    throw new CertificateExportError("Could not write the export file.");
-  }
-}
 
 function errorCode(error: unknown) {
   return error instanceof Error &&
@@ -116,7 +71,9 @@ async function main() {
 
   const { items } = result;
   const content = `${JSON.stringify({ items, nextCursor: null }, null, 2)}\n`;
-  await writeExport(output, content, options.out === undefined);
+  await writeExportFile(output, content, {
+    createDirectory: options.out === undefined,
+  });
 
   const exported = new Map<string, number>();
   const excluded = new Map(
