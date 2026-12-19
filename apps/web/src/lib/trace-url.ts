@@ -1,9 +1,11 @@
-// What request traces may record about a request's address. The pages whose
-// query string stays out of analytics (lib/analytics-url.ts: the signed
-// authorization request on /koppelen and /login, the certificate number and
-// issue date on /diploma) keep it out of traces too.
+// What request traces may record about a request's address: the same rule
+// as analytics (lib/analytics-url.ts). Every address loses its query string
+// and fragment, except campaign parameters and the query of a few public
+// pages. That keeps out the signed authorization request, the login code
+// page's email address, the certificate PDF link's number and date, and the
+// API's paging cursors, among others.
 //
-// Incoming request spans record the address with its query string in:
+// Request spans record the address with its query string in:
 //
 // - `http.target` and `http.url`: the HTTP instrumentation's server span
 //   (its default, the old semantic conventions), and `http.target` on
@@ -26,7 +28,7 @@ import type {
   SpanProcessor,
 } from "@opentelemetry/sdk-trace-node";
 
-import { isPageWithoutQuery, withoutSensitiveQuery } from "./analytics-url";
+import { allowedQuery, withoutSensitiveQuery } from "./analytics-url";
 
 /** Attributes that hold an address, absolute or from its path on. */
 const ADDRESS_ATTRIBUTES = ["http.target", "http.url", "url.full"];
@@ -34,9 +36,10 @@ const PATH_ATTRIBUTE = "url.path";
 const QUERY_ATTRIBUTE = "url.query";
 
 /**
- * `attributes` without the query string of the pages above: shortened
- * addresses, and no `url.query` when `url.path` is one of those pages.
- * Returns `attributes` itself when nothing changes.
+ * `attributes` with every address reduced by the rule above, and `url.query`
+ * reduced to what `url.path` may keep (removed when nothing is left; without
+ * `url.path`, judged as any other page). Returns `attributes` itself when
+ * nothing changes.
  */
 export function scrubSpanAttributes(attributes: Attributes): Attributes {
   let result: Attributes | undefined;
@@ -49,14 +52,18 @@ export function scrubSpanAttributes(attributes: Attributes): Attributes {
       result[key] = scrubbed;
     }
   }
-  const path = attributes[PATH_ATTRIBUTE];
-  if (
-    QUERY_ATTRIBUTE in attributes &&
-    typeof path === "string" &&
-    isPageWithoutQuery(path)
-  ) {
-    result ??= { ...attributes };
-    delete result[QUERY_ATTRIBUTE];
+  const query = attributes[QUERY_ATTRIBUTE];
+  if (QUERY_ATTRIBUTE in attributes && query !== "") {
+    const path = attributes[PATH_ATTRIBUTE];
+    const kept =
+      typeof query === "string"
+        ? allowedQuery(typeof path === "string" ? path : "", query).slice(1)
+        : "";
+    if (kept !== query) {
+      result ??= { ...attributes };
+      if (kept) result[QUERY_ATTRIBUTE] = kept;
+      else delete result[QUERY_ATTRIBUTE];
+    }
   }
   return result ?? attributes;
 }

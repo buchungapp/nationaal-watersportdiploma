@@ -41,8 +41,23 @@ describe("scrubSpanAttributes", () => {
   it.each([
     ["/koppelen", SIGNED_QUERY],
     ["/login", new URLSearchParams({ next: `/koppelen?${SIGNED_QUERY}` })],
+    [
+      "/login/code",
+      new URLSearchParams({
+        email: "jan@example.com",
+        next: `/koppelen?${SIGNED_QUERY}`,
+      }),
+    ],
     ["/diploma", CERTIFICATE_QUERY],
     ["/diploma/0b7c1f9e-1d1a-4f5b-9a55-0e7f2a1c3d4e", CERTIFICATE_QUERY],
+    [
+      "/api/export/certificate/pdf/0b7c1f9e-1d1a-4f5b-9a55-0e7f2a1c3d4e",
+      "handle=1234567890&issuedDate=2025-07-01",
+    ],
+    ["/api/auth/oauth2/authorize", SIGNED_QUERY],
+    ["/api/v1/certificates", "cursor=opaque-cursor&limit=100"],
+    ["/v1/certificates", "cursor=opaque-cursor"],
+    ["/locatie/zeilschool/cursisten", "query=Jan%20Jansen"],
   ])("removes the query of %s from every address attribute", (path, query) => {
     const scrubbed = scrubSpanAttributes({
       ...httpSpanAttributes(`${path}?${query}`),
@@ -75,18 +90,30 @@ describe("scrubSpanAttributes", () => {
     });
   });
 
-  it("keeps the query of every other page, and returns the same object", () => {
+  it("keeps campaign parameters and the query of public filter pages", () => {
+    expect(
+      scrubSpanAttributes(
+        stableSpanAttributes("/", "utm_source=nieuwsbrief&email=jan%40x.nl"),
+      ),
+    ).toEqual({
+      "http.request.method": "GET",
+      "url.path": "/",
+      "url.query": "utm_source=nieuwsbrief",
+      "url.full": "https://www.example.nl/?utm_source=nieuwsbrief",
+    });
+
     for (const attributes of [
-      httpSpanAttributes("/api/auth/oauth2/token?x=1"),
-      httpSpanAttributes("/secretariaat?page=2"),
+      httpSpanAttributes("/actueel?filter=nieuws"),
+      stableSpanAttributes("/actueel", "filter=nieuws"),
       httpSpanAttributes("/koppelen"),
-      stableSpanAttributes("/zoeken", "q=zeilen"),
-      // `url.query` without `url.path`: no path to judge by.
-      { "url.query": SIGNED_QUERY },
       { "http.target": 42, "db.statement": "select $1" },
     ]) {
       expect(scrubSpanAttributes(attributes)).toBe(attributes);
     }
+  });
+
+  it("judges `url.query` without `url.path` as any other page", () => {
+    expect(scrubSpanAttributes({ "url.query": SIGNED_QUERY })).toEqual({});
   });
 
   it("does not change the attributes it is given", () => {
@@ -157,7 +184,7 @@ describe("SensitiveQuerySpanProcessor", () => {
 
   it("passes a span with nothing to remove on as it is", () => {
     const { ended, processor } = recordingProcessor();
-    const span = finishedSpan(httpSpanAttributes("/secretariaat?page=2"));
+    const span = finishedSpan(httpSpanAttributes("/secretariaat"));
     new SensitiveQuerySpanProcessor(processor).onEnd(span);
     expect(ended[0]).toBe(span);
   });

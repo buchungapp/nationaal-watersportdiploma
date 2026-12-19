@@ -1,40 +1,68 @@
-// What analytics (PostHog, Fathom) may learn about a page's address. Some
-// pages carry something in their query string that is not for analytics:
+// What analytics (PostHog, Fathom) and request traces (lib/trace-url.ts) may
+// learn about an address. Query strings carry what is not for analytics: the
+// signed OAuth authorization request (/koppelen, the login pages and
+// /api/auth/oauth2/authorize), the email address on /login/code, the
+// certificate number and issue date (/diploma and the certificate PDF link),
+// the API's paging cursors, and names typed into the dashboard's searches.
+// A list of such pages is never complete, so the rule fails closed: every
+// address loses its fragment and its query string, except
 //
-// - /koppelen, and /login on its way there: the signed OAuth authorization
-//   request (state, redirect address, scopes, PKCE challenge, signature).
-// - /diploma and /diploma/<id>: the certificate number and issue date,
-//   which together unlock the holder's details.
+// - the campaign parameters (utm_*), on every page: we put them on our own
+//   campaign links, and Fathom reads them from the page address;
+// - the whole query of the public pages in PAGES_WITH_QUERY, whose
+//   parameters are filters that carry nothing personal.
 //
-// For those pages the query string and fragment are removed wherever an
-// address appears in an event: the pageview, PostHog's automatic properties
-// ($current_url, $referrer, $initial_current_url, ...) and the page and
-// network addresses in session replay events. Request traces use the same
-// list (lib/trace-url.ts).
+// This applies wherever an address appears in an event: the pageview,
+// PostHog's automatic properties ($current_url, $referrer,
+// $initial_current_url, ...), the link addresses in autocapture's
+// `$elements_chain`, and the page, link and network addresses in session
+// replay events.
 
-const PAGES_WITHOUT_QUERY = [
-  /^\/koppelen\/?$/,
-  /^\/login\/?$/,
-  /^\/diploma(?:\/.*)?$/,
-];
+/** Public pages whose query string is kept: /actueel?filter=, /diplomalijn/...?discipline=. */
+const PAGES_WITH_QUERY = [/^\/actueel\/?$/, /^\/diplomalijn(?:\/.*)?$/];
+
+/** Kept on every page. */
+const CAMPAIGN_PARAMETERS = new Set([
+  "utm_source",
+  "utm_medium",
+  "utm_campaign",
+  "utm_term",
+  "utm_content",
+]);
 
 const PLACEHOLDER_ORIGIN = "https://placeholder.invalid";
 
-/** Events are plain data; deeper than this is not an address we produce. */
-const MAX_DEPTH = 32;
+/**
+ * How deep `scrubAnalyticsEvent` looks. A replay snapshot nests two levels
+ * (node, child list) per level of the page; browsers' HTML parsers stop
+ * nesting elements at 512 levels, so 1,100 reaches every parsed element.
+ */
+const MAX_DEPTH = 1_100;
 
 /**
- * Whether the page at `pathname` keeps its query string out of analytics and
- * traces (lib/trace-url.ts).
+ * The part of `search` (a query string, with or without its `?`) that
+ * analytics and traces may keep for the page at `pathname`: `?...`, or `""`
+ * when nothing may be kept.
  */
-export function isPageWithoutQuery(pathname: string) {
-  return PAGES_WITHOUT_QUERY.some((pattern) => pattern.test(pathname));
+export function allowedQuery(pathname: string, search: string): string {
+  const query = search.startsWith("?") ? search.slice(1) : search;
+  if (!query) return "";
+  if (PAGES_WITH_QUERY.some((pattern) => pattern.test(pathname))) {
+    return `?${query}`;
+  }
+  const kept = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(query)) {
+    if (CAMPAIGN_PARAMETERS.has(key)) kept.append(key, value);
+  }
+  const keptQuery = kept.toString();
+  return keptQuery ? `?${keptQuery}` : "";
 }
 
 /**
- * `value` without its query string and fragment if it is the address of one
- * of the pages above: absolute (http or https) or starting with `/`. Any
- * other string is returned as it is.
+ * `value` without its fragment and with only `allowedQuery` of its query
+ * string, if it is an address: absolute (http or https) or starting with
+ * `/`. Any other string, and an address with nothing to remove, is returned
+ * as it is.
  */
 export function withoutSensitiveQuery(value: string): string {
   const isAbsolute = /^https?:\/\//i.test(value);
@@ -47,8 +75,26 @@ export function withoutSensitiveQuery(value: string): string {
   } catch {
     return value;
   }
-  if (!isPageWithoutQuery(url.pathname)) return value;
-  return isAbsolute ? `${url.origin}${url.pathname}` : url.pathname;
+  const query = allowedQuery(url.pathname, url.search);
+  if (query === url.search && !url.hash) return value;
+  return `${isAbsolute ? url.origin : ""}${url.pathname}${query}`;
+}
+
+/**
+ * The `href` values in autocapture's `$elements_chain`, a single string of
+ * the form `a.class:attr__href="/x?y"href="/x?y"nth-child="1"`, in which
+ * the SDK escapes `"` in values as `\"`.
+ */
+const ELEMENTS_CHAIN_HREF = /(href=")((?:\\"|[^"])*)"/g;
+
+function scrubElementsChain(chain: string): string {
+  return chain.replace(ELEMENTS_CHAIN_HREF, (match, prefix, escaped) => {
+    const href = escaped.replace(/\\"/g, '"');
+    const scrubbed = withoutSensitiveQuery(href);
+    return scrubbed === href
+      ? match
+      : `${prefix}${scrubbed.replace(/"/g, '\\"')}"`;
+  });
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -75,7 +121,10 @@ function scrub(value: unknown, depth: number): unknown {
     let changed = false;
     const result: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
-      const scrubbed = scrub(item, depth + 1);
+      const scrubbed =
+        key === "$elements_chain" && typeof item === "string"
+          ? scrubElementsChain(item)
+          : scrub(item, depth + 1);
       if (scrubbed !== item) changed = true;
       result[key] = scrubbed;
     }
@@ -86,10 +135,10 @@ function scrub(value: unknown, depth: number): unknown {
 }
 
 /**
- * The event with every address of the pages above shortened, at any depth;
- * everything else is kept. Unchanged parts are returned as they are. For
- * PostHog's `before_send`, which sees every event, session replay snapshots
- * included.
+ * The event with every address in it reduced by `withoutSensitiveQuery`, to
+ * MAX_DEPTH; everything else is kept. Unchanged parts are returned as they
+ * are. For PostHog's `before_send`, which sees every event, session replay
+ * snapshots included.
  */
 export function scrubAnalyticsEvent<T>(event: T): T {
   return scrub(event, 0) as T;
