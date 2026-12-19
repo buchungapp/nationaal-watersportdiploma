@@ -18,5 +18,11 @@ export function posthogClientConfig() {
     // Removes the query string of some pages from every event, session
     // replay included (see analytics-url.ts).
     before_send: (event) => (event ? scrubAnalyticsEvent(event) : event),
+    session_recording: {
+      // Replay gzips large DOM snapshots and changes inside the event, before
+      // `before_send` runs, which then cannot read the link addresses in
+      // them. Without it the SDK still gzips each request it sends.
+      compress_events: false,
+    },
   } satisfies Partial<PostHogConfig>;
 }
