@@ -56,8 +56,7 @@ Numbers continue from the nine decisions in #505.
     Staff need to create, suspend and rotate, and a script would need production
     database credentials on a laptop.
 18. **Requests are logged as one structured log line each, not in a database
-    table.** Bodies are never logged. How long these lines must be kept is part of
-    the open legal question.
+    table.** Bodies are never logged. The lines are kept for 180 days (decision 25).
 19. **The rate limiter uses the Redis the app already requires** (`REDIS_URL`),
     through Effect's `RateLimiter`. No new vendor.
 20. **The API has a second endpoint, `GET /v1/connection`**, so an app can find out
@@ -78,6 +77,29 @@ Numbers continue from the nine decisions in #505.
     have a sailing water. The API returns every category of the course with its kind,
     and a partner finds the age group as the entry whose kind is
     `leeftijdscategorie`.
+24. **A partner accepts NWD's partner terms before it gets credentials. NWD signs
+    no processing agreement with a partner.** The school decides to connect an app,
+    and the app does its work for the school under their own agreement. The app
+    does not process the data on NWD's behalf, so the contract the GDPR asks for
+    between a controller and its processor (Article 28) does not fit. Whether the
+    partner is the school's processor or answers for its own use of the data is
+    between the school and the partner. This is the common arrangement:
+    - the European Data Protection Board treats a party that receives data for its
+      own service as responsible for that use, with no controller-processor
+      relation to the sender (Guidelines 07/2020, paragraphs 70 and 92);
+    - Stripe's apps agreement says neither side is the other's processor, and
+      Shopify binds app developers through its API terms and has them make their
+      own data agreements with merchants;
+    - the Dutch education privacy covenant, the closest case for minors' data,
+      leaves it to the school to decide who receives pupils' data.
+
+    Section 12 lists what the terms say.
+25. **Request log lines are kept for 180 days.** No law sets this number. The French
+    data protection authority recommends six months to a year for access logs, and
+    GitHub keeps an organisation's audit log for 180 days. We take the low end: the
+    lines exist to answer which app read a school's data and when, they are not an
+    archive, and they hold no holder data (B3). The function logs keep lines for a
+    much shorter time (10.2), so this needs a log drain before the first partner.
 
 ## 3. How the pieces fit
 
@@ -144,6 +166,14 @@ Every value below is a constant in one place in the code, with this reason next 
 | Function time limit | 30 seconds | Existing `apps/web/vercel.json` |
 | Cursor length | at most 4,096 characters | Guards the URL; a real cursor is about 150 |
 | Error details | at most 20, each message at most 200 characters | Bounds the response to a malformed request |
+
+Three values are agreements or settings outside the code:
+
+| Value | Setting | Reason |
+| --- | --- | --- |
+| Request log lines | kept for 180 days | Decision 25. The low end of the six months to one year that the French data protection authority recommends for access logs; GitHub keeps an organisation's audit log for 180 days |
+| A partner deletes a school's data | within 30 days after the school disconnects | Partner terms (section 12). The period Shopify's API terms give an app after a merchant uninstalls it |
+| A partner reports a breach to NWD | within 72 hours of noticing it | Partner terms (section 12). The period in Stripe's apps agreement |
 
 Names that become permanent once the first partner has credentials. They are
 configuration until then; the defaults are what the code uses.
@@ -1171,6 +1201,11 @@ change feed is later work and would be a new endpoint, not a change to this one.
   `openapi.json` test catches contract drift.
 - **Soft-deleted persons are not filtered** from certificates, as in #506 and the
   existing list.
+- **Request log lines are not yet kept for 180 days.** They go to the function
+  logs, which Vercel keeps for one day on the Pro plan, three on Enterprise and 30
+  with its Observability Plus add-on. Decision 25 needs a log drain to a store set
+  to 180 days. That is set up before the first partner (section 12); until then
+  the Personal data guide names no period.
 - **The login rate limit is per IP address, not per email address.** Someone
   spreading requests over many IP addresses can still make us send code emails to
   one person. This is
@@ -1227,11 +1262,37 @@ Files that several packages touch, and who goes first:
 | A2 | Choose the cutover hour; announce the logout; merge |
 | Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
 | Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; an alert on `api_internal_error` and `limiter_degraded` |
-| Before the first partner | The decisions in section 13; the agreement with the partner; the privacy statement |
+| Before the first partner | The decisions in section 13; the partner terms below, accepted by the partner; a log drain that keeps request log lines for 180 days (decision 25); the privacy statement |
 | After | Close #450 and #458 |
 
 Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
 connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`.
+
+### Partner terms
+
+Decision 24. Staff create an app only after the partner has accepted these terms in
+writing. v1 records the acceptance outside the system. The Personal data guide
+already asks for most of this; the terms make it binding. Each term is one that
+large platforms put on the apps they admit, named in the last column.
+
+| Term | Says | Also at |
+| --- | --- | --- |
+| Purpose | Data from the API is used only to provide the partner's service to the school that connected the app | Stripe's apps agreement, §9(c); Shopify's requirements for protected customer data, level 1 |
+| Minimum | The app asks for the scopes its service needs and stores the fields it uses, and no more | Shopify's API terms, 2.3.14 |
+| No passing on | No selling. No handing to others, except to the partner's own service providers under the same terms, or where the law requires it | Stripe, §9(d) and (g); Google's API Services User Data Policy |
+| Privacy policy | The partner has one that covers this data, and schools can read it | Shopify's API terms; Stripe, §9(b); Google |
+| Security | Encrypted in transit and at rest. The client secret, tokens and stored certificates stay on the partner's servers | Shopify, level 1; Stripe, §9(i) |
+| Deletion | A school's data is deleted within 30 days after the school disconnects the app or NWD ends the app's access, unless the law requires keeping it | Shopify: 30 days after an uninstall |
+| Breach | The partner tells NWD within 72 hours of noticing a breach that involves this data, and the schools concerned as its agreement with them requires | Stripe, §11: 72 hours |
+| Suspension | NWD can suspend the app at once, and a school can disconnect it at any time | Built: the staff page and the school's settings |
+
+Most holders are minors. None of these platforms has separate terms for minors'
+data, and these terms have none either: the purpose term rules out any use that is
+not the school's service, and the API keeps a holder's name and date of birth behind
+their own scope.
+
+Whoever handles privacy for the association still has to check the roles in
+decision 24 and these terms (section 13).
 
 ## 13. Decisions needed
 
@@ -1241,7 +1302,7 @@ None of these blocks building. Each has a default that the code uses.
 | --- | --- | --- | --- |
 | 1 | Issuer, API host and audience (section 4) | As listed | First partner credentials |
 | 3 | Error fields in camelCase (`docUrl`, `requestId`), like the resources? | camelCase | Before B1 merges |
-| 4 | Who is responsible for a minor's certificate data, and how long must request logs be kept? | Log lines only, retention as the log store has it | First partner |
+| 4 | Does whoever handles privacy for the association confirm the roles in decision 24 and the partner terms (section 12)? | As written there | First partner |
 | 5 | Does a school approve all requested scopes or a subset? | All or nothing in v1 | Before C2 merges |
 | 6 | Sender address for login codes | `auth@nationaalwatersportdiploma.nl` | Before A2 merges |
 
