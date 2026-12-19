@@ -16,7 +16,13 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { useQuery } from "../../contexts/index.ts";
-import { uuidSchema, withZod, wrapQuery } from "../../utils/index.ts";
+import {
+  jsonAggBuildObject,
+  jsonBuildObject,
+  uuidSchema,
+  withZod,
+  wrapQuery,
+} from "../../utils/index.ts";
 
 /**
  * The largest page `listIssued` reads in one query. API v1 asks for at most
@@ -76,8 +82,16 @@ export interface IssuedCertificate {
   discipline: { handle: string; title: string };
   gearType: { handle: string; title: string };
   degree: { handle: string; title: string; rank: number };
-  /** The first age group by weight, then handle; `null` when the course has none. */
-  ageGroup: { handle: string; title: string } | null;
+  /**
+   * Every category of the course, with its type (the parent category, `null`
+   * when it has none). Ordered by type weight, type handle, category weight
+   * and category handle; categories without a type come last.
+   */
+  categories: Array<{
+    type: { handle: string; title: string } | null;
+    handle: string;
+    title: string;
+  }>;
   holder: {
     id: string;
     firstName: string;
@@ -109,7 +123,11 @@ export interface IssuedCertificateRow {
   discipline: { handle: string; title: string | null };
   gearType: { handle: string; title: string | null };
   degree: { handle: string; title: string | null; rank: number };
-  ageGroup: { handle: string | null; title: string | null } | null;
+  categories: Array<{
+    type: { handle: string; title: string | null } | null;
+    handle: string;
+    title: string | null;
+  }>;
   holder: {
     id: string;
     firstName: string;
@@ -156,10 +174,10 @@ export function toIssuedCertificate(
     discipline: withTitle(row.discipline),
     gearType: withTitle(row.gearType),
     degree,
-    // A course without an age category has no joined row.
-    ageGroup: row.ageGroup?.handle
-      ? withTitle({ handle: row.ageGroup.handle, title: row.ageGroup.title })
-      : null,
+    categories: row.categories.map((category) => ({
+      type: category.type ? withTitle(category.type) : null,
+      ...withTitle(category),
+    })),
     holder: {
       id: row.holder.id,
       firstName: row.holder.firstName.trim(),
@@ -218,27 +236,42 @@ export const listIssued = wrapQuery(
     }): Promise<IssuedCertificatePage> => {
       const query = useQuery();
 
+      // The type of a category is its parent category. The aggregate
+      // returns one row per course, `[]` when the course has no categories.
       const parentCategory = alias(s.category, "parent_category");
-      const ageGroup = query
+      const courseCategories = query
         .select({
-          handle: s.category.handle,
-          title: s.category.title,
+          categories: jsonAggBuildObject(
+            {
+              type: sql<{
+                handle: string;
+                title: string | null;
+              } | null>`case when ${parentCategory.id} is null then null else ${jsonBuildObject(
+                { handle: parentCategory.handle, title: parentCategory.title },
+              )} end`,
+              handle: s.category.handle,
+              title: s.category.title,
+            },
+            {
+              // Ascending order puts nulls last, so categories without a
+              // type come after every type.
+              orderBy: [
+                { colName: parentCategory.weight, direction: "ASC" },
+                { colName: parentCategory.handle, direction: "ASC" },
+                { colName: s.category.weight, direction: "ASC" },
+                { colName: s.category.handle, direction: "ASC" },
+              ],
+            },
+          ).as("categories"),
         })
         .from(s.courseCategory)
         .innerJoin(s.category, eq(s.category.id, s.courseCategory.categoryId))
-        .innerJoin(
+        .leftJoin(
           parentCategory,
           eq(parentCategory.id, s.category.parentCategoryId),
         )
-        .where(
-          and(
-            eq(s.courseCategory.courseId, s.course.id),
-            eq(parentCategory.handle, "leeftijdscategorie"),
-          ),
-        )
-        .orderBy(asc(s.category.weight), asc(s.category.handle))
-        .limit(1)
-        .as("age_group");
+        .where(eq(s.courseCategory.courseId, s.course.id))
+        .as("course_categories");
 
       const rows = await query
         .select({
@@ -261,7 +294,7 @@ export const listIssued = wrapQuery(
             title: s.degree.title,
             rank: s.degree.rang,
           },
-          ageGroup: { handle: ageGroup.handle, title: ageGroup.title },
+          categories: courseCategories.categories,
           holder: {
             id: s.person.id,
             firstName: s.person.firstName,
@@ -290,7 +323,7 @@ export const listIssued = wrapQuery(
           eq(s.gearType.id, s.studentCurriculum.gearTypeId),
         )
         .innerJoin(s.person, eq(s.person.id, s.studentCurriculum.personId))
-        .leftJoinLateral(ageGroup, sql`true`)
+        .leftJoinLateral(courseCategories, sql`true`)
         .where(
           and(
             inArray(s.certificate.locationId, locationIds),

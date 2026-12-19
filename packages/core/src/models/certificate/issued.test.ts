@@ -363,7 +363,7 @@ test("returns the full resource with trimmed values and handle fallbacks", () =>
           discipline: { handle: "issued-discipline", title: "Zeilen" },
           gearType: { handle: "issued-gear-type", title: "Valk" },
           degree: { handle: "issued-degree", title: "issued-degree", rank: 99 },
-          ageGroup: null,
+          categories: [],
           holder: {
             id: ids.person,
             firstName: "Fixture",
@@ -377,56 +377,170 @@ test("returns the full resource with trimmed values and handle fallbacks", () =>
     );
   }));
 
-test("selects the first age group by weight, then handle", () =>
-  withTestTransaction(async () => {
-    const query = useQuery();
-    const { ids, insertCertificates } = await createFixture();
-    await insertCertificates([{ issuedAt: "2026-05-01T09:30:00.000000Z" }]);
+/**
+ * Inserts the categories and links each one without `link: false` to the
+ * fixture's course, then reads the one certificate's categories.
+ */
+async function categoriesOf(
+  categories: {
+    id: string;
+    handle: string;
+    title?: string;
+    weight: number;
+    parentCategoryId?: string;
+    link?: false;
+  }[],
+) {
+  const query = useQuery();
+  const { ids, insertCertificates } = await createFixture();
+  await insertCertificates([{ issuedAt: "2026-05-01T09:30:00.000000Z" }]);
+  await query
+    .insert(s.category)
+    .values(categories.map(({ link: _, ...category }) => category));
+  const linked = categories.filter(({ link }) => link !== false);
+  if (linked.length > 0)
+    await query
+      .insert(s.courseCategory)
+      .values(
+        linked.map(({ id }) => ({ courseId: ids.course, categoryId: id })),
+      );
 
-    const parentCategoryId = randomUUID();
-    await query.insert(s.category).values({
-      id: parentCategoryId,
-      handle: "leeftijdscategorie",
-      weight: 1,
-    });
-    const categories = [
+  const { items } = await listIssued({
+    locationIds: [ids.location],
+    limit: 10,
+  });
+  assert.equal(items.length, 1);
+  return items[0]?.categories;
+}
+
+test("returns every category of the course, ordered by type weight, then type handle", () =>
+  withTestTransaction(async () => {
+    const ageCategory = randomUUID();
+    const water = randomUUID();
+    const otherType = randomUUID();
+    const categories = await categoriesOf([
+      { id: ageCategory, handle: "leeftijdscategorie", weight: 2, link: false },
+      {
+        id: water,
+        handle: "vaarwater",
+        title: "Vaarwater",
+        weight: 1,
+        link: false,
+      },
+      { id: otherType, handle: "issued-type", weight: 2, link: false },
+      {
+        id: randomUUID(),
+        handle: "volwassenen",
+        title: "Volwassenen",
+        weight: 0,
+        parentCategoryId: ageCategory,
+      },
+      {
+        id: randomUUID(),
+        handle: "zee",
+        title: "Zee",
+        weight: 5,
+        parentCategoryId: water,
+      },
+      {
+        id: randomUUID(),
+        handle: "issued-type-child",
+        weight: 9,
+        parentCategoryId: otherType,
+      },
+    ]);
+    assert.deepEqual(categories, [
+      {
+        type: { handle: "vaarwater", title: "Vaarwater" },
+        handle: "zee",
+        title: "Zee",
+      },
+      {
+        type: { handle: "issued-type", title: "issued-type" },
+        handle: "issued-type-child",
+        title: "issued-type-child",
+      },
+      {
+        type: { handle: "leeftijdscategorie", title: "leeftijdscategorie" },
+        handle: "volwassenen",
+        title: "Volwassenen",
+      },
+    ]);
+  }));
+
+test("returns every category of one type, ordered by weight, then handle", () =>
+  withTestTransaction(async () => {
+    const ageCategory = randomUUID();
+    const categories = await categoriesOf([
+      { id: ageCategory, handle: "leeftijdscategorie", weight: 1, link: false },
       {
         id: randomUUID(),
         handle: "issued-a-heavy",
         weight: 2,
-        parentCategoryId,
+        parentCategoryId: ageCategory,
       },
       {
         id: randomUUID(),
         handle: "issued-c-light",
         weight: 1,
-        parentCategoryId,
+        parentCategoryId: ageCategory,
       },
       {
         id: randomUUID(),
         handle: "issued-b-light",
         title: " Jeugd ",
         weight: 1,
-        parentCategoryId,
+        parentCategoryId: ageCategory,
       },
-      { id: randomUUID(), handle: "issued-unrelated", weight: 0 },
-    ];
-    await query.insert(s.category).values(categories);
-    await query
-      .insert(s.courseCategory)
-      .values(
-        categories.map(({ id }) => ({ courseId: ids.course, categoryId: id })),
-      );
+    ]);
+    assert.deepEqual(
+      categories?.map(({ handle, title }) => ({ handle, title })),
+      [
+        { handle: "issued-b-light", title: "Jeugd" },
+        { handle: "issued-c-light", title: "issued-c-light" },
+        { handle: "issued-a-heavy", title: "issued-a-heavy" },
+      ],
+    );
+  }));
 
-    const { items } = await listIssued({
-      locationIds: [ids.location],
-      limit: 10,
-    });
-    assert.equal(items.length, 1);
-    assert.deepEqual(items[0]?.ageGroup, {
-      handle: "issued-b-light",
-      title: "Jeugd",
-    });
+test("puts a category without a type last, with type null", () =>
+  withTestTransaction(async () => {
+    const water = randomUUID();
+    const categories = await categoriesOf([
+      { id: water, handle: "vaarwater", weight: 9, link: false },
+      { id: randomUUID(), handle: "issued-a-loose", weight: 0 },
+      { id: randomUUID(), handle: "zee", weight: 9, parentCategoryId: water },
+    ]);
+    assert.deepEqual(categories, [
+      {
+        type: { handle: "vaarwater", title: "vaarwater" },
+        handle: "zee",
+        title: "zee",
+      },
+      { type: null, handle: "issued-a-loose", title: "issued-a-loose" },
+    ]);
+  }));
+
+test("falls back to the handle for a stored empty title of a category and its type", () =>
+  withTestTransaction(async () => {
+    const water = randomUUID();
+    const categories = await categoriesOf([
+      { id: water, handle: "vaarwater", title: "", weight: 1, link: false },
+      {
+        id: randomUUID(),
+        handle: "zee",
+        title: " ",
+        weight: 1,
+        parentCategoryId: water,
+      },
+    ]);
+    assert.deepEqual(categories, [
+      {
+        type: { handle: "vaarwater", title: "vaarwater" },
+        handle: "zee",
+        title: "zee",
+      },
+    ]);
   }));
 
 test("refuses bounds finer than microseconds and out-of-range limits", () =>
@@ -493,7 +607,14 @@ const row: IssuedCertificateRow = {
   discipline: { handle: "zeilen", title: "Zeilen" },
   gearType: { handle: "valk", title: "Valk" },
   degree: { handle: "niveau-1", title: " Niveau 1 ", rank: 1 },
-  ageGroup: { handle: "jeugd", title: "Jeugd" },
+  categories: [
+    {
+      type: { handle: "leeftijdscategorie", title: " Leeftijdscategorie " },
+      handle: "jeugd",
+      title: " Jeugd ",
+    },
+    { type: null, handle: "zee", title: "Zee" },
+  ],
   holder: {
     id: "00000000-0000-4000-8000-000000000003",
     firstName: " Voornaam ",
@@ -520,7 +641,14 @@ test("maps a row in the contract's field order", () => {
       discipline: { handle: "zeilen", title: "Zeilen" },
       gearType: { handle: "valk", title: "Valk" },
       degree: { handle: "niveau-1", title: "Niveau 1", rank: 1 },
-      ageGroup: { handle: "jeugd", title: "Jeugd" },
+      categories: [
+        {
+          type: { handle: "leeftijdscategorie", title: "Leeftijdscategorie" },
+          handle: "jeugd",
+          title: "Jeugd",
+        },
+        { type: null, handle: "zee", title: "Zee" },
+      ],
       holder: {
         id: row.holder.id,
         firstName: "Voornaam",
@@ -542,7 +670,13 @@ test("falls back to handles for null and blank names and titles", () => {
       degree: { ...row.degree, title: empty },
       discipline: { ...row.discipline, title: empty },
       gearType: { ...row.gearType, title: empty },
-      ageGroup: { handle: "jeugd", title: empty },
+      categories: [
+        {
+          type: { handle: "leeftijdscategorie", title: empty },
+          handle: "jeugd",
+          title: empty,
+        },
+      ],
       holder: {
         ...row.holder,
         lastNamePrefix: empty,
@@ -557,7 +691,8 @@ test("falls back to handles for null and blank names and titles", () => {
       item.degree,
       item.discipline,
       item.gearType,
-      item.ageGroup,
+      item.categories[0],
+      item.categories[0]?.type,
     ]) {
       assert.ok(entry);
       assert.equal(entry.title, entry.handle);
@@ -566,10 +701,8 @@ test("falls back to handles for null and blank names and titles", () => {
     assert.equal(item.holder.lastName, null);
     assert.equal(item.holder.dateOfBirth, null);
   }
-  assert.equal(toIssuedCertificate({ ...row, ageGroup: null }).ageGroup, null);
-  assert.equal(
-    toIssuedCertificate({ ...row, ageGroup: { handle: null, title: null } })
-      .ageGroup,
-    null,
+  assert.deepEqual(
+    toIssuedCertificate({ ...row, categories: [] }).categories,
+    [],
   );
 });
