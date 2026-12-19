@@ -47,6 +47,8 @@ Send the parameters as a form (`application/x-www-form-urlencoded`), which is wh
 
 The token is opaque to your app. Do not read or decode its contents; its format can change.
 
+The token is a bearer token. A DPoP proof sent with this request is ignored: `token_type` is `Bearer` either way.
+
 ## When the token request fails [#token-errors]
 
 The token endpoint answers errors in the OAuth format (RFC 6749, section 5.2), not in the envelope of the API:
