@@ -20,5 +20,10 @@ export async function renderOtpCodeEmail(
     render(element, { plainText: true }),
   ]);
 
-  return { subject: otpCodeSubject(props), html, text };
+  // The decorative footer lines leave a trailing newline in plain text.
+  return {
+    subject: otpCodeSubject(props),
+    html,
+    text: text.trimEnd(),
+  };
 }
