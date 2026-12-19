@@ -48,7 +48,9 @@ export const apiApp = pgTable(
     oauthClientId: text("oauth_client_id")
       .notNull()
       .references(() => betterAuthOauthClient.clientId),
-    // The ceiling NWD approved. Connections and tokens never exceed it.
+    // The ceiling NWD approved. A connection approved or a token issued
+    // before it was lowered can hold more; the API intersects with the
+    // current ceiling on every request.
     maxScopes: text("max_scopes").array().notNull(),
     // Set means refused everywhere: no new tokens, no API requests.
     suspendedAt: timestamp("suspended_at", {

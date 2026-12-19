@@ -2,7 +2,9 @@
 // provider.md, C1). It is the guard on every Better Auth upgrade: it drives
 // the provider in-process through `auth.handler(new Request(...))` and the
 // core functions, against a real database, and asserts on status codes,
-// token claims (verified against the published key set) and rows.
+// token claims (verified against the published key set) and rows. It removes
+// every signing key and the fixed staff test account before it starts, so run
+// it only against a disposable database.
 //
 // It commits: the rollback of a failed approval (assertion 6) cannot be
 // observed inside a test transaction. Everything it creates is removed
@@ -320,10 +322,12 @@ async function expectOAuthError(
   error: string,
 ) {
   const body = (await response.json()) as { error?: string };
+  // Only the error code and the field names: a body issued by mistake holds
+  // a token.
   assert.strictEqual(
     response.status,
     status,
-    `expected ${status} ${error}, got ${response.status} ${JSON.stringify(body)}`,
+    `expected ${status} ${error}, got ${response.status} ${body.error} (fields: ${Object.keys(body).join(", ")})`,
   );
   assert.strictEqual(body.error, error);
 }
@@ -523,6 +527,38 @@ test("1. staff create an app, the secret is returned once, everyone else is refu
     );
     await assert.rejects(attempt(impersonating));
     await assert.rejects(attempt(new Headers()));
+    // An address the code could never be delivered to is refused when it is
+    // registered, also on an update.
+    const refusedByValidator = (error: unknown) =>
+      error instanceof Error &&
+      error.cause instanceof Error &&
+      error.cause.name === "ZodError";
+    for (const redirectUri of [
+      `${REDIRECT_URI}?error=x`,
+      `${REDIRECT_URI}#x`,
+    ]) {
+      await assert.rejects(
+        App.create({
+          headers: fixtures.staff.headers,
+          name: "Weigeren",
+          vendorName: "Weigeren BV",
+          contactEmail: "api@weigeren.example",
+          redirectUris: [redirectUri],
+          maxScopes: ["certificates:read"],
+        }),
+        refusedByValidator,
+        redirectUri,
+      );
+      await assert.rejects(
+        App.update({
+          headers: fixtures.staff.headers,
+          id: created2.app.id,
+          redirectUris: [redirectUri],
+        }),
+        refusedByValidator,
+        redirectUri,
+      );
+    }
     assert.strictEqual(await countApps(), before);
 
     // The open registration and self-service endpoints answer 404 to
@@ -965,11 +1001,11 @@ test("the consent rule: only our own approval, for the same user and session, co
     });
     assert.strictEqual(otherUser.pathname, "/koppelen");
 
-    // A signed query that was tampered with is refused outright.
-    const tampered = started.oauthQuery.replace(
-      encodeURIComponent("certificates:read"),
-      encodeURIComponent("certificates:write"),
-    );
+    // A signed query that was tampered with is refused outright. A changed
+    // `state` is still a valid request, so only the signature can refuse it.
+    const tamperedParams = new URLSearchParams(started.oauthQuery);
+    tamperedParams.set("state", `${tamperedParams.get("state")}x`);
+    const tampered = tamperedParams.toString();
     await assert.rejects(
       approveConnectRequest({
         headers: fixtures.admin2.headers,
@@ -977,6 +1013,10 @@ test("the consent rule: only our own approval, for the same user and session, co
         locationId: fixtures.locationB,
         displayName: fixtures.admin2.name,
       }),
+      (error: unknown) =>
+        error instanceof Error &&
+        "reason" in error &&
+        error.reason === "invalid_request",
     );
 
     // An impersonating admin cannot approve.

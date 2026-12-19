@@ -24,7 +24,7 @@ import { requireOAuthProvider, scopesSchema } from "./shared.ts";
  * A redirect address must match exactly at the authorize endpoint, so it is
  * stored as given: https, or http://localhost outside production for a
  * partner's development setup. No fragment and no credentials (RFC 6749
- * §3.1.2).
+ * §3.1.2), and no `error` parameter.
  */
 const redirectUriSchema = z
   .string()
@@ -43,7 +43,15 @@ const redirectUriSchema = z
       url.hostname === "localhost" &&
       process.env.NODE_ENV !== "production"
     );
-  }, "Redirect address must be https (or http://localhost outside production)");
+  }, "Redirect address must be https (or http://localhost outside production)")
+  // The code is delivered as a query parameter next to the address's own,
+  // and a redirect that carries `error` is a refusal (RFC 6749 §4.1.2.1), so
+  // the connect page could never send the app its code.
+  .refine(
+    (value) =>
+      !URL.canParse(value) || !new URL(value).searchParams.has("error"),
+    "Redirect address cannot carry an error parameter",
+  );
 
 const appColumns = {
   id: s.apiApp.id,
