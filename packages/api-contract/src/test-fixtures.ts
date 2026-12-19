@@ -15,7 +15,18 @@ const base = {
   discipline: { handle: "zwaardboot", title: "Zwaardboot" },
   gearType: { handle: "optimist", title: "Optimist" },
   degree: { handle: "basis", title: "Basis", rank: 1 },
-  ageGroup: { handle: "jeugd", title: "Jeugd" },
+  categories: [
+    {
+      type: { handle: "leeftijdscategorie", title: "Leeftijdscategorie" },
+      handle: "jeugd",
+      title: "Jeugd",
+    },
+    {
+      type: { handle: "vaarwater", title: "Vaarwater" },
+      handle: "zee",
+      title: "Zee",
+    },
+  ],
 };
 
 export const certificateWithHolder = {

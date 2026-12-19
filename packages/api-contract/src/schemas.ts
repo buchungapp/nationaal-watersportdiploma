@@ -140,10 +140,24 @@ export const Discipline = HandleAndTitle(
   "The discipline of the course.",
 );
 export const GearType = HandleAndTitle("GearType", "The type of gear used.");
-export const AgeGroup = HandleAndTitle(
-  "AgeGroup",
-  "The age group of the course. Where a course has several, the first by weight.",
+export const CategoryType = HandleAndTitle(
+  "CategoryType",
+  "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water.",
 );
+
+export const Category = Schema.Struct({
+  type: Schema.NullOr(CategoryType).annotate({
+    description: "The kind of category; null when the category has no kind.",
+  }),
+  handle: Schema.String,
+  title: NonEmptyString.annotate({
+    description: "The stored title, or the handle when none is stored.",
+  }),
+}).annotate({
+  identifier: "Category",
+  description:
+    "A category the course belongs to, such as the age category Jeugd or the sailing water Zee.",
+});
 
 export const Degree = Schema.Struct({
   handle: Schema.String,
@@ -167,7 +181,10 @@ const certificateFields = {
   discipline: Discipline,
   gearType: GearType,
   degree: Degree,
-  ageGroup: Schema.NullOr(AgeGroup),
+  categories: Schema.Array(Category).annotate({
+    description:
+      "Every category of the course; an empty list when it has none. Ordered by kind (the kind's weight, then its handle), then by the category's weight, then its handle; categories without a kind come last.",
+  }),
 };
 
 export const HolderWithoutDetails = Schema.Struct({ id: Uuid }).annotate({

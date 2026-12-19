@@ -1210,15 +1210,12 @@
           "degree": {
             "$ref": "#/components/schemas/Degree"
           },
-          "ageGroup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AgeGroup"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "description": "Every category of the course; an empty list when it has none. Ordered by kind (the kind's weight, then its handle), then by the category's weight, then its handle; categories without a kind come last."
           },
           "holder": {
             "$ref": "#/components/schemas/HolderWithoutDetails"
@@ -1233,7 +1230,7 @@
           "discipline",
           "gearType",
           "degree",
-          "ageGroup",
+          "categories",
           "holder"
         ],
         "additionalProperties": false,
@@ -1250,7 +1247,34 @@
         "additionalProperties": false,
         "description": "The certificate holder, without personal data: the connection lacks certificate_holders:read."
       },
-      "AgeGroup": {
+      "Category": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of category; null when the category has no kind."
+          },
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["type", "handle", "title"],
+        "additionalProperties": false,
+        "description": "A category the course belongs to, such as the age category Jeugd or the sailing water Zee."
+      },
+      "CategoryType": {
         "type": "object",
         "properties": {
           "handle": {
@@ -1264,7 +1288,7 @@
         },
         "required": ["handle", "title"],
         "additionalProperties": false,
-        "description": "The age group of the course. Where a course has several, the first by weight."
+        "description": "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water."
       },
       "Degree": {
         "type": "object",
@@ -1365,15 +1389,12 @@
           "degree": {
             "$ref": "#/components/schemas/Degree"
           },
-          "ageGroup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/AgeGroup"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            },
+            "description": "Every category of the course; an empty list when it has none. Ordered by kind (the kind's weight, then its handle), then by the category's weight, then its handle; categories without a kind come last."
           },
           "holder": {
             "$ref": "#/components/schemas/HolderWithDetails"
@@ -1394,7 +1415,7 @@
           "discipline",
           "gearType",
           "degree",
-          "ageGroup",
+          "categories",
           "holder",
           "number"
         ],

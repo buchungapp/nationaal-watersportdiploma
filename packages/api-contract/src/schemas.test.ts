@@ -234,7 +234,19 @@ test("certificate fields are checked", () => {
     { issuedAt: "2026-05-01T09:30:00.123456+02:00" },
     { title: "" },
     { number: "AB12" },
-    { ageGroup: undefined },
+    { categories: undefined },
+    { categories: null },
+    { categories: [{ type: null, handle: "zee", title: "" }] },
+    { categories: [{ handle: "zee", title: "Zee" }] },
+    {
+      categories: [
+        {
+          type: { handle: "vaarwater", title: "" },
+          handle: "zee",
+          title: "Zee",
+        },
+      ],
+    },
     { degree: { handle: "basis", title: "Basis", rank: 1.5 } },
     { location: { id: "x", handle: "a", name: "A" } },
     { holder: { ...certificateWithHolder.holder, lastName: "" } },
@@ -245,9 +257,14 @@ test("certificate fields are checked", () => {
       () => decode({ ...certificateWithHolder, ...change }),
       JSON.stringify(change),
     );
-  assert.equal(
-    decode({ ...certificateWithHolder, ageGroup: null }).ageGroup,
-    null,
+  assert.deepEqual(
+    decode({ ...certificateWithHolder, categories: [] }).categories,
+    [],
+  );
+  const withoutType = { type: null, handle: "zee", title: "Zee" };
+  assert.deepEqual(
+    decode({ ...certificateWithHolder, categories: [withoutType] }).categories,
+    [withoutType],
   );
   const nullable = decode({
     ...certificateWithHolder,
