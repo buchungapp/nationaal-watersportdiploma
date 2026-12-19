@@ -565,6 +565,110 @@ test(
   },
 );
 
+for (const [failure, options] of [
+  // The database cancels the statement after a second.
+  ["the database cancels", { statement_timeout: 1_000 }],
+  // The library gives up after five seconds; the read keeps running.
+  ["does not finish", {}],
+] as const)
+  test(
+    `a key re-read that ${failure} answers 503; a key the cached set has is still checked`,
+    { timeout: 30_000 },
+    async () => {
+      const pgUri = await testDatabaseUri();
+      const holder = createDatabase({ connectionString: pgUri, max: 1 });
+      const lock = await holder.$client.connect();
+      const { rows: before } = await lock.query<{ id: string }>(
+        "SELECT id FROM better_auth.jwks",
+      );
+      const unknownKey = () =>
+        signWithForeignKey(
+          { kid: crypto.randomUUID() },
+          { sub: "client", client_id: "client" },
+        );
+      try {
+        // Its own database context: a new auth instance with nothing cached.
+        await withDatabase(
+          { connectionString: pgUri, ...options },
+          async () => {
+            const harness = await createHarness({
+              core: coreBridgeLayer,
+              ports: providerPorts,
+            });
+            const request = (token: string) =>
+              harness.request(CERTIFICATES, {
+                token,
+                connection: crypto.randomUUID(),
+              });
+            // The key set is read and cached; this key id is not in it.
+            await expectError(await request(unknownKey()), 401, "unauthorized");
+            const { rows: held } = await lock.query<{ id: string }>(
+              "SELECT id FROM better_auth.jwks",
+            );
+            assert.ok(held[0]);
+
+            await lock.query("BEGIN");
+            await lock.query(
+              "LOCK TABLE better_auth.jwks IN ACCESS EXCLUSIVE MODE",
+            );
+            try {
+              // A key id the cached set lacks makes the library read the keys
+              // again; that read fails.
+              await expectError(
+                await request(unknownKey()),
+                503,
+                "service_unavailable",
+              );
+              // A key the cached set has is still checked: a bad signature is
+              // refused, outage or not.
+              await expectError(
+                await request(
+                  signWithForeignKey(
+                    { kid: held[0].id },
+                    { sub: "client", client_id: "client" },
+                  ),
+                ),
+                401,
+                "unauthorized",
+              );
+            } finally {
+              await lock.query("ROLLBACK");
+            }
+          },
+        );
+      } finally {
+        // The first read creates a key when there is none; it is not kept.
+        await lock.query(
+          "DELETE FROM better_auth.jwks WHERE NOT (id = ANY($1))",
+          [before.map((row) => row.id)],
+        );
+        lock.release();
+        await holder.$client.end();
+      }
+    },
+  );
+
+test(
+  "a stored key that is malformed is our defect: 500, also on the next request",
+  withProvider(async (provider) => {
+    // Nothing is cached yet: the first request reads the keys.
+    await useQuery().update(s.betterAuthJwks).set({ publicKey: "not a key" });
+    for (const token of [
+      provider.token,
+      signWithForeignKey(
+        { kid: crypto.randomUUID() },
+        { sub: "client", client_id: "client" },
+      ),
+    ]) {
+      const response = await provider.harness.request(CERTIFICATES, {
+        token,
+        connection: provider.connectionA,
+      });
+      await expectError(response, 500, "internal_error");
+    }
+  }),
+);
+
 // ---------------------------------------------------------------------------
 // Connections and apps
 

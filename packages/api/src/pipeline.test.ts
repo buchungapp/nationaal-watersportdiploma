@@ -370,6 +370,24 @@ test("503 service_unavailable: the database is unreachable", async () => {
     503,
     "service_unavailable",
   );
+  // A statement timeout while reading them: the database did not answer.
+  const timedOut = await createHarness({
+    ports: {
+      resolvePrincipal: async () => {
+        throw new Error("Failed query", {
+          cause: Object.assign(
+            new Error("canceling statement due to statement timeout"),
+            { code: "57014" },
+          ),
+        });
+      },
+    },
+  });
+  await expectError(
+    await timedOut.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
 });
 
 test("every error code of the contract is produced by some request above", () => {
