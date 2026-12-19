@@ -167,6 +167,13 @@ test("400 validation_failed: missing or malformed NWD-Connection", async () => {
   assert.deepEqual(harness.resolveCalls, []);
 });
 
+/** A cursor as a client could send it, built without the schema's checks. */
+function rawCursor(issuedAt: string) {
+  return Buffer.from(
+    JSON.stringify({ v: 1, issuedAt, id: randomUUID(), f: filterHash({}) }),
+  ).toString("base64url");
+}
+
 test("400 validation_failed: bad query values, unknown parameters, bad or mismatched cursors", async () => {
   const harness = await createHarness({ certificates: certificatesA });
   const cases: Array<[string, string]> = [
@@ -178,6 +185,12 @@ test("400 validation_failed: bad query values, unknown parameters, bad or mismat
     ["?cursor=!!!", "query.cursor"],
     [`?cursor=${"a".repeat(4097)}`, "query.cursor"],
     ["?unknown=1", "query.unknown"],
+    ["?issuedAfter=2026-02-31T00:00:00Z", "query.issuedAfter"],
+    ["?issuedBefore=2026-05-01T24:00:00Z", "query.issuedBefore"],
+    // Well-formed cursors whose timestamp is not a real date or time.
+    [`?cursor=${rawCursor("2026-02-31T09:30:00.000001Z")}`, "query.cursor"],
+    [`?cursor=${rawCursor("2026-05-01T24:00:00.000000Z")}`, "query.cursor"],
+    [`?cursor=${rawCursor("2026-05-01T09:60:00.000000Z")}`, "query.cursor"],
     [
       `?issuedAfter=2026-01-01T00:00:00Z&cursor=${encodeCursor({
         v: 1,
@@ -195,7 +208,9 @@ test("400 validation_failed: bad query values, unknown parameters, bad or mismat
       "validation_failed",
     );
     assert.ok(
-      body.details?.some((detail) => detail.path === path),
+      body.details?.some(
+        (detail) => detail.path === path || detail.path?.startsWith(`${path}.`),
+      ),
       `${query}: ${JSON.stringify(body.details)}`,
     );
   }

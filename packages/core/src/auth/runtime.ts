@@ -7,6 +7,7 @@ import { type BetterAuthOptions, betterAuth } from "better-auth/minimal";
 import { emailOTP } from "better-auth/plugins/email-otp";
 
 import { useQuery } from "../contexts/query.ts";
+import { errorLogFields } from "../utils/error.ts";
 import { sendAuthOtpEmail } from "./email.ts";
 import { oauthProviderSettings } from "./oauth-provider.ts";
 import {
@@ -168,6 +169,15 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
     secret: getAuthSecret(),
     trustedOrigins: resolveTrustedAuthOrigins(),
     ...provider.options,
+    // An error that is not an APIError (a database error, a bug) is thrown
+    // out of the HTTP handler to `handleAuthRequest`, which logs it without
+    // its message. Otherwise the router (better-call) prints the whole error,
+    // and a database error's message carries the query's bind values:
+    // session tokens, login codes, OAuth secrets. APIErrors are still
+    // answered by the router as before.
+    onAPIError: {
+      throw: true,
+    },
     emailAndPassword: {
       enabled: false,
     },
@@ -276,6 +286,20 @@ function createBetterAuth(query: Query) {
 
 export type BetterAuthInstance = ReturnType<typeof createBetterAuth>;
 export type Session = BetterAuthInstance["$Infer"]["Session"];
+
+/**
+ * The HTTP entry point of Better Auth (the web app's /api/auth route). An
+ * error the handler throws is logged by class and code only and answered
+ * with a plain 500, as the router would have answered it.
+ */
+export async function handleAuthRequest(request: Request): Promise<Response> {
+  try {
+    return await getBetterAuth().handler(request);
+  } catch (error) {
+    console.error("[Better Auth] request failed", errorLogFields(error));
+    return new Response(null, { status: 500 });
+  }
+}
 
 // One instance per database handle. `useQuery()` returns the active
 // transaction when there is one, so Better Auth's reads and writes (and the

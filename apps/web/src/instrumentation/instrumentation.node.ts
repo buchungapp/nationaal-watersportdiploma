@@ -21,7 +21,11 @@ const sdk = new NodeSDK({
   instrumentations: [
     getNodeAutoInstrumentations({
       "@opentelemetry/instrumentation-pg": {
-        enhancedDatabaseReporting: true,
+        // Off: it records every query's bind values on the span, and those
+        // include session tokens, login codes and OAuth secrets that Better
+        // Auth reads and writes. The statement text, with placeholders, is
+        // still recorded.
+        enhancedDatabaseReporting: false,
       },
     }),
   ],

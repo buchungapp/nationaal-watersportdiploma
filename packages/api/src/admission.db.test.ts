@@ -457,11 +457,28 @@ test(
     // `alg: none`, our own claims, no signature.
     const unsigned = `${Buffer.from(JSON.stringify({ alg: "none", typ: "at+jwt", kid: header.kid })).toString("base64url")}.${encodedPayload}.`;
     await expectRefusedToken(provider, unsigned, "invalid_token");
-    // A valid signature with a header other than `at+jwt` cannot be made
-    // without the private key; a changed header breaks the signature too.
+    // A changed header breaks the signature.
     const retyped = `${Buffer.from(JSON.stringify({ ...header, typ: "JWT" })).toString("base64url")}.${encodedPayload}.${provider.token.split(".")[2]}`;
     assert.notEqual(retyped.split(".")[0], encodedHeader);
     await expectRefusedToken(provider, retyped, "invalid_token");
+  }),
+);
+
+test(
+  "a token correctly signed with the provider's key but not of type at+jwt is refused",
+  withProvider(async (provider) => {
+    // The same claims and key as `at+jwt` are accepted.
+    const control = await signWithProviderKey(appClaims(provider));
+    assert.equal(decodeJwt(control).header.typ, "at+jwt");
+    await readConnection(provider.harness, control, provider.connectionA);
+
+    for (const header of [{ typ: "JWT" }, {}]) {
+      const token = await signWithProviderKey(appClaims(provider), header);
+      const decoded = decodeJwt(token).header;
+      assert.equal(decoded.typ, header.typ, JSON.stringify(header));
+      assert.equal(decoded.kid, decodeJwt(control).header.kid);
+      await expectRefusedToken(provider, token, "invalid_token");
+    }
   }),
 );
 

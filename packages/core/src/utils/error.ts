@@ -160,3 +160,58 @@ export class CoreError extends Error {
     return new CoreError(CoreErrorType.Validation, { cause: error });
   }
 }
+
+/** What a log line may say about an error: no message, no values. */
+export type ErrorLogFields = {
+  /** The error's class, such as `DrizzleQueryError` or `APIError`. */
+  error: string;
+  /** For a `CoreError`: its type. */
+  type?: string;
+  /** For Better Auth's `APIError`: its HTTP status name. */
+  status?: string;
+  /** A PostgreSQL error code (SQLSTATE) found on the error or its causes. */
+  code?: string;
+  /** For a `CoreError`: the core operation that failed. */
+  operation?: string;
+};
+
+const SQLSTATE = /^[0-9A-Z]{5}$/;
+/** How far down `cause` to look for a database error. */
+const MAX_CAUSE_DEPTH = 5;
+
+/**
+ * Fields for logging an error without its message. Messages from the
+ * database layer can carry SQL bind values (Drizzle's `Failed query: ...
+ * params: ...`, repeated in a `CoreError`'s message), and those include
+ * session tokens, login codes and OAuth secrets.
+ */
+export function errorLogFields(error: unknown): ErrorLogFields {
+  if (!(error instanceof Error)) return { error: typeof error };
+
+  // Some classes (DrizzleQueryError among them) leave `name` at "Error".
+  const fields: ErrorLogFields = {
+    error:
+      error.name === "Error" && error.constructor.name
+        ? error.constructor.name
+        : error.name,
+  };
+  if (error instanceof CoreError) {
+    fields.type = CoreErrorType[error.type];
+    if (error.failingQuery) fields.operation = error.failingQuery;
+  }
+  if (error.name === "APIError" && "status" in error) {
+    const status = (error as { status: unknown }).status;
+    if (typeof status === "string") fields.status = status;
+  }
+
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && SQLSTATE.test(code)) {
+      fields.code = code;
+      break;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return fields;
+}
