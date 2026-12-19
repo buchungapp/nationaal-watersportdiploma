@@ -392,7 +392,8 @@ A banned Supabase account could log in again after the switch, because Better Au
 knows nothing of the ban. If query 3 reports any, decide per account before going on.
 
 **Rehearsal** on a copy of production: apply M1, run the sync statement a second
-time, check `count(better_auth."user")` against query 3's complement, start the A2
+time and then the check of step 5, check `count(better_auth."user")` against query
+3's complement, start the A2
 build against the copy, log in as an existing account, create a new account, then
 run the rollback below and log in on the old build as both.
 
@@ -403,15 +404,46 @@ run the rollback below and log in on the old build as both.
 2. Apply M1 in production. The old build keeps working.
 3. Merge and deploy A2. From this moment every user is logged out once and logs in
    with a code from the new sender. No Supabase session survives, and none is needed.
-4. Run the sync statement once more. It picks up accounts the old build created
-   between steps 2 and 3. Keep those two steps minutes apart: an account created in
-   that gap that logs in again before this step would get a second id.
-5. Watch login success and mail delivery for a day.
+4. Run the sync statement (`packages/db/scripts/sync-better-auth-users.sql`) once
+   more, for the last time. It picks up accounts the old build created between
+   steps 2 and 3 and addresses changed there. Never run it after this step: from
+   now on Better Auth is the source of truth for addresses, `auth.users` is no
+   longer updated (the staff script for address changes writes only
+   `better_auth.user` and `public.user`), and a later run would put old addresses
+   back. Keep steps 3 and 4 minutes apart: an account created on the old build
+   between steps 2 and 3 that logs in on the new build before this step gets a
+   second id, and this step then skips the original.
+5. Right after step 4, run `packages/db/scripts/list-unsynced-auth-users.sql`
+   (read-only, ids only). The expected result is no rows. Each row is handled by
+   hand as a reviewed step: one person writes the statements for the row, a second
+   checks the ids and the statements, and only then are they committed. Per
+   `reason`:
+   - `address_taken`: Supabase account A (`auth_user_id`) was skipped because
+     Better Auth account B (`better_auth_user_id`) has its address. B was created
+     by a login on the new build during the gap; A holds the person's data. In one
+     transaction: list what points at B, in every table with a foreign key to
+     `public."user"(auth_user_id)` (psql's `\d "user"` lists them under
+     "Referenced by") and in the keyless tables of pre-flight query 4. B is minutes old, so this is usually nothing.
+     Re-point each such row to A, or delete it where A already has the same.
+     Then delete B's `public."user"` row and `better_auth.user` B (its sessions and
+     login accounts go with it by `ON DELETE CASCADE`), and copy A with the sync
+     statement limited to that account (`AND au.id = '<A>'` added to its `WHERE`).
+     Run the check again. The person is logged out and next logs in as A.
+   - `deleted` or `no_address`: a Supabase account the sync leaves out on purpose
+     (deleted, or no address to log in with) that a `public."user"` row still
+     refers to. Nobody can log in to it, and M2's foreign key would refuse the
+     row. Decide per account before M2: remove the `public."user"` row and what
+     refers to it, as when deleting an account; or, if the person must keep
+     access, insert the `better_auth.user` row with that id and an address they
+     receive mail at.
+6. Watch login success and mail delivery for a day.
 
 **Rollback**, possible until the contracting migration:
 
-1. Redeploy the previous build. Supabase sessions are gone too; everyone logs in
-   again with a Supabase code.
+1. Redeploy the previous build. The new build neither uses nor clears the
+   Supabase session cookies, so a browser whose Supabase session is still valid
+   is logged in on the old build at once, also if it logged out on the new build.
+   Everyone else logs in again with a Supabase code.
 2. Accounts created since the cutover exist only in `better_auth.user` and
    `public.user`. Each must be created in Supabase Auth with the same id before its
    owner logs in on the old build, or they get a second, empty account. Create them
@@ -424,8 +456,20 @@ day. The rehearsal proves step 2 works, including whether Supabase's admin API
 accepts a given id.
 
 **Contracting migration M2**, a separate small pull request, merged once the cutover
-has settled: run the sync statement, then add `user_auth_user_id_fk` pointing at
-`better_auth.user`. After M2 the old build can no longer run.
+has settled. It does not run the sync statement (step 4). It first checks that
+every `public.user.auth_user_id` exists in `better_auth.user` and stops with the
+ids it finds otherwise:
+
+```sql
+SELECT pu.auth_user_id FROM "user" pu
+LEFT JOIN better_auth."user" ba ON ba.id = pu.auth_user_id
+WHERE ba.id IS NULL;
+```
+
+The foreign key would refuse those rows anyway; the check says which they are.
+Each is handled as for `deleted` and `no_address` in step 5. Then it adds
+`user_auth_user_id_fk` pointing at `better_auth.user`. After M2 the old build can
+no longer run.
 
 To mention in the announcement: one forced logout, a different sender address, and a
 code that is valid for 5 minutes. How long Supabase codes are valid in production
