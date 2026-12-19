@@ -295,6 +295,20 @@
       "when": 1797612217132,
       "tag": "0041_elite_whirlwind",
       "breakpoints": false
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797613184290,
+      "tag": "0042_tranquil_killer_shrike",
+      "breakpoints": false
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797613185039,
+      "tag": "0043_cuddly_satana",
+      "breakpoints": false
     }
   ]
 }

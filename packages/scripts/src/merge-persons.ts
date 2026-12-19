@@ -25,7 +25,12 @@ async function main() {
 
   const row = rowSchema.parse(answers);
 
-  await User.Person.mergePersons(row);
+  await User.Person.mergePersons({
+    ...row,
+    // Scripted merges have no operator or location; the audit row still lets
+    // a former person id be resolved to the surviving one.
+    auditMetadata: { source: "script" },
+  });
 }
 
 const pgUri = process.env.PGURI;

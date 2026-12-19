@@ -164,7 +164,19 @@ async function main() {
 
       try {
         console.log(`Merging ${personId} into ${targetPersonId}...`);
-        await User.Person.mergePersons({ personId, targetPersonId });
+        await User.Person.mergePersons({
+          personId,
+          targetPersonId,
+          // Scripted merges have no operator or location; the audit row
+          // still lets a former person id be resolved to the surviving one.
+          auditMetadata: {
+            source: "script",
+            // The column is an integer; the detection query may return a
+            // fractional score.
+            score: Math.round(pair.score),
+            reasons: pair.matchReasons,
+          },
+        });
         processedPersonIds.add(personId);
         processedPersonIds.add(targetPersonId);
         successCount++;
