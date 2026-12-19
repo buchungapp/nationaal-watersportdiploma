@@ -1327,16 +1327,17 @@ change feed is later work and would be a new endpoint, not a change to this one.
   document therefore fails that test until the file is regenerated, and the change
   shows in the diff of the file. The test does not judge whether the change is
   compatible for partners; the reviewer of that diff does.
-- **A certificate `id` leads to a first name and to completed modules.** The public
-  diploma page is addressed by the certificate id and, without the number and issue
-  date, shows the holder's first name, the course, the school and the completed
-  modules. An app receives `id` with either scope, so `certificates:read` alone is
-  not free of personal data. With `certificate_holders:read` the app also has the
+- **A certificate `id` leads to completed modules, not to a name.** The public
+  diploma page is addressed by the certificate id. Without the matching number and
+  issue date it shows the course, the school and the completed modules, and no
+  name: not on the page, not in its metadata or link preview. An app receives `id`
+  with either scope, so with `certificates:read` alone it can see what a holder it
+  cannot name completed. With `certificate_holders:read` the app also has the
   number and the issue date, which open the full page: that adds the place of birth
   and the PDF, neither of which the API returns. The Personal data guide says so;
   the sentence on the connect page does not mention modules or place of birth.
-  Closing it would mean changing the public page or giving the API its own
-  certificate ids; neither is part of v1.
+  Hiding the modules as well would mean changing what the share link shows or
+  giving the API its own certificate ids; neither is part of v1.
 - **An approval can be submitted again.** The signed connect request stays valid
   for 10 minutes and nothing records that it was decided. An administrator can
   submit the same request again after approving, declining or disconnecting, and
