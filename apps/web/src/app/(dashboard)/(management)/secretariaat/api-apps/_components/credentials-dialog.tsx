@@ -18,8 +18,11 @@ export type Credentials = {
   clientSecret: string;
 };
 
+// How long "Gekopieerd" stays on the button: long enough to read.
+const COPIED_FEEDBACK_MS = 1500;
+
 function CopyField({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   return (
     <Field>
       <Label>{label}</Label>
@@ -33,15 +36,27 @@ function CopyField({ label, value }: { label: string; value: string }) {
         <Button
           outline
           onClick={async () => {
-            await navigator.clipboard?.writeText(value);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            try {
+              // Absent outside a secure context; rejects without permission.
+              if (!navigator.clipboard) throw new Error("No clipboard");
+              await navigator.clipboard.writeText(value);
+            } catch {
+              setCopy("failed");
+              return;
+            }
+            setCopy("copied");
+            setTimeout(() => setCopy("idle"), COPIED_FEEDBACK_MS);
           }}
           aria-label={`${label} kopiëren`}
         >
-          {copied ? "Gekopieerd" : "Kopiëren"}
+          {copy === "copied" ? "Gekopieerd" : "Kopiëren"}
         </Button>
       </div>
+      {copy === "failed" ? (
+        <p role="alert" className="mt-2 text-red-600 text-sm/6">
+          Kopiëren is niet gelukt. Selecteer de tekst en kopieer hem zelf.
+        </p>
+      ) : null}
     </Field>
   );
 }

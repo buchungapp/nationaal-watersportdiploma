@@ -50,6 +50,8 @@ export type ApiAppRow = {
 };
 
 const FALLBACK_ERROR = "Dat is niet gelukt. Probeer het opnieuw.";
+const NO_SECRET_ERROR =
+  "De nieuwe secret kon niet worden getoond. Maak opnieuw een nieuwe secret aan.";
 
 type Confirm = { kind: "suspend" | "rotate"; app: ApiAppRow } | null;
 
@@ -106,10 +108,13 @@ export default function AppsTable({ apps }: { apps: ApiAppRow[] }) {
   });
   const rotate = useAction(rotateApiAppSecretAction, {
     onSuccess: ({ data, input }) => {
-      if (data) {
-        setCredentials({ appName: nameOf(input.id), ...data });
-      }
       setConfirm(null);
+      if (!data) {
+        // The secret is replaced, but this browser never got the new one.
+        toast.error(NO_SECRET_ERROR);
+        return;
+      }
+      setCredentials({ appName: nameOf(input.id), ...data });
     },
     onError: ({ error }) => toast.error(error.serverError ?? FALLBACK_ERROR),
   });

@@ -32,7 +32,10 @@ export function NoAdminActions({
   async function switchAccount() {
     setError(null);
     setSwitching(true);
-    const { error } = await authClient.signOut();
+    // A network failure rejects instead of returning an error.
+    const { error } = await authClient
+      .signOut()
+      .catch((cause: unknown) => ({ error: cause }));
     if (error) {
       setSwitching(false);
       setError(FALLBACK_ERROR);
