@@ -2,6 +2,7 @@
 
 import { useAction } from "next-safe-action/hooks";
 import { useState } from "react";
+import { toast } from "sonner";
 import { createApiAppAction } from "~/app/_actions/secretariat/api-app-actions";
 import Spinner from "~/app/_components/spinner";
 import { Button } from "~/app/(dashboard)/_components/button";
@@ -37,6 +38,23 @@ import { type Credentials, CredentialsDialog } from "./credentials-dialog";
 
 const SCOPES = [SCOPE_CERTIFICATES_READ, SCOPE_CERTIFICATE_HOLDERS_READ];
 
+/**
+ * The first message in a field's validation errors. A list field keeps its
+ * items' messages under their index (`redirectUris[1]`), below its own.
+ */
+function firstError(errors: unknown): string | undefined {
+  if (typeof errors !== "object" || errors === null) return undefined;
+  const { _errors, ...items } = errors as Record<string, unknown>;
+  if (Array.isArray(_errors) && typeof _errors[0] === "string") {
+    return _errors[0];
+  }
+  for (const item of Object.values(items)) {
+    const message = firstError(item);
+    if (message) return message;
+  }
+  return undefined;
+}
+
 type FieldName =
   | "name"
   | "vendorName"
@@ -51,18 +69,23 @@ export default function CreateAppDialog() {
 
   const { execute, result, isPending, reset } = useAction(createApiAppAction, {
     onSuccess: ({ data, input }) => {
-      if (!data) return;
       setIsOpen(false);
+      if (!data) {
+        // The app exists, but this browser never got its secret: submitting
+        // again would add a second app.
+        reset();
+        setScopes([SCOPE_CERTIFICATES_READ]);
+        toast.error(
+          `${input.name} is toegevoegd, maar de secret kon niet worden getoond. Kies bij de app "Nieuwe secret".`,
+        );
+        return;
+      }
       setCredentials({ appName: input.name, ...data });
     },
   });
 
-  const fieldError = (name: FieldName) => {
-    const errors = result.validationErrors?.[name] as
-      | { _errors?: string[] }
-      | undefined;
-    return errors?._errors?.[0];
-  };
+  const fieldError = (name: FieldName) =>
+    firstError(result.validationErrors?.[name]);
 
   const close = () => {
     if (isPending) return;
