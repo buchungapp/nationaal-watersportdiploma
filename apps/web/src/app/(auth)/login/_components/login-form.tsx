@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { OTPInput } from "input-otp";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { z } from "zod";
@@ -15,7 +15,7 @@ import { authClient } from "~/lib/auth/client";
 import { recordCodeRequest, secondsUntilNewCode } from "./code-request-time";
 import {
   loginErrorMessage,
-  SOMETHING_WENT_WRONG,
+  REQUEST_FAILED,
   verifyErrorMessage,
 } from "./login-errors";
 
@@ -48,10 +48,17 @@ export function EmailForm({
       return;
     }
 
-    const { error } = await authClient.emailOtp.sendVerificationOtp({
-      email: parsed.data,
-      type: "sign-in",
-    });
+    let error: Parameters<typeof loginErrorMessage>[0] | null;
+    try {
+      ({ error } = await authClient.emailOtp.sendVerificationOtp({
+        email: parsed.data,
+        type: "sign-in",
+      }));
+    } catch {
+      // No response at all, for instance no connection.
+      setErrorMessage(REQUEST_FAILED);
+      return;
+    }
 
     if (error) {
       setErrorMessage(loginErrorMessage(error));
@@ -119,6 +126,7 @@ export function OtpForm({
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loggedIn, setLoggedIn] = useState(false);
 
   async function verifyCode(formData: FormData) {
     setErrorMessage(null);
@@ -129,18 +137,48 @@ export function OtpForm({
       return;
     }
 
-    const { error } = await authClient.signIn.emailOtp({ email, otp });
+    let error: Parameters<typeof verifyErrorMessage>[0] | null;
+    try {
+      ({ error } = await authClient.signIn.emailOtp({ email, otp }));
+    } catch {
+      // No response at all: whether the code was used is unknown.
+      setErrorMessage(REQUEST_FAILED);
+      return;
+    }
 
     if (error) {
       setErrorMessage(verifyErrorMessage(error));
       return;
     }
 
-    // Redirects on success; only a failure returns.
-    const result = await completeLoginAction({ next });
-    if (result?.serverError || result?.validationErrors) {
-      setErrorMessage(SOMETHING_WENT_WRONG);
+    // The code is used and the session cookie set: from here on the person
+    // is logged in, and retrying the code would only say it is wrong.
+    try {
+      // Redirects on success; only a failure returns.
+      const result = await completeLoginAction({ next });
+      if (result?.serverError || result?.validationErrors) {
+        setLoggedIn(true);
+      }
+    } catch (failure) {
+      // The redirect itself arrives as a thrown error; let Next handle it.
+      unstable_rethrow(failure);
+      setLoggedIn(true);
     }
+  }
+
+  if (loggedIn) {
+    return (
+      <output className="block space-y-2 text-slate-700 text-sm">
+        <p>Je bent ingelogd, maar doorsturen is niet gelukt.</p>
+        {/* A full page load, so the next page reads the new session. */}
+        <a
+          href={next ?? "/profiel"}
+          className="font-medium text-blue-600 hover:text-blue-500"
+        >
+          Ga verder
+        </a>
+      </output>
+    );
   }
 
   return (
@@ -260,7 +298,7 @@ export function ResendCode({ email }: { email: string }) {
         "We hebben de pincode opnieuw verstuurd. Gebruik de pincode uit de nieuwste e-mail.",
       );
     } catch {
-      setMessage(SOMETHING_WENT_WRONG);
+      setMessage(REQUEST_FAILED);
     } finally {
       setPending(false);
     }
