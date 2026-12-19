@@ -674,6 +674,15 @@ The migration also creates Better Auth's provider tables in `better_auth`: `jwks
 `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_consent`,
 `oauth_access_token`, `oauth_refresh_token`, `oauth_client_assertion`.
 
+**Lock timeout.** Apply C1's migrations in production with the same lock timeout as
+M1 in the A3 cutover (`PGOPTIONS='-c lock_timeout=5s'`, same reason): they add
+foreign keys that reference `public.user` and `public.location`, each of which
+takes a lock that blocks writes to the referenced table, and their row-level-security
+step runs `ENABLE ROW LEVEL SECURITY` on every table in `public` that does not have
+it yet, which takes an exclusive lock. The same holds for every production migration
+of this build: E1's migrations, which alter `person_merge_audit` and run the same
+row-level-security step, and M2 as well.
+
 **Better Auth configuration** (added to `runtime.ts` when
 `OAUTH_PROVIDER_ENABLED=1`)
 
