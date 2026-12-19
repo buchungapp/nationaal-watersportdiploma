@@ -705,6 +705,9 @@ importers:
 
   packages/scripts:
     dependencies:
+      '@nawadi/api-contract':
+        specifier: workspace:^
+        version: link:../api-contract
       '@nawadi/core':
         specifier: workspace:^
         version: link:../core
@@ -732,6 +735,9 @@ importers:
       drizzle-toolbelt:
         specifier: 1.2.0
         version: 1.2.0
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
       google-auth-library:
         specifier: 10.5.0
         version: 10.5.0

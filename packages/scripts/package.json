@@ -11,6 +11,7 @@
     "clean": "rm -rf out && tsc --build --clean",
     "test": "tsx --tsconfig ../../tsconfig.source-runtime.json --test \"./src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit",
+    "certificates:export": "tsx --tsconfig ../../tsconfig.source-runtime.json src/export-certificates.ts",
     "persons:duplicates:analyze": "tsx src/analyze-duplicate-persons.ts",
     "persons:duplicates:merge": "tsx src/batch-merge-duplicates.ts",
     "dev:seed-bulk-import": "tsx src/seed-bulk-import-fixtures.ts",
@@ -18,6 +19,7 @@
     "jachtzeilen:catalog-snapshot": "tsx --tsconfig ../../tsconfig.source-runtime.json src/manage-jachtzeilen-catalog-snapshot.ts"
   },
   "dependencies": {
+    "@nawadi/api-contract": "workspace:^",
     "@nawadi/core": "workspace:^",
     "@nawadi/db": "workspace:^",
     "@nawadi/lib": "workspace:^",
@@ -27,6 +29,7 @@
     "dotenv": "17.2.3",
     "drizzle-orm": "catalog:",
     "drizzle-toolbelt": "1.2.0",
+    "effect": "catalog:",
     "google-auth-library": "10.5.0",
     "googleapis": "171.1.0",
     "inquirer": "9.3.7",
