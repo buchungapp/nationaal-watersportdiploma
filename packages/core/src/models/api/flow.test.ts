@@ -1177,18 +1177,22 @@ test("the auth handler answers 404 for the provider routes the flow does not use
 
 test("prompt and max_age end in a defined state: login and max_age are refused, none is answered, consent asks again", () =>
   withDb(async () => {
-    const authorizeAs = (overrides: Record<string, string>) => {
+    const authorizeAs = (
+      overrides: Record<string, string>,
+      signedIn = true,
+    ) => {
       const query = authorizeQuery(fixtures.app, pkce().challenge, overrides);
       return call("/oauth2/authorize", {
-        headers: browser(fixtures.admin2.headers),
+        headers: browser(signedIn ? fixtures.admin2.headers : undefined),
         query,
       }).then((response) => ({ response, state: query.state }));
     };
     const expectRefused = async (
       overrides: Record<string, string>,
       error: string,
+      signedIn = true,
     ) => {
-      const { response, state } = await authorizeAs(overrides);
+      const { response, state } = await authorizeAs(overrides, signedIn);
       assert.strictEqual(response.status, 302, JSON.stringify(overrides));
       const target = location(response);
       assert.strictEqual(
@@ -1230,16 +1234,9 @@ test("prompt and max_age end in a defined state: login and max_age are refused, 
     assert.ok(new URL(approved.url).searchParams.get("code"));
 
     // Without a session: refused at once as well, before the login page.
-    const anonymous = await call("/oauth2/authorize", {
-      headers: browser(),
-      query: authorizeQuery(fixtures.app, pkce().challenge, {
-        prompt: "login",
-      }),
-    });
-    assert.strictEqual(
-      location(anonymous).searchParams.get("error"),
-      "login_required",
-    );
+    await expectRefused({ prompt: "login" }, "login_required", false);
+    // prompt=none without a session: the admin would have to log in first.
+    await expectRefused({ prompt: "none" }, "login_required", false);
   }));
 
 test("every request that reaches the connect page fits its limit and can be approved; a longer one is refused at once", () =>
