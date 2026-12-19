@@ -1,9 +1,10 @@
 // Database fixtures for the tests that run against PGURI. Not exported
 // from the package. Call inside a test transaction.
+import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { useQuery } from "@nawadi/core";
-import { schema as s } from "@nawadi/db";
+import { useDatabase, useQuery, withTestTransaction } from "@nawadi/core";
+import { type createDatabase, schema as s } from "@nawadi/db";
 import { sql } from "drizzle-orm";
 
 /** Two locations, one holder, and certificates of both locations. */
@@ -98,4 +99,19 @@ export async function seedCertificates() {
   }));
   await query.insert(s.certificate).values(certificates);
   return { locationA, locationB, certificates };
+}
+
+/**
+ * The address of the database the test transactions use (core resolves it
+ * from PGURI), for a test that needs connections of its own.
+ */
+export function testDatabaseUri(): Promise<string> {
+  return withTestTransaction(async () => {
+    // Core's handle is the one `createDatabase` returns; the type it is
+    // declared with leaves out the pool.
+    const { $client } = useDatabase() as ReturnType<typeof createDatabase>;
+    const uri = $client.options.connectionString;
+    assert.ok(uri, "the test database has no connection string");
+    return uri;
+  });
 }
