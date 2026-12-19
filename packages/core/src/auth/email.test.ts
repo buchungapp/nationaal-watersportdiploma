@@ -50,7 +50,7 @@ test("a provider error is logged once, with its code, without code or address", 
   t.after(() => error.mock.restore());
 
   // Does not throw: the code request still answers 200.
-  await sendAuthOtpEmail(args);
+  assert.strictEqual(await sendAuthOtpEmail(args), false);
 
   const lines = loggedFailures(error.mock.calls);
   assert.strictEqual(lines.length, 1);
@@ -74,7 +74,7 @@ test("a missing mail key in production is logged the same way", async (t) => {
   const error = mock.method(console, "error", () => {});
   t.after(() => error.mock.restore());
 
-  await sendAuthOtpEmail(args);
+  assert.strictEqual(await sendAuthOtpEmail(args), false);
 
   const lines = loggedFailures(error.mock.calls);
   assert.strictEqual(lines.length, 1);

@@ -1,64 +1,146 @@
-import { createAuthMiddleware } from "better-auth/api";
+import { createHash } from "node:crypto";
+import { schema as s } from "@nawadi/db";
+import { createAuthMiddleware, isAPIError } from "better-auth/api";
+import { and, eq, lte } from "drizzle-orm";
+
+import type { useQuery } from "../contexts/query.ts";
+
+type Query = ReturnType<typeof useQuery>;
 
 /**
  * One login code email per address per minute. Better Auth's limiter counts
  * per IP address and path, so without this, requests from many addresses
- * could fill one inbox. Sixty seconds matches the "wait a minute" the code
- * form tells people, and is well inside the five minutes a code is valid, so
- * a code is never expired while its address is cooling down.
+ * could fill one inbox. Sixty seconds matches the "one new code a minute" the
+ * code form tells people, and is well inside the five minutes a code is
+ * valid.
+ *
+ * It must not exceed Better Auth's longest rate-limit window (60 seconds, in
+ * runtime.ts): the limiter deletes every row of its table whose last request
+ * is older than that window, and the cooldown rows live in that table.
  */
 export const OTP_RESEND_COOLDOWN_SECONDS = 60;
+const COOLDOWN_MS = OTP_RESEND_COOLDOWN_SECONDS * 1000;
 
 const SEND_OTP_PATH = "/email-otp/send-verification-otp";
 
+/** The right to mail one code to an address now: its row and its time. */
+export type OtpCooldownClaim = { key: string; lastRequest: number };
+
 /**
- * When the code for this identifier was last sent: the email-OTP plugin sets
- * `expiresAt` to now plus `expiresIn` when it creates a code and when it
- * re-sends one (`resendStrategy: "reuse"`), and keeps it on a wrong guess. The
- * row's `createdAt` is not usable: a wrong guess recreates the row.
+ * The cooldown's row in `better_auth.rate_limit`. Better Auth's own keys are
+ * `<ip>|<path>` and always contain a `|`; this key never does. The address is
+ * hashed so this table does not hold one more copy of it.
+ *
+ * Normalized exactly as the email-OTP plugin's send route normalises the
+ * address for its code's identifier: lower-cased, nothing else. The route
+ * checks the format of that same lower-cased string, so a string it would
+ * refuse never has the key of an address it accepts.
  */
-export function isWithinOtpCooldown(args: {
-  expiresAt: Date;
-  expiresInSeconds: number;
-  now?: Date;
-}) {
-  const now = args.now ?? new Date();
-  const lastSentAt = args.expiresAt.getTime() - args.expiresInSeconds * 1000;
-  return now.getTime() - lastSentAt < OTP_RESEND_COOLDOWN_SECONDS * 1000;
+export function otpCooldownKey(email: string) {
+  const digest = createHash("sha256").update(email.toLowerCase()).digest("hex");
+  return `otp-cooldown:${digest}`;
 }
 
 /**
- * A `hooks.before` middleware for the code request. Inside the cooldown it
- * answers exactly as the endpoint does on success, `{ success: true }`,
- * without creating a code or sending mail, so the response says nothing about
- * the address and the login form's flow is unchanged. It reads the existing
- * `better_auth.verification` row; there is no extra table or counter.
+ * Claims the right to mail a code to this address now. Returns the claim when
+ * no code was mailed in the last minute, otherwise `null`. One statement, so
+ * of two simultaneous requests exactly one gets the claim: the second waits on
+ * the first's row and then finds it inside the minute. Checking a code never
+ * touches the row.
  */
-export function createOtpCooldownHook(args: { expiresInSeconds: number }) {
-  return createAuthMiddleware(async (ctx) => {
-    if (ctx.path !== SEND_OTP_PATH) return;
+export async function claimOtpCooldown(
+  query: Query,
+  email: string,
+  now = Date.now(),
+): Promise<OtpCooldownClaim | null> {
+  const key = otpCooldownKey(email);
+  const [claimed] = await query
+    .insert(s.betterAuthRateLimit)
+    .values({ key, count: 1, lastRequest: now })
+    .onConflictDoUpdate({
+      target: s.betterAuthRateLimit.key,
+      set: { count: 1, lastRequest: now },
+      setWhere: lte(s.betterAuthRateLimit.lastRequest, now - COOLDOWN_MS),
+    })
+    .returning({ lastRequest: s.betterAuthRateLimit.lastRequest });
+  return claimed ? { key, lastRequest: claimed.lastRequest } : null;
+}
 
-    const body = ctx.body as { email?: unknown; type?: unknown } | undefined;
-    if (typeof body?.email !== "string" || typeof body.type !== "string") {
-      // Leave validation errors to the endpoint.
-      return;
-    }
+/**
+ * Gives a claim back when no mail went out, so the person's retry sends.
+ * Removes the row only if it is still this claim: a later request's claim is
+ * never removed, however long this request took.
+ */
+export async function releaseOtpCooldown(
+  query: Query,
+  claim: OtpCooldownClaim,
+) {
+  await query
+    .delete(s.betterAuthRateLimit)
+    .where(
+      and(
+        eq(s.betterAuthRateLimit.key, claim.key),
+        eq(s.betterAuthRateLimit.lastRequest, claim.lastRequest),
+      ),
+    );
+}
 
-    // The plugin's own normalisation and identifier format
-    // (`toOTPIdentifier` in better-auth/dist/plugins/email-otp/utils.mjs).
-    const email = body.email.toLowerCase();
-    const identifier = `${body.type}-otp-${email}`;
+/**
+ * The claim the `before` hook made for this request, read from the endpoint
+ * context Better Auth passes to the mail callback and to the `after` hook. A
+ * `before` hook that returns `{ context }` has that object merged into the
+ * request's context, which the endpoint and later hooks receive.
+ */
+export function otpCooldownClaimOf(ctx: unknown): OtpCooldownClaim | undefined {
+  return (ctx as { otpCooldownClaim?: OtpCooldownClaim } | undefined)
+    ?.otpCooldownClaim;
+}
 
-    const existing =
-      await ctx.context.internalAdapter.findVerificationValue(identifier);
-    if (
-      existing &&
-      isWithinOtpCooldown({
-        expiresAt: new Date(existing.expiresAt),
-        expiresInSeconds: args.expiresInSeconds,
-      })
-    ) {
-      return ctx.json({ success: true });
-    }
-  });
+/**
+ * The `hooks.before` and `hooks.after` middleware for the code request.
+ *
+ * `before` claims the cooldown before the route creates a code, for a request
+ * the route acts on: `email` is a string and `type` is `"sign-in"`, the only
+ * type the mail callback supports. Anything else is left to the route: it
+ * refuses a malformed body, and the callback refuses the other types, so no
+ * mail goes out for them. Without the claim it answers exactly as the route
+ * does on success, `{ success: true }`, without creating a code or sending
+ * mail, so the response says nothing about the address and the form's flow is
+ * unchanged. So of two simultaneous requests exactly one enters the route,
+ * and the code it creates is the one it mails. Not creating a code matters: a
+ * code nobody received could still be guessed at.
+ *
+ * The claim is handed to the request: the mail callback gives it back when
+ * the mail fails, and `after` gives it back when the route refused the
+ * request (an origin check, an address format it does not accept), so a
+ * request that sends no mail does not hold the address for a minute.
+ *
+ * A thrown error that is not an APIError (the database failing between the
+ * claim and the mail) skips Better Auth's `after` hooks, so the claim stays:
+ * the person sees the form's error, and a new request inside that minute
+ * answers success without a mail. After the minute a request sends again.
+ */
+export function createOtpCooldownHooks(args: { query: Query }) {
+  return {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SEND_OTP_PATH) return;
+
+      const body = ctx.body as { email?: unknown; type?: unknown } | undefined;
+      if (typeof body?.email !== "string" || body.type !== "sign-in") return;
+
+      const otpCooldownClaim = await claimOtpCooldown(args.query, body.email);
+      if (!otpCooldownClaim) {
+        return ctx.json({ success: true });
+      }
+      return { context: { otpCooldownClaim } };
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SEND_OTP_PATH) return;
+
+      const claim = otpCooldownClaimOf(ctx);
+      if (claim && isAPIError(ctx.context.returned)) {
+        await releaseOtpCooldown(args.query, claim);
+      }
+    }),
+  };
 }

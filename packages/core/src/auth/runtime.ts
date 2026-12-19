@@ -9,7 +9,11 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { useQuery } from "../contexts/query.ts";
 import { sendAuthOtpEmail } from "./email.ts";
 import { oauthProviderSettings } from "./oauth-provider.ts";
-import { createOtpCooldownHook } from "./otp-cooldown.ts";
+import {
+  createOtpCooldownHooks,
+  otpCooldownClaimOf,
+  releaseOtpCooldown,
+} from "./otp-cooldown.ts";
 
 // Values from docs/designs/public-api-and-oauth-provider.md, section 4.
 
@@ -26,7 +30,11 @@ const OTP_ALLOWED_ATTEMPTS = 3;
  */
 const OTP_RATE_LIMIT_WINDOW_SECONDS = 60;
 const OTP_RATE_LIMIT_MAX = 3;
-/** Every other auth endpoint: Better Auth's default of 100 per 60 seconds. */
+/**
+ * Every other auth endpoint: Better Auth's default of 100 per 60 seconds.
+ * Also the longest window, which the login code cooldown relies on
+ * (otp-cooldown.ts).
+ */
 const AUTH_RATE_LIMIT_WINDOW_SECONDS = 60;
 const AUTH_RATE_LIMIT_MAX = 100;
 /**
@@ -35,8 +43,9 @@ const AUTH_RATE_LIMIT_MAX = 100;
  * Auth's limiter matches them.
  */
 const AUTH_RATE_LIMIT_CUSTOM_RULES = {
-  // Requesting a code: a small group on one network starts together. The
-  // per-recipient cooldown (otp-cooldown.ts) is what protects an inbox.
+  // Requesting a code: a small group on one network starts together. What
+  // protects an inbox is the cooldown per address (otp-cooldown.ts): one
+  // mail a minute, whatever the network address or the codes checked.
   "/email-otp/send-verification-otp": { window: 60, max: 10 },
   // Submitting a code: ten people times the three attempts each code allows.
   // Guessing stays bounded by those three attempts per code and by the limit
@@ -179,11 +188,8 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
         generateId: "uuid",
       },
     },
-    hooks: {
-      before: createOtpCooldownHook({
-        expiresInSeconds: AUTH_OTP_EXPIRES_IN_SECONDS,
-      }),
-    },
+    // One login code mail per address per minute (otp-cooldown.ts).
+    hooks: createOtpCooldownHooks({ query }),
     databaseHooks: {
       user: {
         create: {
@@ -221,16 +227,21 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
           window: OTP_RATE_LIMIT_WINDOW_SECONDS,
           max: OTP_RATE_LIMIT_MAX,
         },
-        sendVerificationOTP: async ({ email, otp, type }) => {
+        sendVerificationOTP: async ({ email, otp, type }, ctx) => {
           // Only the login flow is in use; the code email says "log in".
           if (type !== "sign-in") {
             throw new Error(`Unsupported login code type: ${type}`);
           }
-          await sendAuthOtpEmail({
+          // Only a request that holds the address's cooldown gets here: the
+          // `before` hook claimed it for this request. A failed mail gives
+          // exactly that claim back, so the person's retry sends.
+          const sent = await sendAuthOtpEmail({
             email,
             otp,
             expiresInMinutes: AUTH_OTP_EXPIRES_IN_SECONDS / 60,
           });
+          const claim = otpCooldownClaimOf(ctx);
+          if (!sent && claim) await releaseOtpCooldown(query, claim);
         },
       }),
       ...provider.plugins,
