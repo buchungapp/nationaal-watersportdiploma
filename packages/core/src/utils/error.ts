@@ -45,6 +45,20 @@ export enum CoreErrorType {
 }
 
 /**
+ * Whether `err` is a PostgreSQL error. Duck-typed as well, for when the pg
+ * module is loaded from different paths and `instanceof` fails.
+ */
+function isPostgresError(err: unknown): err is DatabaseError {
+  if (err instanceof DatabaseError) return true;
+  return (
+    err instanceof Error &&
+    "code" in err &&
+    typeof (err as DatabaseError).code === "string" &&
+    "severity" in err
+  );
+}
+
+/**
  * Error class for the core layer. All errors should be of this type. This type could be
  * extended to contain more information about validation or constraint validation.
  */
@@ -111,22 +125,7 @@ export class CoreError extends Error {
    * where instanceof fails due to module resolution differences.
    */
   private static tryExtractDatabaseError(err: unknown): DatabaseError | null {
-    if (err instanceof DatabaseError) {
-      return err;
-    }
-
-    // Duck-type check for DatabaseError-like objects
-    // This handles cases where the pg module is loaded from different paths
-    if (
-      err instanceof Error &&
-      "code" in err &&
-      typeof (err as DatabaseError).code === "string" &&
-      "severity" in err
-    ) {
-      return err as DatabaseError;
-    }
-
-    return null;
+    return isPostgresError(err) ? err : null;
   }
 
   public static fromError(error: Error) {
@@ -214,4 +213,22 @@ export function errorLogFields(error: unknown): ErrorLogFields {
     current = (current as { cause?: unknown }).cause;
   }
   return fields;
+}
+
+/**
+ * Whether `error` is a database error or wraps one (through `cause`):
+ * Drizzle's query error, a PostgreSQL error, or a `CoreError` that
+ * `wrapQuery` / `wrapCommand` made from either. Such a message can carry the
+ * failed SQL and its bind values, and a `CoreError` repeats its cause's
+ * message.
+ */
+export function isDatabaseError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH && current; depth++) {
+    if (current instanceof DrizzleQueryError || isPostgresError(current)) {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }

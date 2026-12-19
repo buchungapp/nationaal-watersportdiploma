@@ -1,7 +1,8 @@
 import assert from "node:assert";
 import test from "node:test";
 import { DrizzleQueryError } from "drizzle-orm";
-import { CoreError, errorLogFields } from "./error.ts";
+import zod from "zod";
+import { CoreError, errorLogFields, isDatabaseError } from "./error.ts";
 
 const SECRET = "secret-bind-value-0123456789";
 
@@ -58,4 +59,41 @@ test("errorLogFields gives an APIError's status and anything else its class", ()
   });
   assert.deepStrictEqual(errorLogFields(SECRET), { error: "string" });
   assert.deepStrictEqual(errorLogFields(undefined), { error: "undefined" });
+});
+
+test("isDatabaseError: a database error, and a core error made from one", () => {
+  // Drizzle's error around a PostgreSQL error, and the PostgreSQL error.
+  assert.strictEqual(isDatabaseError(databaseError()), true);
+  assert.strictEqual(isDatabaseError(databaseError().cause), true);
+  // A failed query without a PostgreSQL error (no connection): the message
+  // is the SQL and its values.
+  const unreachable = new DrizzleQueryError(
+    'select * from "session" where "token" = $1',
+    [SECRET],
+    new Error("connect ECONNREFUSED"),
+  );
+  assert.strictEqual(isDatabaseError(unreachable), true);
+  // What wrapQuery and wrapCommand throw for both.
+  assert.strictEqual(
+    isDatabaseError(CoreError.fromUnknown(databaseError())),
+    true,
+  );
+  assert.strictEqual(isDatabaseError(CoreError.fromUnknown(unreachable)), true);
+  assert.ok(CoreError.fromUnknown(unreachable).message.includes(SECRET));
+});
+
+test("isDatabaseError: every other error is not", () => {
+  for (const error of [
+    new Error("Je hebt geen rechten om deze actie uit te voeren"),
+    CoreError.fromUnknown(
+      new Error("No connection with this id at this location"),
+    ),
+    CoreError.fromUnknown(new zod.ZodError([])),
+    new CoreError(0),
+    "a string",
+    undefined,
+    null,
+  ]) {
+    assert.strictEqual(isDatabaseError(error), false, String(error));
+  }
 });

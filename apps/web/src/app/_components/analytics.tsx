@@ -22,8 +22,8 @@ function TrackPageView() {
     }
   }, []);
 
-  // Record a pageview when route changes. Some pages' query string stays out
-  // of analytics (analytics-url.ts).
+  // Record a pageview when route changes. Query strings stay out of
+  // analytics except where analytics-url.ts allows them.
   useEffect(() => {
     if (pathname) {
       const query = searchParams.toString();

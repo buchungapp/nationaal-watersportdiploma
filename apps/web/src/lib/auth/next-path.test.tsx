@@ -1,4 +1,5 @@
 // cspell:ignore Aread Fexample Cexample
+import { CONNECT_PAGE_PATH_MAX_LENGTH } from "@nawadi/api-contract/constants";
 import { describe, expect, it } from "vitest";
 import { safeNextPath } from "./next-path";
 
@@ -73,8 +74,15 @@ describe("safeNextPath", () => {
     ["/profiel/../secretariaat"],
     ["/./profiel"],
     // Too long
-    [`/${"a".repeat(4096)}`],
+    [`/${"a".repeat(CONNECT_PAGE_PATH_MAX_LENGTH)}`],
   ])("rejects %j", (input) => {
     expect(safeNextPath(input)).toBeNull();
+  });
+
+  it("keeps a connect page address of the longest length the OAuth provider sends", () => {
+    const prefix = "/koppelen?state=";
+    const path = `${prefix}${"s".repeat(CONNECT_PAGE_PATH_MAX_LENGTH - prefix.length)}`;
+    expect(path).toHaveLength(CONNECT_PAGE_PATH_MAX_LENGTH);
+    expect(safeNextPath(path)).toBe(path);
   });
 });

@@ -14,8 +14,10 @@ import { getBetterAuth } from "./runtime.ts";
 
 /**
  * The metadata document, through the library's helper for an issuer with a
- * base path, without the endpoints the auth handler does not serve
- * (introspection and revocation); 404 with the provider off.
+ * base path, without the entries for what we do not offer
+ * (`UNSERVED_METADATA_KEYS`: introspection, revocation, client assertions,
+ * DPoP, OpenID Connect logout); 404 with the provider off. The client
+ * authentication methods are narrowed by the plugin's `advertisedMetadata`.
  */
 export async function authServerMetadataResponse(
   request: Request,

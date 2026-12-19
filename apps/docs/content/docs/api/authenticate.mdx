@@ -30,7 +30,7 @@ Send the parameters as a form (`application/x-www-form-urlencoded`), which is wh
 
 **Send `resource`.** Without it, the token endpoint still answers `200`, but with a token that is not meant for the API: every API request with it is refused with `401` [`unauthorized`](/docs/api/errors#unauthorized). Any other value is refused with `400` and `invalid_target`.
 
-**Send your client id and secret with HTTP Basic**, in the `Authorization` header, which is what `curl -u` sends. NWD registers every app for this method only. The [authorization server metadata](/docs/api#addresses) also lists `client_secret_post` and other methods, but a client id and secret sent as form parameters are refused with `400` and `invalid_client`.
+**Send your client id and secret with HTTP Basic**, in the `Authorization` header, which is what `curl -u` sends. NWD registers every app for this method only, and it is the only method the [authorization server metadata](/docs/api#addresses) lists (`client_secret_basic`). A client id and secret sent as form parameters are refused with `400` and `invalid_client`.
 
 {/* schema: oauth-token */}
 ```json title="Response"
@@ -128,6 +128,8 @@ So ask for every scope your app was approved for when you request a token, and t
 Your app has one client secret at a time. A new secret replaces the old one at once, so NWD agrees the moment with you beforehand.
 
 Tokens of a suspended app stay valid until they expire, but the API checks your app and the connection on every request and refuses them straight away. When NWD lifts the suspension, those tokens work again until they expire.
+
+There is no endpoint to revoke a token or to look one up (no introspection or revocation endpoint). A token cannot be withdrawn: it expires after one hour. Access still ends at once when it has to: when a school disconnects your app, for that connection, and when NWD suspends your app, for every request.
 
 Disconnecting one school does not affect your token: it keeps working for your other connections.
 

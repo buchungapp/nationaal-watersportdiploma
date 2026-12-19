@@ -1,3 +1,5 @@
+import { CONNECT_PAGE_PATH_MAX_LENGTH } from "@nawadi/api-contract/constants";
+
 /**
  * Where to send someone after logging in, taken from `/login?next=`.
  *
@@ -48,11 +50,12 @@ export function safeNextPath(value: unknown): string | null {
 }
 
 /**
- * A redirect target is a URL path; 4,096 characters is the length we also
- * allow for an API cursor. The connect flow's signed query, the longest
- * value we produce ourselves, is under 1,000.
+ * The longest redirect target we produce ourselves is the connect page's
+ * address with its signed request; its limit, and the reason for it, is
+ * `CONNECT_PAGE_PATH_MAX_LENGTH`. The OAuth provider refuses an authorization
+ * request that would make that address longer.
  */
-const MAX_NEXT_PATH_LENGTH = 4096;
+const MAX_NEXT_PATH_LENGTH = CONNECT_PAGE_PATH_MAX_LENGTH;
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: that is the point
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;

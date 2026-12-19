@@ -569,3 +569,44 @@ test("session requests have a limit above the general one", () =>
     }
     assert.deepStrictEqual([...statuses], [200]);
   }));
+
+test("a refused origin is logged without the address it was sent from", () =>
+  withTestTransaction(async () => {
+    const email = `herkomst.${randomUUID()}@example.com`;
+    const referer = `https://evil.example/login/code?email=${email}`;
+    const written: unknown[][] = [];
+    const record = (...args: unknown[]) => {
+      written.push(args);
+    };
+    const spies = [
+      mock.method(console, "error", record),
+      mock.method(console, "warn", record),
+      mock.method(console, "info", record),
+    ];
+    let status: number;
+    try {
+      // A cookie makes Better Auth check the origin; without an origin
+      // header it checks the referer, which is a full address.
+      const response = await getBetterAuth().handler(
+        new Request(`${BASE}/sign-out`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            cookie: "better-auth.session_token=x",
+            referer,
+            "x-forwarded-for": "203.0.113.9",
+          },
+          body: "{}",
+        }),
+      );
+      status = response.status;
+    } finally {
+      for (const spy of spies) spy.mock.restore();
+    }
+
+    assert.strictEqual(status, 403);
+    assert.ok(written.length > 0, "the refusal is logged");
+    const text = JSON.stringify(written);
+    assert.ok(!text.includes("evil.example"), text);
+    assert.ok(!text.includes(email), text);
+  }));

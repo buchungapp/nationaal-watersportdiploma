@@ -9,6 +9,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { useQuery } from "../contexts/query.ts";
 import { errorLogFields } from "../utils/error.ts";
 import { sendAuthOtpEmail } from "./email.ts";
+import { redactingLogger } from "./logger.ts";
 import { oauthProviderSettings } from "./oauth-provider.ts";
 import {
   otpCooldown,
@@ -169,6 +170,8 @@ export function createBetterAuthOptions(args?: { query?: Query }) {
     secret: getAuthSecret(),
     trustedOrigins: resolveTrustedAuthOrigins(),
     ...provider.options,
+    // Errors are logged by class and code, never by message (logger.ts).
+    logger: redactingLogger,
     // An error that is not an APIError (a database error, a bug) is thrown
     // out of the HTTP handler to `handleAuthRequest`, which logs it without
     // its message. Otherwise the router (better-call) prints the whole error,

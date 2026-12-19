@@ -82,4 +82,6 @@ export const byToken = wrapQuery(
       return row as { id: string; userId: string };
     },
   ),
+  // The argument is the token itself.
+  { traceInput: false },
 );

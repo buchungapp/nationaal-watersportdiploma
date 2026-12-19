@@ -13,7 +13,12 @@
 import assert from "node:assert";
 import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 import { after, before, mock, test } from "node:test";
-import { AUDIENCE } from "@nawadi/api-contract";
+import {
+  AUDIENCE,
+  AUTHORIZATION_CODE_LIFETIME_SECONDS,
+  CONNECT_PAGE_PATH_MAX_LENGTH,
+  CONNECT_REQUEST_LIFETIME_SECONDS,
+} from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -24,13 +29,18 @@ import {
   runAsConnectApproval,
   UNSERVED_METADATA_KEYS,
 } from "../../auth/oauth-provider.ts";
-import { getBetterAuth, handleAuthRequest } from "../../auth/runtime.ts";
+import {
+  AUTH_OTP_EXPIRES_IN_SECONDS,
+  getBetterAuth,
+  handleAuthRequest,
+} from "../../auth/runtime.ts";
 import { useQuery, withDatabase } from "../../contexts/index.ts";
 import {
   App,
   approveConnectRequest,
   Connection,
   denyConnectRequest,
+  readConnectRequest,
 } from "./index.ts";
 import {
   authorizeQuery,
@@ -43,6 +53,7 @@ import {
   createTestUser,
   exchangeCode as exchangeCodeAs,
   pkce,
+  randomIp,
   redirectLocation,
   STAFF_EMAIL,
   startConnect as startConnectAs,
@@ -193,6 +204,16 @@ async function expectOAuthError(
     `expected ${status} ${error}, got ${response.status} ${body.error} (fields: ${Object.keys(body).join(", ")})`,
   );
   assert.strictEqual(body.error, error);
+}
+
+/** Runs `job` with the clock (`Date` only) stopped at `now`. */
+async function atClock<T>(now: number, job: () => Promise<T>) {
+  mock.timers.enable({ apis: ["Date"], now });
+  try {
+    return await job();
+  } finally {
+    mock.timers.reset();
+  }
 }
 
 async function removeUsersByEmail(emails: string[]) {
@@ -1156,18 +1177,22 @@ test("the auth handler answers 404 for the provider routes the flow does not use
 
 test("prompt and max_age end in a defined state: login and max_age are refused, none is answered, consent asks again", () =>
   withDb(async () => {
-    const authorizeAs = (overrides: Record<string, string>) => {
+    const authorizeAs = (
+      overrides: Record<string, string>,
+      signedIn = true,
+    ) => {
       const query = authorizeQuery(fixtures.app, pkce().challenge, overrides);
       return call("/oauth2/authorize", {
-        headers: browser(fixtures.admin2.headers),
+        headers: browser(signedIn ? fixtures.admin2.headers : undefined),
         query,
       }).then((response) => ({ response, state: query.state }));
     };
     const expectRefused = async (
       overrides: Record<string, string>,
       error: string,
+      signedIn = true,
     ) => {
-      const { response, state } = await authorizeAs(overrides);
+      const { response, state } = await authorizeAs(overrides, signedIn);
       assert.strictEqual(response.status, 302, JSON.stringify(overrides));
       const target = location(response);
       assert.strictEqual(
@@ -1209,16 +1234,144 @@ test("prompt and max_age end in a defined state: login and max_age are refused, 
     assert.ok(new URL(approved.url).searchParams.get("code"));
 
     // Without a session: refused at once as well, before the login page.
-    const anonymous = await call("/oauth2/authorize", {
-      headers: browser(),
-      query: authorizeQuery(fixtures.app, pkce().challenge, {
-        prompt: "login",
-      }),
-    });
-    assert.strictEqual(
-      location(anonymous).searchParams.get("error"),
-      "login_required",
+    await expectRefused({ prompt: "login" }, "login_required", false);
+    // prompt=none without a session: the admin would have to log in first.
+    await expectRefused({ prompt: "none" }, "login_required", false);
+  }));
+
+test("every request that reaches the connect page fits its limit and can be approved; a longer one is refused at once", () =>
+  withDb(async () => {
+    const { challenge } = pkce();
+    const authorize = (stateLength: number, headers?: Headers) =>
+      call("/oauth2/authorize", {
+        headers: browser(headers),
+        query: authorizeQuery(fixtures.app, challenge, {
+          state: "s".repeat(stateLength),
+        }),
+      }).then(location);
+    const reachesConnectPage = async (stateLength: number) =>
+      (await authorize(stateLength, fixtures.admin2.headers)).pathname ===
+      "/koppelen";
+    const pathOf = (url: URL) => `${url.pathname}${url.search}`;
+
+    // The longest accepted `state`, signed in: the consent step, whose
+    // signed query also carries the session id.
+    let accepted = 1;
+    let refused = CONNECT_PAGE_PATH_MAX_LENGTH;
+    assert.ok(await reachesConnectPage(accepted));
+    assert.ok(!(await reachesConnectPage(refused)));
+    while (refused - accepted > 1) {
+      const middle = Math.floor((accepted + refused) / 2);
+      if (await reachesConnectPage(middle)) accepted = middle;
+      else refused = middle;
+    }
+
+    const longest = await authorize(accepted, fixtures.admin2.headers);
+    const path = pathOf(longest);
+    assert.ok(path.length <= CONNECT_PAGE_PATH_MAX_LENGTH, `${path.length}`);
+    // The bound counts the signature at its longest encoding; it gives away
+    // no more than that.
+    assert.ok(
+      path.length > CONNECT_PAGE_PATH_MAX_LENGTH - 150,
+      `${path.length}`,
     );
+    const approved = await approveConnectRequest({
+      headers: fixtures.admin2.headers,
+      oauthQuery: longest.search.slice(1),
+      locationId: fixtures.locationA,
+      displayName: fixtures.admin2.name,
+    });
+    assert.ok(new URL(approved.url).searchParams.get("code"));
+
+    // Signed out, the same request goes to the connect page first too.
+    const signedOut = await authorize(accepted);
+    assert.strictEqual(signedOut.pathname, "/koppelen");
+    assert.ok(pathOf(signedOut).length <= CONNECT_PAGE_PATH_MAX_LENGTH);
+
+    // One character more is refused back to the app, before any page.
+    const tooLong = await authorize(refused, fixtures.admin2.headers);
+    assert.strictEqual(`${tooLong.origin}${tooLong.pathname}`, REDIRECT_URI);
+    assert.strictEqual(tooLong.searchParams.get("error"), "invalid_request");
+    assert.strictEqual(tooLong.searchParams.get("state"), "s".repeat(refused));
+    assert.strictEqual(tooLong.searchParams.get("code"), null);
+  }));
+
+test("one address may send 20 token requests and 30 authorize requests a minute", () =>
+  withDb(async () => {
+    // One new address for this run: the limiter's counts are stored in the
+    // database and outlive a run.
+    const ip = randomIp();
+    const token = () =>
+      call("/oauth2/token", {
+        ip,
+        headers: basic(fixtures.app),
+        form: { grant_type: "client_credentials", resource: AUDIENCE },
+      });
+    for (let request = 1; request <= 20; request++) {
+      assert.strictEqual((await token()).status, 200, `token ${request}`);
+    }
+    const refusedToken = await token();
+    assert.strictEqual(refusedToken.status, 429);
+    assert.ok(Number(refusedToken.headers.get("x-retry-after")) > 0);
+
+    // Counted per path: the token requests above do not count here.
+    const authorize = () =>
+      call("/oauth2/authorize", {
+        ip,
+        headers: browser(fixtures.admin1.headers),
+        query: authorizeQuery(fixtures.app, pkce().challenge),
+      });
+    for (let request = 1; request <= 30; request++) {
+      assert.strictEqual(
+        (await authorize()).status,
+        302,
+        `authorize ${request}`,
+      );
+    }
+    assert.strictEqual((await authorize()).status, 429);
+
+    // Another address is not affected.
+    assert.strictEqual((await clientCredentials(fixtures.app)).status, 200);
+  }));
+
+test("a code and the signed connect request are valid for the contract's lifetimes", () =>
+  withDb(async () => {
+    // The connect request outlives a login by email code on the way.
+    assert.ok(CONNECT_REQUEST_LIFETIME_SECONDS > AUTH_OTP_EXPIRES_IN_SECONDS);
+
+    const started = await startConnect(fixtures.admin1);
+    const signed = new URLSearchParams(started.oauthQuery);
+    const signedAt = Number(signed.get("ba_iat"));
+    assert.strictEqual(
+      Number(signed.get("exp")) - Math.floor(signedAt / 1000),
+      CONNECT_REQUEST_LIFETIME_SECONDS,
+    );
+    const requestValidAt = (seconds: number) =>
+      atClock(signedAt + seconds * 1000, () =>
+        readConnectRequest(started.oauthQuery),
+      );
+    assert.ok(await requestValidAt(CONNECT_REQUEST_LIFETIME_SECONDS - 5));
+    assert.strictEqual(
+      await requestValidAt(CONNECT_REQUEST_LIFETIME_SECONDS + 5),
+      null,
+    );
+
+    // Two codes: each works once.
+    const location = await createLocation("lifetimes");
+    const before = Date.now();
+    const early = await connect(fixtures.admin1, location);
+    const late = await connect(fixtures.admin1, location);
+    const after = Date.now();
+    const exchanged = await atClock(
+      before + (AUTHORIZATION_CODE_LIFETIME_SECONDS - 5) * 1000,
+      () => exchangeCode(early.code, early.verifier),
+    );
+    assert.strictEqual(exchanged.status, 200);
+    const expired = await atClock(
+      after + (AUTHORIZATION_CODE_LIFETIME_SECONDS + 5) * 1000,
+      () => exchangeCode(late.code, late.verifier),
+    );
+    await expectOAuthError(expired, 400, "invalid_grant");
   }));
 
 test("9. deleting the approving user leaves the connection in place", () =>
@@ -1352,44 +1505,36 @@ test("App.update changes only the fields it is given", () =>
 
 test("the provider publishes OAuth metadata and no OpenID Connect surface", () =>
   withDb(async () => {
-    const metadata = (await getBetterAuth().api.getOAuthServerConfig()) as {
-      issuer: string;
-      grant_types_supported?: string[];
-      code_challenge_methods_supported?: string[];
-      scopes_supported?: string[];
-      registration_endpoint?: string;
-    };
-    assert.strictEqual(metadata.issuer, ISSUER);
-    assert.deepStrictEqual(metadata.grant_types_supported, [
-      "authorization_code",
-      "client_credentials",
-    ]);
-    assert.deepStrictEqual(metadata.code_challenge_methods_supported, ["S256"]);
-    assert.deepStrictEqual(metadata.scopes_supported, ALL_SCOPES);
-    assert.strictEqual(metadata.registration_endpoint, undefined);
-
-    // RFC 8414 §3.1: the same document at the origin's well-known path with
-    // the issuer's path appended, which apps/web routes to this helper.
+    // RFC 8414 §3.1: at the origin's well-known path with the issuer's path
+    // appended, which apps/web routes to this helper.
     const atRoot = await authServerMetadataResponse(
       new Request(`${BASE}/.well-known/oauth-authorization-server/api/auth`),
     );
     assert.strictEqual(atRoot.status, 200);
     assert.strictEqual(atRoot.headers.get("content-type"), "application/json");
-    // The library's document without the endpoints the handler closes.
-    const served = { ...metadata } as Record<string, unknown>;
+    // The whole document, so a key that an upgrade adds fails here and is
+    // looked at before partners' OAuth libraries read it. Every entry is
+    // something the flow above uses or checks.
+    assert.deepStrictEqual(await atRoot.json(), {
+      issuer: ISSUER,
+      authorization_endpoint: `${ISSUER}/oauth2/authorize`,
+      token_endpoint: `${ISSUER}/oauth2/token`,
+      jwks_uri: `${ISSUER}/jwks`,
+      scopes_supported: ALL_SCOPES,
+      response_types_supported: ["code"],
+      response_modes_supported: ["query"],
+      grant_types_supported: ["authorization_code", "client_credentials"],
+      token_endpoint_auth_methods_supported: ["client_secret_basic"],
+      code_challenge_methods_supported: ["S256"],
+      authorization_response_iss_parameter_supported: true,
+    });
+
+    // Each removed entry is still in the library's own document; one that
+    // is gone no longer needs removing.
+    const library: object = await getBetterAuth().api.getOAuthServerConfig();
     for (const key of UNSERVED_METADATA_KEYS) {
-      assert.ok(key in served, `the library no longer lists ${key}`);
-      delete served[key];
+      assert.ok(key in library, `the library no longer lists ${key}`);
     }
-    const document = (await atRoot.json()) as Record<string, unknown>;
-    assert.deepStrictEqual(document, JSON.parse(JSON.stringify(served)));
-    assert.deepStrictEqual(
-      Object.keys(document).filter(
-        (key) =>
-          key.startsWith("introspection") || key.startsWith("revocation"),
-      ),
-      [],
-    );
 
     for (const path of [
       "/.well-known/openid-configuration",
