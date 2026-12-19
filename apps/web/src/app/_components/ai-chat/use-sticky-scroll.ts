@@ -37,7 +37,7 @@ export function isNearBottom(
 }
 
 export function useStickyScroll<T extends HTMLElement>(
-  _trigger: unknown,
+  trigger: unknown,
   options: StickyScrollOptions = {},
 ) {
   const containerRef = useRef<T>(null);
@@ -66,12 +66,13 @@ export function useStickyScroll<T extends HTMLElement>(
 
   // Snap to bottom on trigger change if the user was sticky. useLayoutEffect
   // so the scroll happens before paint and there's no flash.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `trigger` is not read; a change of it is what re-runs the snap.
   useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     if (!stickyRef.current) return;
     el.scrollTop = el.scrollHeight;
-  }, []);
+  }, [trigger]);
 
   return containerRef;
 }
