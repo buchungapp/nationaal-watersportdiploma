@@ -1,0 +1,54 @@
+---
+title: API overview
+description: Read the certificates a school issued, on behalf of a school that connected your app.
+---
+
+The Nationaal Watersportdiploma (NWD) is the Dutch national diploma scheme for water sports such as sailing and windsurfing. Water sports schools that are affiliated with NWD issue NWD certificates (diplomas) to their students. In the API, a school is called a **location**.
+
+The NWD API lets your app read the certificates that a location issued. It is built for apps that schools already use, such as booking platforms: when a student finishes a course, your app can show the certificate without anyone typing it in.
+
+<Callout title="Access is by arrangement">
+  There is no self-service registration and no test environment: every request reads real certificates. Contact NWD before you build against the API.
+</Callout>
+
+## How it works
+
+1. **NWD registers your app.** You receive a client id and a client secret.
+2. **A school connects your app.** An administrator of the school approves your app on the NWD website, once. Your app receives a **connection id**: the id of that approval. See [Connect a school](/docs/api/connect).
+3. **Your server gets an access token** with its client id and secret. One token serves every school that connected your app. See [Authenticate](/docs/api/authenticate).
+4. **Your server calls the API** with the token and names the school's connection in the `NWD-Connection` header. See [Certificates](/docs/api/certificates).
+
+A connection is the only way to read a school's data. A school can disconnect your app at any time in its settings on the NWD website, and the next request for that connection is refused.
+
+## Who can use it
+
+Any app that a school wants to connect, once NWD has registered it. NWD registers apps by hand and agrees the terms with you before you receive credentials.
+
+## Ask for access
+
+Contact the NWD secretariat through the [contact page](https://www.nationaalwatersportdiploma.nl/contact). Send:
+
+- **The name of your app.** Schools see it when they connect your app and in their settings.
+- **Your company name and a contact email address.** NWD uses the address for anything about your app, such as a new client secret.
+- **Your redirect addresses.** The addresses on your site that the NWD website sends the school's administrator back to after they approve your app. Each must use `https` and must match exactly, character for character.
+- **The scopes you need, and why.** A scope is a permission. There are two:
+
+| Scope | Lets your app read |
+| --- | --- |
+| `certificates:read` | The certificates the location issued, without the holder's personal data. |
+| `certificate_holders:read` | Also the holder's first name, last name, date of birth and the certificate number. |
+
+The scopes NWD approves are the most your app can ask a school for. Ask for `certificate_holders:read` only if your product needs it: most holders are minors. See [Personal data](/docs/api/personal-data).
+
+You then receive a client id and a client secret. Keep the secret on your server. NWD cannot show it again: if you lose it, ask for a new one.
+
+## Addresses
+
+| What | Address |
+| --- | --- |
+| API | `https://api.nationaalwatersportdiploma.nl/v1` |
+| OAuth issuer | `https://www.nationaalwatersportdiploma.nl/api/auth` |
+| Token endpoint | `https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token` |
+| OpenAPI document | [`/openapi.json`](/openapi.json) on this site, and `https://api.nationaalwatersportdiploma.nl/v1/openapi.json` |
+
+The [reference](/docs/api/reference) describes every operation, parameter and response.

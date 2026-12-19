@@ -6,6 +6,8 @@ const withMDX = createMDX();
 const config = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The API contract package ships TypeScript source.
+  transpilePackages: ["@nawadi/api-contract"],
   async redirects() {
     // Addresses of the earlier docs site, kept so existing links still work.
     return [

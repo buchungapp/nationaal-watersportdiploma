@@ -1,0 +1,54 @@
+---
+title: Staying in step
+description: Keep your copy of a school's certificates complete by re-reading a window, not by asking only for what is new.
+---
+
+If your app keeps its own copy of a school's certificates, re-read a whole period on a schedule and compare by certificate `id`. Asking only for certificates issued after the last one you saw misses changes.
+
+## Why "issued after" is not enough
+
+`issuedAfter` filters on the date a certificate was issued. It does not tell you what changed since your last request. A request for certificates issued after your newest one misses:
+
+- **A certificate that becomes visible later.** A school can issue a certificate that becomes visible at a later moment. When it appears, its `issuedAt` can be older than certificates you already have.
+- **A certificate that was withdrawn.** A withdrawn certificate disappears from the list. Asking only for newer ones never shows that it is gone.
+- **A holder whose id changed.** See [Holder ids can change](#holder-ids-can-change).
+
+The API has no list of changes.
+
+## Re-read the window
+
+Pick the period your product cares about, such as the current season. On a schedule that suits your product, for example every night:
+
+1. List every certificate in the period: set `issuedAfter` and `issuedBefore` to its bounds and follow `nextCursor` until it is `null`. See [Pagination](/docs/api/pagination).
+2. Compare the result with your copy of the same period, by certificate `id`:
+   - an `id` you do not have yet is a new certificate;
+   - an `id` you have that is missing from the result is no longer listed: it was withdrawn;
+   - for an `id` you have, replace your copy with the new one, including `holder`.
+
+A busy school issues about a thousand certificates in a season: ten requests of 100. A nightly re-read of many schools stays well within the [rate limits](/docs/api/rate-limits).
+
+```bash title="First page of the window"
+curl "https://api.nationaalwatersportdiploma.nl/v1/certificates?limit=100&issuedAfter=2026-01-01T00:00:00Z&issuedBefore=2027-01-01T00:00:00Z" \
+  -H "Authorization: Bearer $ACCESS_TOKEN" \
+  -H "NWD-Connection: 1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+```
+
+Compare only within the same window. A certificate outside the bounds is not in the result, and that does not mean it was withdrawn.
+
+## Key on the certificate id
+
+Use the certificate `id` as the key of your copy. It does not change.
+
+Do not use `holder.id` or the certificate `number` as the key of a certificate.
+
+## Holder ids can change [#holder-ids-can-change]
+
+`holder.id` identifies the person who holds a certificate. When NWD finds that two records describe the same person, it merges them into one. After a merge, the certificates of the merged record carry the `holder.id` of the record that remains, so `holder.id` changes on certificates you already have.
+
+The API cannot tell you which old id became which new one, and a former id may not resolve to a person at all.
+
+What to do:
+
+- Store `holder.id` as a property of the certificate, not as a permanent identifier of a person.
+- When you re-read the window, take `holder` from the fresh copy.
+- If your app links its own customer records to `holder.id`, expect that link to change, and update it when you re-read.

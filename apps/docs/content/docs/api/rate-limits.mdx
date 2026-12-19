@@ -1,0 +1,50 @@
+---
+title: Rate limits
+description: How many requests your app and each connection may send, and the headers that tell you where you are.
+---
+
+The API limits the number of requests per minute in two ways:
+
+| Limit | Requests per minute |
+| --- | --- |
+| Per connection | 60 |
+| Per app, across all its connections | 600 |
+
+Both count in fixed windows of one minute: the count starts again at the start of each window. A request counts against both limits.
+
+60 requests a minute is up to 6,000 certificates a minute at 100 per page. A busy school issues about a thousand in a season, so a full re-read of one school takes about ten requests.
+
+## Headers
+
+A successful response carries the state of the **connection's** limit:
+
+| Header | Meaning |
+| --- | --- |
+| `X-RateLimit-Limit` | Requests allowed per minute on this connection. |
+| `X-RateLimit-Remaining` | Requests left in the current window on this connection. |
+| `X-RateLimit-Reset` | Seconds until the current window ends. |
+
+```txt title="Response headers"
+HTTP/1.1 200 OK
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 57
+X-RateLimit-Reset: 42
+```
+
+## When you reach a limit
+
+The API answers `429` with the code [`rate_limited`](/docs/api/errors#rate_limited) and a `Retry-After` header: the number of seconds to wait.
+
+```txt title="Response headers"
+HTTP/1.1 429 Too Many Requests
+Retry-After: 18
+```
+
+Wait that long before the next request for that connection. If many connections are limited at once, your app has reached its own limit: slow down across all connections.
+
+## Staying under the limits
+
+- Keep one access token for its whole lifetime instead of requesting one per call. See [Authenticate](/docs/api/authenticate#keep-the-token-until-it-expires).
+- Use `limit=100` when you read many certificates: fewer requests for the same data.
+- Spread scheduled work for many schools over time, instead of starting all of them at the same second.
+- Do not retry a refused request in a tight loop: a refused request can count against the limits too.
