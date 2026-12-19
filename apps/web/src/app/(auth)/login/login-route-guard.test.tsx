@@ -4,6 +4,7 @@
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { OtpForm, ResendCode } from "./_components/login-form";
 import SessionCheck from "./_components/session-check";
 import CodePage from "./code/page";
 import LoginPage from "./page";
@@ -17,6 +18,7 @@ vi.mock("~/lib/auth/server", () => ({ getSession: mocks.getSession }));
 vi.mock("./_components/login-form", () => ({
   EmailForm: () => <form data-testid="email-form" />,
   OtpForm: () => <form data-testid="otp-form" />,
+  ResendCode: () => <div data-testid="resend-code" />,
 }));
 
 vi.mock("~/app/_components/brand/logo", () => ({
@@ -105,6 +107,12 @@ describe("login session guard", () => {
       searchParams: Promise.resolve({ email: "sailor@example.com" }),
     });
 
+    const rendered = elements(page);
+    for (const form of [OtpForm, ResendCode]) {
+      expect(
+        rendered.find((element) => element.type === form)?.props.email,
+      ).toBe("sailor@example.com");
+    }
     expect(
       elements(page).some((element) => element.type === SessionCheck),
     ).toBe(false);
