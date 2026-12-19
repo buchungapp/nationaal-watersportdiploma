@@ -22,21 +22,21 @@ With `certificate_holders:read`:
     {
       "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
       "issuedAt": "2026-05-01T09:30:00.123456Z",
-      "title": "Zwaardboot 1-mans Basis",
+      "title": "Jachtzeilen Zee 3",
       "location": {
         "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
         "handle": "jachthaven",
         "name": "Jachthaven"
       },
-      "course": { "handle": "zwaardboot-1-mans", "title": "Zwaardboot 1-mans" },
-      "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
-      "gearType": { "handle": "optimist", "title": "Optimist" },
-      "degree": { "handle": "basis", "title": "Basis", "rank": 1 },
+      "course": { "handle": "jacht-kajuitzeilen-zee-volwassenen", "title": "Jachtzeilen Zee" },
+      "discipline": { "handle": "jachtzeilen", "title": "Jachtzeilen" },
+      "gearType": { "handle": "scherp-jacht-enkel-roer-8-9m", "title": "Scherp jacht enkel roer (8-9m)" },
+      "degree": { "handle": "niveau-3", "title": "3", "rank": 3 },
       "categories": [
         {
           "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
-          "handle": "jeugd",
-          "title": "Jeugd"
+          "handle": "volwassenen",
+          "title": "(Jong)Volwassenen"
         },
         {
           "type": { "handle": "vaarwater", "title": "Vaarwater" },
@@ -49,7 +49,7 @@ With `certificate_holders:read`:
         "firstName": "Sanne",
         "lastNamePrefix": "van der",
         "lastName": "Berg",
-        "dateOfBirth": "2014-03-09"
+        "dateOfBirth": "1986-03-09"
       },
       "number": "AB12CD34EF"
     }
@@ -67,17 +67,23 @@ Without `certificate_holders:read`, the holder has only its `id`, and `number` i
     {
       "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
       "issuedAt": "2026-05-01T09:30:00.123456Z",
-      "title": "Zwaardboot 1-mans Basis",
+      "title": "Zwaardboot 1-mans Jeugd 1",
       "location": {
         "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
         "handle": "jachthaven",
         "name": "Jachthaven"
       },
-      "course": { "handle": "zwaardboot-1-mans", "title": "Zwaardboot 1-mans" },
+      "course": { "handle": "zwaardboot-1-mans-jeugd", "title": "Zwaardboot 1-mans Jeugd" },
       "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
       "gearType": { "handle": "optimist", "title": "Optimist" },
-      "degree": { "handle": "basis", "title": "Basis", "rank": 1 },
-      "categories": [],
+      "degree": { "handle": "niveau-1", "title": "1", "rank": 1 },
+      "categories": [
+        {
+          "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
+          "handle": "jeugd",
+          "title": "Jeugd"
+        }
+      ],
       "holder": { "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70" }
     }
   ],
@@ -124,7 +130,7 @@ An unknown query parameter is refused with [`validation_failed`](/docs/api/error
 | `discipline` | object | The discipline of the course: `handle` and `title`. |
 | `gearType` | object | The type of gear used: `handle` and `title`. |
 | `degree` | object | The degree obtained: `handle`, `title` and `rank`. A higher `rank` is a higher degree within the course. |
-| `categories` | array | Every category of the course, such as its age category and, for some courses, the sailing water. An empty list when the course has none, never `null`. Each entry has a `handle`, a `title` and a `type`: the kind of category, with its own `handle` and `title`, or `null` for a category that has no kind. The order is fixed: grouped by kind, kinds and the categories within a kind each in NWD's own order, entries without a kind last. To find the age category, take the entry whose `type.handle` is `leeftijdscategorie`. |
+| `categories` | array | Every category of the course, such as its age category and, for some courses, the sailing water. An empty list when the course has none, as instructor courses do, never `null`. Each entry has a `handle`, a `title` and a `type`: the kind of category, with its own `handle` and `title`, or `null` for a category that has no kind. The order is fixed: grouped by kind, kinds and the categories within a kind each in NWD's own order, entries without a kind last. To find the age category, take the entry whose `type.handle` is `leeftijdscategorie`. |
 | `holder.id` | UUID | The person who holds the certificate. It can change: see [Staying in step](/docs/api/staying-in-step#holder-ids-can-change). |
 | `holder.firstName` | string | Needs `certificate_holders:read`. |
 | `holder.lastNamePrefix` | string or `null` | The part of a Dutch last name that comes before it, such as `van der`. `null` when there is none. Needs `certificate_holders:read`. |
