@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import {
+  ACCESS_TOKEN_LIFETIME_SECONDS,
   API_BASE_URL,
   API_ERRORS,
   API_ORIGIN,
@@ -18,6 +19,9 @@ import {
   PAGE_LIMIT_DEFAULT,
   PAGE_LIMIT_MAX,
   PAGE_LIMIT_MIN,
+  RATE_LIMIT_PER_APP,
+  RATE_LIMIT_PER_CONNECTION,
+  RATE_LIMIT_WINDOW_SECONDS,
   SCOPE_NAMES,
   TOKEN_URL,
   Uuid,
@@ -43,23 +47,55 @@ const contractSchemas: Record<string, Schema.Top> = {
 
 /**
  * Token responses come from the OAuth server, not from the API contract. The
- * examples show the RFC 6749 fields, plus connection_id after a school
- * connects (section 6 of the build spec).
+ * examples show what the token endpoint sends (the flow test in
+ * packages/core/src/models/api/flow.test.ts): the RFC 6749 fields,
+ * `expires_at`, and `connection_id` after a school connects.
  */
 function checkTokenResponse(value: unknown, withConnection: boolean) {
   assert.ok(typeof value === "object" && value !== null);
   const body = value as Record<string, unknown>;
-  const keys = ["access_token", "token_type", "expires_in", "scope"];
+  const keys = [
+    "access_token",
+    "token_type",
+    "expires_in",
+    "expires_at",
+    "scope",
+  ];
   if (withConnection) keys.push("connection_id");
   assert.deepEqual(Object.keys(body).sort(), keys.sort());
   assert.equal(typeof body.access_token, "string");
   assert.equal(body.token_type, "Bearer");
-  // The access token lifetime from section 4 of the build spec.
-  assert.equal(body.expires_in, 3600);
+  assert.equal(body.expires_in, ACCESS_TOKEN_LIFETIME_SECONDS);
+  assert.ok(
+    Number.isSafeInteger(body.expires_at) && Number(body.expires_at) > 0,
+  );
   for (const scope of String(body.scope).split(" ")) {
     assert.ok(SCOPE_NAMES.includes(scope as never), scope);
   }
   if (withConnection) Schema.decodeUnknownSync(Uuid)(body.connection_id);
+}
+
+/** The error codes of RFC 6749 section 5.2 that the token endpoint answers with. */
+const OAUTH_TOKEN_ERRORS = [
+  "invalid_request",
+  "invalid_client",
+  "invalid_grant",
+  "unauthorized_client",
+  "unsupported_grant_type",
+  "invalid_scope",
+  // RFC 8707 section 2: a `resource` the server does not serve.
+  "invalid_target",
+];
+
+function checkOAuthError(value: unknown) {
+  assert.ok(typeof value === "object" && value !== null);
+  const body = value as Record<string, unknown>;
+  assert.deepEqual(Object.keys(body).sort(), ["error", "error_description"]);
+  assert.ok(
+    OAUTH_TOKEN_ERRORS.includes(String(body.error)),
+    String(body.error),
+  );
+  assert.equal(typeof body.error_description, "string");
 }
 
 const blocks = apiPages.flatMap((page) =>
@@ -80,6 +116,7 @@ test("every JSON example in the guides decodes with the contract", () => {
     );
     const value: unknown = JSON.parse(block.code);
     if (block.schema === "oauth-token") checkTokenResponse(value, false);
+    else if (block.schema === "oauth-error") checkOAuthError(value);
     else if (block.schema === "oauth-token-with-connection")
       checkTokenResponse(value, true);
     else {
@@ -106,13 +143,19 @@ test("the error examples link the documentation of their own code", () => {
   }
 });
 
+// RFC 8414 section 3.1: the metadata lives at the origin's well-known path
+// with the issuer's path appended (apps/web/src/app/.well-known/).
+const issuer = new URL(ISSUER);
+const METADATA_URL = `${issuer.origin}/.well-known/oauth-authorization-server${issuer.pathname}`;
+
 // Addresses of NWD the guides may use: the contract's constants, plus the
-// authorize endpoint and the contact page from the build spec.
+// authorize endpoint, the metadata and the contact page from the build spec.
 const knownExact = new Set([
   ISSUER,
   AUDIENCE,
   TOKEN_URL,
   API_BASE_URL,
+  METADATA_URL,
   `${ISSUER}/oauth2/authorize`,
   "https://www.nationaalwatersportdiploma.nl/contact",
 ]);
@@ -168,4 +211,87 @@ test("the paging limits in the guides are the contract's", () => {
     pagination.prose,
     new RegExp(CURSOR_MAX_LENGTH.toLocaleString("en-US")),
   );
+});
+
+function pageAt(url: string) {
+  const page = apiPages.find((candidate) => candidate.url === url);
+  assert.ok(page, `no page at ${url}`);
+  return page;
+}
+
+/** The single match of `pattern` in `text`, as numbers (thousands separators removed). */
+function numbersIn(text: string, pattern: RegExp, where: string) {
+  const matches = [
+    ...text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`)),
+  ];
+  assert.equal(matches.length, 1, `${where}: expected one match of ${pattern}`);
+  return (matches[0] ?? [])
+    .slice(1)
+    .map((group) => Number(group.replace(/,/g, "")));
+}
+
+test("the token lifetime in the guides is the contract's", () => {
+  const authenticate = pageAt("/docs/api/authenticate");
+  const [stated] = numbersIn(
+    authenticate.prose,
+    /`expires_in` is the lifetime of the token in seconds: (\d+)/,
+    authenticate.url,
+  );
+  assert.equal(stated, ACCESS_TOKEN_LIFETIME_SECONDS);
+  // Every `expires_in` in a JSON example is checked in checkTokenResponse.
+});
+
+test("the rate limits in the guides are the contract's", () => {
+  const page = pageAt("/docs/api/rate-limits");
+  const where = page.url;
+  assert.deepEqual(
+    numbersIn(page.prose, /^\| Per connection \| ([\d,]+) \|$/m, where),
+    [RATE_LIMIT_PER_CONNECTION],
+  );
+  assert.deepEqual(
+    numbersIn(
+      page.prose,
+      /^\| Per app, across all its connections \| ([\d,]+) \|$/m,
+      where,
+    ),
+    [RATE_LIMIT_PER_APP],
+  );
+  const window =
+    RATE_LIMIT_WINDOW_SECONDS === 60
+      ? "one minute"
+      : `${RATE_LIMIT_WINDOW_SECONDS} seconds`;
+  assert.match(page.prose, new RegExp(`fixed windows of ${window}`));
+  const [perConnection, certificates, pageSize] = numbersIn(
+    page.prose,
+    /([\d,]+) requests a minute is up to ([\d,]+) certificates a minute at (\d+) per page/,
+    where,
+  );
+  assert.equal(perConnection, RATE_LIMIT_PER_CONNECTION);
+  assert.equal(pageSize, PAGE_LIMIT_MAX);
+  assert.equal(certificates, RATE_LIMIT_PER_CONNECTION * PAGE_LIMIT_MAX);
+
+  // The example headers.
+  const headers = page.codeBlocks.map((block) => block.code).join("\n");
+  assert.deepEqual(numbersIn(headers, /^X-RateLimit-Limit: (\d+)$/m, where), [
+    RATE_LIMIT_PER_CONNECTION,
+  ]);
+  const [remaining] = numbersIn(
+    headers,
+    /^X-RateLimit-Remaining: (\d+)$/m,
+    where,
+  );
+  assert.ok(remaining !== undefined && remaining < RATE_LIMIT_PER_CONNECTION);
+  // One example of each, between 1 second and one window.
+  for (const header of ["X-RateLimit-Reset", "Retry-After"]) {
+    const [seconds] = numbersIn(
+      headers,
+      new RegExp(`^${header}: (\\d+)$`, "m"),
+      where,
+    );
+    assert.ok(seconds !== undefined && seconds >= 1, `${header} is at least 1`);
+    assert.ok(
+      seconds <= RATE_LIMIT_WINDOW_SECONDS,
+      `${header} is at most the window`,
+    );
+  }
 });

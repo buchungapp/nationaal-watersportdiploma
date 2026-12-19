@@ -47,8 +47,13 @@ You then receive a client id and a client secret. Keep the secret on your server
 | What | Address |
 | --- | --- |
 | API | `https://api.nationaalwatersportdiploma.nl/v1` |
-| OAuth issuer | `https://www.nationaalwatersportdiploma.nl/api/auth` |
-| Token endpoint | `https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token` |
+| Issuer (`issuer`) | `https://www.nationaalwatersportdiploma.nl/api/auth` |
+| Authorize endpoint (`authorization_endpoint`) | `https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/authorize` |
+| Token endpoint (`token_endpoint`) | `https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token` |
+| Authorization server metadata | `https://www.nationaalwatersportdiploma.nl/.well-known/oauth-authorization-server/api/auth` |
+| `resource` in token requests | `https://api.nationaalwatersportdiploma.nl` |
 | OpenAPI document | [`/openapi.json`](/openapi.json) on this site, and `https://api.nationaalwatersportdiploma.nl/v1/openapi.json` |
+
+The authorization server metadata (RFC 8414) is a JSON document with the issuer and the endpoints, under the names in brackets above. If your OAuth library reads it, give it the issuer. The metadata also lists methods and endpoints these guides do not use, such as client authentication methods other than HTTP Basic: use only what the guides describe.
 
 The [reference](/docs/api/reference) describes every operation, parameter and response.

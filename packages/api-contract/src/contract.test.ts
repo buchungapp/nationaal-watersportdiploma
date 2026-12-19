@@ -54,7 +54,7 @@ test("the document declares the oauth2 client credentials scheme", () => {
     oauth2: {
       type: "oauth2",
       description:
-        "An access token from the client credentials grant: POST to the token URL with grant_type=client_credentials and resource=https://api.nationaalwatersportdiploma.nl, then send it in the Authorization header with the Bearer scheme. Each operation lists the scope the connection must have.",
+        "An access token from the client credentials grant: POST a form to the token URL with grant_type=client_credentials and resource=https://api.nationaalwatersportdiploma.nl, the client id and secret in HTTP Basic authentication, then send the token in the Authorization header with the Bearer scheme. Each operation lists the scope the connection must have.",
       flows: {
         clientCredentials: {
           tokenUrl:

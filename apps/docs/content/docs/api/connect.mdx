@@ -36,40 +36,50 @@ The line breaks are for reading; the URL is one line.
 | `response_type` | `code` |
 | `client_id` | Your client id. |
 | `redirect_uri` | One of the redirect addresses NWD registered for your app, exactly. |
-| `scope` | The scopes you ask this school for, separated by spaces. At most the scopes NWD approved for your app. |
-| `state` | Your random value. |
+| `scope` | The scopes you ask this school for, separated by spaces. At most the scopes NWD approved for your app. Left out, you ask for all of them. |
+| `state` | Your random value. NWD sends it back unchanged. |
 | `code_challenge` | The code challenge. |
 | `code_challenge_method` | `S256`. The method `plain` is refused. |
 
-A request without a code challenge, with `plain`, with a redirect address that differs from a registered one, or with a scope your app was not approved for, is refused.
+When the request is wrong, the browser does not reach the approval screen:
+
+| Problem | What happens |
+| --- | --- |
+| No code challenge, or `code_challenge_method=plain` | The browser returns to your redirect address with `error=invalid_request`. |
+| A scope that does not exist, or that NWD did not approve for your app | The browser returns to your redirect address with `error=invalid_scope`. |
+| An unknown `client_id`, or a `redirect_uri` that is not registered for your app, character for character | NWD shows an error page. The browser does not return to your app. |
 
 ## 2. The administrator approves
 
-On the NWD website, the administrator logs in if they are not logged in yet. They then see the name of your app and what it will be able to read. If they administer several schools, they choose the school to connect; nothing is chosen for them. They approve all the scopes you asked for, or none.
+On the NWD website, the administrator logs in with a code sent by email if they are not logged in yet. They then see the name of your app and what it will be able to read. If they administer several schools, they choose the school to connect; nothing is chosen for them. They approve all the scopes you asked for, or none.
 
-Only an administrator of a school can connect it. Anyone else is told so and can return to your app.
+Only an administrator of a school can connect it. Anyone else is told so and can return to your app, which then receives `error=access_denied`.
+
+The request is valid for 10 minutes from the moment your app sends the administrator to NWD, logging in included. After that, the NWD website asks them to start again from your app, and your app receives nothing. Let the user start again from your app at any time.
 
 ## 3. Receive the code
 
 After approval, the browser returns to your redirect address with a code:
 
 ```txt title="Redirect after approval"
-https://booking.example.com/nwd/callback?code=EXAMPLE_CODE&state=YOUR_STATE
+https://booking.example.com/nwd/callback?code=EXAMPLE_CODE&state=YOUR_STATE&iss=https%3A%2F%2Fwww.nationaalwatersportdiploma.nl%2Fapi%2Fauth
 ```
 
-Check that `state` is the value you stored for this request. If it is not, stop.
+Check that `state` is the value you stored for this request. If it is not, stop. `iss` is the issuer (RFC 9207). If your OAuth library checks it, it must be the issuer listed under [Addresses](/docs/api#addresses).
 
 If the administrator declines, or cannot connect a school, the browser returns with an error instead:
 
 ```txt title="Redirect after declining"
-https://booking.example.com/nwd/callback?error=access_denied&state=YOUR_STATE
+https://booking.example.com/nwd/callback?error=access_denied&error_description=User+denied+access&state=YOUR_STATE&iss=https%3A%2F%2Fwww.nationaalwatersportdiploma.nl%2Fapi%2Fauth
 ```
+
+Act on `error`, which is `access_denied`. `error_description` is for you and can change.
 
 Show the user that the school was not connected, and offer to start again.
 
 ## 4. Exchange the code for the connection id
 
-Your server sends the code to the token endpoint, with your client id and secret and the code verifier:
+Your server sends the code to the token endpoint at once, with your client id and secret (HTTP Basic, as in [Authenticate](/docs/api/authenticate#get-a-token)) and the code verifier. A code is valid for 10 minutes and works once.
 
 ```bash title="Request"
 curl -X POST https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token \
@@ -80,7 +90,9 @@ curl -X POST https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token \
   -d code_verifier=YOUR_CODE_VERIFIER
 ```
 
-The `redirect_uri` must be the same as in the authorize URL. The response contains the connection id in `connection_id`:
+The `redirect_uri` must be the same as in the authorize URL. A code that was already used or has expired, a wrong `code_verifier` or a different `redirect_uri` is refused with `400` and `invalid_grant`. A request without `code_verifier` is refused with `400` and `invalid_request`. These errors come in the format described in [When the token request fails](/docs/api/authenticate#token-errors).
+
+The response contains the connection id in `connection_id`:
 
 {/* schema: oauth-token-with-connection */}
 ```json title="Response"
@@ -88,6 +100,7 @@ The `redirect_uri` must be the same as in the authorize URL. The response contai
   "access_token": "EXAMPLE_ACCESS_TOKEN",
   "token_type": "Bearer",
   "expires_in": 3600,
+  "expires_at": 1777626000,
   "scope": "certificates:read certificate_holders:read",
   "connection_id": "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
 }
@@ -132,4 +145,6 @@ Store connections by `location.id`, and replace the connection id when a school 
 
 Any administrator of the school can disconnect your app in the school's settings on the NWD website. From the next request on, the API answers `403` with the code [`connection_inactive`](/docs/api/errors#connection_inactive). Stop calling the API for that connection and show in your app that the school is no longer connected.
 
-{/* Percent-encoded parts of the authorize URL. cspell:ignore Fbooking Fnwd Fcallback Aread */}
+Your access token is not affected: it keeps working for your other connections. A code that NWD issued for the connection before the disconnect can no longer be exchanged.
+
+{/* Percent-encoded parts of the URLs. cspell:ignore Fbooking Fnwd Fcallback Aread Fwww Fapi Fauth */}

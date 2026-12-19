@@ -100,6 +100,15 @@ Numbers continue from the nine decisions in #505.
     lines exist to answer which app read a school's data and when, they are not an
     archive, and they hold no holder data (B3). The function logs keep lines for a
     much shorter time (10.2), so this needs a log drain before the first partner.
+26. **Login codes are sent from `inloggen@mail.nationaalwatersportdiploma.nl`, and
+    a reply goes to `info@nationaalwatersportdiploma.nl`.** A subdomain, as Resend
+    advises for sending ("to isolate your sending reputation"), so the login mail
+    and the association's own mail on the root domain do not share one. `mail.` and
+    not `auth.`, so other mail the app sends to a person can use it later; a
+    newsletter would get a subdomain of its own. The subdomain has no mailbox, so
+    the message carries a Reply-To, set with `AUTH_EMAIL_REPLY_TO`: without it a
+    reply bounces. Resend stores account data in the United States whatever sending
+    region is chosen, which belongs in the privacy statement.
 
 ## 3. How the pieces fit
 
@@ -154,7 +163,7 @@ Every value below is a constant in one place in the code, with this reason next 
 | --- | --- | --- |
 | `better-auth`, `@better-auth/oauth-provider` | `1.8.0-beta.11`, exact | A beta: no ranges. 1.8 has fixes we need |
 | `effect` | `4.2.1`, exact | `effect/http-api` is tagged unstable: breaking changes may arrive in minor releases |
-| Login code | 6 digits, valid 5 minutes, 3 attempts, stored hashed | 6 digits is today's length, so the screen does not change. The rest is carried over from #450 |
+| Login code | 6 digits, valid 5 minutes, 3 attempts, stored encrypted with the auth secret | 6 digits is today's length, so the screen does not change. The rest is carried over from #450. Encrypted, not hashed: a new request re-sends the code still valid, so someone else asking for a code cannot invalidate yours (see 10.3) |
 | Login code requests | 3 per minute per IP address | #450. This is Better Auth's limiter, which counts per IP address and path, not per email address |
 | Session | 30 days, renewed while in use | #450 |
 | Access token | 3600 seconds | Better Auth's default; also the default at Stripe Apps and Mollie |
@@ -310,7 +319,8 @@ Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its o
   person creation call them inside a transaction. Emails are lower-cased on the way
   in.
 - `email.ts`: sends the code through Resend. Without `RESEND_API_KEY` outside
-  production it writes the code to the server log and sends nothing.
+  production it writes the code to the server log and sends nothing. With
+  `AUTH_EMAIL_REPLY_TO` set, the message carries that address as Reply-To.
 
 **Emails** (`packages/emails`)
 
@@ -380,7 +390,8 @@ says so.
   from `public.user` and `better_auth.user`. The seven scripts that call
   `getOrCreateFromEmail` need no change.
 - `.env.example` and `apps/web/turbo.json`: add `BETTER_AUTH_SECRET`,
-  `BETTER_AUTH_URL`, `AUTH_TRUSTED_ORIGINS`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`.
+  `BETTER_AUTH_URL`, `AUTH_TRUSTED_ORIGINS`, `RESEND_API_KEY`, `AUTH_EMAIL_FROM`,
+  and the optional `AUTH_EMAIL_REPLY_TO`.
   `NEXT_PUBLIC_SUPABASE_ANON_KEY` is no longer read and is removed.
 - `supabase/config.toml` keeps `[auth] enabled = true`. Local development and the
   snapshot tooling still expect the schema.
@@ -496,8 +507,22 @@ account, so none is expected; confirm before step 3 that
 **Cutover**, in a quiet hour:
 
 1. Before the day: sender domain verified at the mail provider (SPF, DKIM); the five
-   environment variables set in Vercel.
-2. Apply M1 in production. The old build keeps working.
+   environment variables and `AUTH_EMAIL_REPLY_TO` set in Vercel (decision 26 has
+   the two addresses).
+2. Apply M1 in production. The old build keeps working. Run it with a lock
+   timeout, `PGOPTIONS='-c lock_timeout=5s'` in the environment of the migration
+   command: 0040 drops a foreign key on `public.user`, and 0041 enables row-level
+   security on every table in `public` that does not have it yet. Each takes a
+   short exclusive lock, and the migrator holds all locks until the run commits.
+   Without a timeout, one long-running query on such a table makes the migration
+   wait while other requests queue behind it. With the timeout the whole run rolls
+   back and can be started again. Five seconds is a judgement: longer than an
+   ordinary query here, short enough that queued requests do not pile up.
+   When A2 lands together with C1 and E1, as one merge, apply their migrations
+   (0042 to 0045) in this step too, with the same timeout. The build that goes
+   live in step 3 then contains C1, whose staff pages read its tables, and the
+   check for an empty account in step 5 reads them as well. The old build keeps
+   working with all of them applied: the rehearsal ran its rollback that way.
 3. Merge and deploy A2. From this moment every user is logged out once and logs in
    with a code from the new sender. No Supabase session survives, and none is needed.
 4. Run the sync statement (`packages/db/scripts/sync-better-auth-users.sql`) once
@@ -754,6 +779,15 @@ The migration also creates Better Auth's provider tables in `better_auth`: `jwks
 `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_consent`,
 `oauth_access_token`, `oauth_refresh_token`, `oauth_client_assertion`.
 
+**Lock timeout.** Apply C1's migrations in production with the same lock timeout as
+M1 in the A3 cutover (`PGOPTIONS='-c lock_timeout=5s'`, same reason): they add
+foreign keys that reference `public.user` and `public.location`, each of which
+takes a lock that blocks writes to the referenced table, and their row-level-security
+step runs `ENABLE ROW LEVEL SECURITY` on every table in `public` that does not have
+it yet, which takes an exclusive lock. The same holds for every production migration
+of this build: E1's migrations, which alter `person_merge_audit` and run the same
+row-level-security step, and M2 as well.
+
 **Better Auth configuration** (added to `runtime.ts` when
 `OAUTH_PROVIDER_ENABLED=1`)
 
@@ -810,7 +844,8 @@ The migration also creates Better Auth's provider tables in `better_auth`: `jwks
   ceiling, and a link to the API resource.
 - Metadata route in `apps/web`: RFC 8414 at
   `/.well-known/oauth-authorization-server/api/auth`, served through the plugin's
-  helper. OpenID discovery waits for "Log in with NWD".
+  helper. OpenID discovery waits for "Log in with NWD". The document is the
+  library's and lists more than this design uses; see 10.3.
 
 **Core** (`packages/core/src/models/api/`)
 
@@ -1042,17 +1077,18 @@ Depends on: nothing.
 | Status | Code | When |
 | --- | --- | --- |
 | 400 | `validation_failed` | Bad query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
-| 401 | `unauthorized` | No token, bad token, a user's token, a suspended app. With `WWW-Authenticate: Bearer` |
+| 401 | `unauthorized` | No token, bad token, a user's token, a suspended or deleted app. With `WWW-Authenticate: Bearer`. The app is checked at the connection step, so a suspended app's request without `NWD-Connection` gets the 400 first |
 | 403 | `connection_inactive` | The connection is unknown, belongs to another app, or was disconnected. One code for all three, so an app cannot probe for ids |
 | 403 | `forbidden` | The connection lacks the scope the endpoint needs |
 | 404 | `not_found` | No such route, the wrong host, or the API is switched off |
 | 429 | `rate_limited` | With `Retry-After` |
 | 500 | `internal_error` | Anything unmapped. The log gets the error class and stack, never a message that could contain data |
-| 503 | `service_unavailable` | A dependency is down |
+| 503 | `service_unavailable` | The database cannot be reached (a connection-class error), while checking the token's keys, the connection or reading certificates |
 
 When several apply, the first in this order wins: switched off or wrong host (404),
 unknown route (404), token (401), per-app rate limit (429), connection header (400),
-connection (403), per-connection rate limit (429), scope (403), query (400).
+connection (403, or 401 for a suspended or deleted app), per-connection rate limit
+(429), scope (403), query (400).
 
 Every response carries `X-Request-Id` (the caller's, if it is 1 to 128 characters of
 `[\w.-]`, otherwise a new uuid), `X-Content-Type-Options: nosniff`, and
@@ -1111,10 +1147,13 @@ Depends on: B1, B2. Uses an injected `resolvePrincipal` until C3 lands.
   envelope.
 - `src/limiter.ts`: Effect `RateLimiter`, fixed window, Redis store, prefix
   `api-v1:`. Headers `X-RateLimit-Limit`, `X-RateLimit-Remaining`,
-  `X-RateLimit-Reset` describe the per-connection limit. The transport owns one
+  `X-RateLimit-Reset` describe the per-connection limit. They are on every response
+  once the connection has been found, errors after that step included; a 429 from
+  the per-app limit carries only `Retry-After`. The transport owns one
   long-lived `ioredis` client for the process; core's Redis context is scoped to a
   single job and is not used here. If Redis does not answer within the timeout, the
-  limiter falls back to a per-instance counter and logs `limiter_degraded`. On
+  limiter falls back to a per-instance counter and logs `limiter_degraded`, at most
+  once a minute per instance. Without `REDIS_URL` every request runs this way. On
   serverless instances that is close to no limit at all while Redis is down. v1 is
   read-only and every caller is a registered app we can suspend, so failing open is
   the smaller harm; the alert in section 12 is what makes it visible.
@@ -1249,14 +1288,38 @@ change feed is later work and would be a new endpoint, not a change to this one.
 - **One secret per app.** Rotation needs a moment agreed with the partner.
 - **A token outlives a suspension by up to an hour** at the token level. The
   per-request check on the app and the connection closes that for our API.
-- **`effect/http-api` may break in a minor release.** Pinned; the committed
-  `openapi.json` test catches contract drift.
-- **A certificate `id` leads to a first name.** The public diploma page is addressed
-  by the certificate id and, without the number and issue date, shows the holder's
-  first name, the course and the school. An app receives `id` with either scope, so
-  `certificates:read` alone is not free of personal data. The Personal data guide
-  says so. Closing it would mean changing the public page or giving the API its own
+- **`effect/http-api` may break in a minor release.** Pinned. The committed
+  `openapi.json` is a snapshot: its test checks that the file equals the document
+  generated from the code in the same commit. An upgrade that changes the generated
+  document therefore fails that test until the file is regenerated, and the change
+  shows in the diff of the file. The test does not judge whether the change is
+  compatible for partners; the reviewer of that diff does.
+- **A certificate `id` leads to a first name and to completed modules.** The public
+  diploma page is addressed by the certificate id and, without the number and issue
+  date, shows the holder's first name, the course, the school and the completed
+  modules. An app receives `id` with either scope, so `certificates:read` alone is
+  not free of personal data. With `certificate_holders:read` the app also has the
+  number and the issue date, which open the full page: that adds the place of birth
+  and the PDF, neither of which the API returns. The Personal data guide says so;
+  the sentence on the connect page does not mention modules or place of birth.
+  Closing it would mean changing the public page or giving the API its own
   certificate ids; neither is part of v1.
+- **An approval can be submitted again.** The signed connect request stays valid
+  for 10 minutes and nothing records that it was decided. An administrator can
+  submit the same request again after approving, declining or disconnecting, and
+  an administrator of several schools can submit it for another of their schools
+  than the one the screen showed. Both need that administrator's own session: the
+  action refuses cross-site requests, and the role for the submitted school is
+  checked on every submission. Closing it takes a single-use record per request on
+  our side, bound to the session and the chosen school; not built in v1.
+- **On the API host, two rules run before the host rewrite.** Next.js applies
+  redirects and the proxy before `beforeFiles` rewrites, so on the `api.` host a
+  legacy redirect path answers with that redirect and `/secretariaat/…` with the
+  login redirect, instead of the API's 404. No data is involved.
+- **A deployment alias can answer as the provider.** Any host that reaches the web
+  app serves the OAuth endpoints while the tokens and the metadata name the
+  canonical issuer. Whether Vercel's deployment addresses reach production with
+  the provider on is still to check; the fix is a host check at the handler.
 - **Soft-deleted persons are not filtered** from certificates, as in #506 and the
   existing list.
 - **Request log lines are not yet kept for 180 days.** They go to the function
@@ -1268,6 +1331,41 @@ change feed is later work and would be a new endpoint, not a change to this one.
   spreading requests over many IP addresses can still make us send code emails to
   one person. This is
   Better Auth's built-in behaviour and what Supabase did before.
+
+### 10.3 Where the build differs from this spec
+
+Found while reconciling the guides with the code (D2 follow-up). The guides
+describe the built behaviour.
+
+- **Client authentication is HTTP Basic only.** Every client is registered with
+  `client_secret_basic`; a secret sent as form parameters is refused with 400
+  `invalid_client`, and a request with no client id at all with 400
+  `invalid_request`. A wrong secret, an unknown client or a suspended app is 401
+  `invalid_client` with `WWW-Authenticate: Basic`. The token endpoint accepts only
+  form bodies (a JSON body is 415).
+- **The metadata lists more than the design uses.** The library's document also
+  advertises `client_secret_post` and `private_key_jwt`, the introspection and
+  revocation endpoints (both reachable, not in `disabledPaths`), DPoP and
+  front- and back-channel logout. The guides tell partners to use only what they
+  describe.
+- **The token response carries `expires_at`** (seconds since the epoch) next to
+  `expires_in`.
+- **Redirects back to the app carry `iss`** (RFC 9207). Declining adds
+  `error_description=User denied access` to `error=access_denied`.
+- **`scope` is optional in both grants.** Left out, the request asks for the app's
+  whole ceiling.
+- **Library defaults this spec does not list:** the token endpoint accepts 20
+  requests a minute per IP address (429 with `X-Retry-After` above that), the
+  authorize endpoint 30; an authorization code and the signed connect query are
+  valid for 10 minutes. None of these is set in our code, so an upgrade can change
+  them.
+- **A suspended or deleted app is refused at the connection step** (see B1), after
+  the per-app rate limit and the connection header.
+- **Login codes are stored encrypted, not hashed**, so a repeated request can
+  re-send the code that is still valid (`resendStrategy: "reuse"`). Section 4 is
+  corrected.
+- **503 means the database cannot be reached.** Signing keys that cannot be
+  decrypted are not a 503: see "Rotating `BETTER_AUTH_SECRET`" in section 12.
 
 ## 11. Order of work
 
@@ -1316,15 +1414,57 @@ Files that several packages touch, and who goes first:
 | When | Action |
 | --- | --- |
 | Before B2 | Merge #506 |
-| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production |
+| Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables and `AUTH_EMAIL_REPLY_TO` in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production, together with the migrations of C1 and E1 when the packages land as one merge (cutover step 2) |
 | A2 | Choose the cutover hour; announce the logout; merge |
 | Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
-| Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; an alert on `api_internal_error` and `limiter_degraded` |
+| Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; the alerts below |
 | Before the first partner | The decisions in section 13; the partner terms below, accepted by the partner; a log drain that keeps request log lines for 180 days (decision 25); the privacy statement |
 | After | Close #450 and #458 |
 
 Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
 connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`.
+
+**Alerts.** Each is one JSON line in the function logs, matched on `event`:
+
+| `event` | Written by | Means |
+| --- | --- | --- |
+| `auth_otp_email_failed` | `packages/core/src/auth/email.ts`, error level | A login code email could not be sent. The user still sees success and waits for a code that never comes |
+| `limiter_degraded` | `packages/api/src/limiter.ts`, warning level, `component: "api-v1"`, `reason: "timeout"` or `"store_error"` | Redis did not answer; the API counts per instance, which is close to no limit. At most once a minute per instance |
+| `api_internal_error` | `packages/api/src/pipeline.ts`, error level | A 500 from the API |
+
+**Rotating `BETTER_AUTH_SECRET`.** Never change it on its own. The private signing
+keys in `better_auth.jwks` are stored encrypted with it, and the jwt() plugin keeps
+signing with the newest unexpired key. After a change that key cannot be decrypted:
+the token endpoint answers 500 with an empty body, so no app gets a new token. The
+public keys are stored in plain text, so the API keeps accepting tokens already
+issued until they expire, then refuses everyone with 401. The API does not answer
+503 for this.
+
+The safe order:
+
+1. Deploy with the new `BETTER_AUTH_SECRET`. From now until step 2 the token
+   endpoint answers 500; apps keep working with the tokens they hold.
+2. As soon as the old deployment no longer serves requests, mark the existing keys
+   expired: `UPDATE better_auth.jwks SET expires_at = now() WHERE expires_at IS
+   NULL OR expires_at > now()`. Do not delete them. Not before the old deployment
+   is gone: an old instance would create a new key encrypted with the old secret.
+3. The next token request finds no live key and creates one encrypted with the new
+   secret. Expired keys stay in the published key set for the plugin's grace period
+   (30 days), so tokens signed before the change keep verifying until they expire.
+   The API's cached key set fetches the new key id the first time it sees it.
+4. Confirm in the function logs that `/api/auth/oauth2/token` answers 200 again.
+   If it still answers 500, a key was created with the old secret after step 2:
+   run the `UPDATE` again.
+
+No automated test covers this order. Rehearse it on a copy of the database before
+the first rotation in production: with the old key expired, a new token must be
+issued and both the old and the new token must verify. Other effects of a new
+secret: every login session ends, and login codes and connect requests in flight
+stop working. Partner
+client secrets are hashed without it and are not affected. The library's versioned
+`BETTER_AUTH_SECRETS` is not used: `/koppelen` verifies the signed query with
+`BETTER_AUTH_SECRET` directly (`getAuthSecret`), so setting `BETTER_AUTH_SECRETS`
+without a matching `BETTER_AUTH_SECRET` would break connecting.
 
 ### Partner terms
 
@@ -1362,7 +1502,6 @@ None of these blocks building. Each has a default that the code uses.
 | 3 | Error fields in camelCase (`docUrl`, `requestId`), like the resources? | camelCase | Before B1 merges |
 | 4 | Does whoever handles privacy for the association confirm the roles in decision 24 and the partner terms (section 12)? | As written there | First partner |
 | 5 | Does a school approve all requested scopes or a subset? | All or nothing in v1 | Before C2 merges |
-| 6 | Sender address for login codes | `auth@nationaalwatersportdiploma.nl` | Before A2 merges |
 
 ## 14. Kept open for later
 
