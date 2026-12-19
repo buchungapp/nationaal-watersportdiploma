@@ -3,7 +3,8 @@ import { schema as s } from "@nawadi/db";
 import { LOCATION_ID } from "./location.ts";
 
 // Deletes every account: the application users and the login accounts (their
-// sessions and codes go with them).
+// sessions go with them). Login codes are stored by address, not by account,
+// and stay until they expire.
 export async function deleteUsers() {
   const query = useQuery();
 
