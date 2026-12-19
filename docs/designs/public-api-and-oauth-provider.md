@@ -390,8 +390,8 @@ Acceptance
 - `grep` for `supabase.auth.`, `auth.getUser(`, `createServerClient`,
   `createBrowserClient` and `@supabase/ssr` in `apps` and `packages` returns nothing.
 - By hand, locally: log in with a seeded user, land on the right page, refresh, log
-  out. A wrong code three times invalidates that code. **A fourth request for a code
-  within a minute is refused.**
+  out. A wrong code three times invalidates that code. **A second request for a code
+  for the same address within a minute answers as the first did and sends no mail.**
 - A non-admin is refused at every `/secretariaat` and `/penningmeester` page, and
   still refused at each of them with the proxy disabled.
 - Impersonation still works for a system admin.
