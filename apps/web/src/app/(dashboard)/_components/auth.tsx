@@ -10,9 +10,15 @@ export function LogOutDropdownItem({ children }: PropsWithChildren) {
   const router = useRouter();
 
   async function logOut() {
-    const { error } = await authClient.signOut();
+    let failed: boolean;
+    try {
+      failed = Boolean((await authClient.signOut()).error);
+    } catch {
+      // No answer at all, for instance no connection.
+      failed = true;
+    }
 
-    if (error) {
+    if (failed) {
       toast.error("Er is iets misgegaan bij het afmelden.");
       return;
     }
