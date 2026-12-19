@@ -9,25 +9,19 @@ import { schema as s } from "@nawadi/db";
 import { and, count, eq, isNull, ne } from "@nawadi/db/drizzle";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { isSystemAdmin } from "~/lib/authorization";
-import { getUserOrThrow, supabaseConfig } from "~/lib/nwd";
-import { actionClientWithMeta } from "../safe-action";
+import { supabaseConfig } from "~/lib/nwd";
+import { systemAdminActionClient } from "../safe-action";
 
 // Action 0: Get a single person by ID (lightweight, for pre-populating the dialog)
-export const getPersonByIdAction = actionClientWithMeta
+export const getPersonByIdAction = systemAdminActionClient
   .metadata({ name: "person.get-by-id" })
   .inputSchema(z.object({ personId: z.string().uuid() }))
   .action(async ({ parsedInput }) => {
-    const user = await getUserOrThrow();
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang");
-    }
-
     return User.Person.byIdOrHandle({ id: parsedInput.personId });
   });
 
 // Action 1: Fast search for typeahead (no count query)
-export const searchPersonsAction = actionClientWithMeta
+export const searchPersonsAction = systemAdminActionClient
   .metadata({ name: "person.search-for-merge" })
   .inputSchema(
     z.object({
@@ -37,11 +31,6 @@ export const searchPersonsAction = actionClientWithMeta
     }),
   )
   .action(async ({ parsedInput }) => {
-    const user = await getUserOrThrow();
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang");
-    }
-
     // Uses the new lightweight autocomplete query
     const persons = await User.Person.searchForAutocomplete({
       q: parsedInput.query,
@@ -135,7 +124,7 @@ async function countOtherPersonsForUser(
 
 // Action 2: Get merge preflight - stats for BOTH persons + warnings
 // Single request avoids waterfall when both persons are selected
-export const getMergePreflightAction = actionClientWithMeta
+export const getMergePreflightAction = systemAdminActionClient
   .metadata({ name: "person.get-merge-preflight" })
   .inputSchema(
     z.object({
@@ -144,11 +133,6 @@ export const getMergePreflightAction = actionClientWithMeta
     }),
   )
   .action(async ({ parsedInput }) => {
-    const user = await getUserOrThrow();
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang");
-    }
-
     // Fetch both persons' data in parallel
     const [primaryPerson, duplicatePerson, primaryStats, duplicateStats] =
       await Promise.all([
@@ -195,7 +179,7 @@ export const getMergePreflightAction = actionClientWithMeta
   });
 
 // Action 3: Execute merge
-export const mergePersonsAction = actionClientWithMeta
+export const mergePersonsAction = systemAdminActionClient
   .metadata({ name: "person.merge-persons" })
   .inputSchema(
     z.object({
@@ -204,11 +188,6 @@ export const mergePersonsAction = actionClientWithMeta
     }),
   )
   .action(async ({ parsedInput }) => {
-    const user = await getUserOrThrow();
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang");
-    }
-
     if (parsedInput.primaryPersonId === parsedInput.duplicatePersonId) {
       throw new Error("Kan een persoon niet met zichzelf samenvoegen");
     }
@@ -224,7 +203,7 @@ export const mergePersonsAction = actionClientWithMeta
   });
 
 // Action 4: Update person email (system admin only, no location context)
-export const updatePersonEmailForAdminAction = actionClientWithMeta
+export const updatePersonEmailForAdminAction = systemAdminActionClient
   .metadata({ name: "person.update-email-admin" })
   .inputSchema(
     z.object({
@@ -233,11 +212,6 @@ export const updatePersonEmailForAdminAction = actionClientWithMeta
     }),
   )
   .action(async ({ parsedInput }) => {
-    const user = await getUserOrThrow();
-    if (!isSystemAdmin(user.email)) {
-      throw new Error("Geen toegang");
-    }
-
     await withSupabaseClient(supabaseConfig, () =>
       User.Person.moveToAccountByEmail({
         personId: parsedInput.personId,

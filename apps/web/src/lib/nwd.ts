@@ -993,6 +993,10 @@ export const copyCurriculum = async ({
   revision?: string;
 }) => {
   return makeRequest(async () => {
+    // Staff only. Imported lazily because staff-access imports this module.
+    const { requireSystemAdmin } = await import("~/lib/staff-access");
+    await requireSystemAdmin();
+
     return Curriculum.copy({
       curriculumId,
       revision: revision ?? `Copy of ${new Date().toISOString()}`,

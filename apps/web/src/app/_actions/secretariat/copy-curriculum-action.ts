@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { zfd } from "zod-form-data";
 import { copyCurriculum } from "~/lib/nwd";
-import { actionClientWithMeta } from "../safe-action";
+import { systemAdminActionClient } from "../safe-action";
 
 const copyCurriculumSchema = zfd.formData({
   revision: zfd.text(),
@@ -14,7 +14,7 @@ const copyCurriculumArgsSchema: [curriculumId: z.ZodString] = [
   z.string().uuid(),
 ];
 
-export const copyCurriculumAction = actionClientWithMeta
+export const copyCurriculumAction = systemAdminActionClient
   .metadata({
     name: "copy-curriculum",
   })

@@ -1,14 +1,12 @@
 "use server";
 import { z } from "zod";
-import { actionClientWithMeta } from "~/app/_actions/safe-action";
-import { canViewFinancialReport } from "~/lib/authorization";
+import { financialReportActionClient } from "~/app/_actions/safe-action";
 import dayjs from "~/lib/dayjs";
 import {
   createExportData,
   exportDataToBlob,
   exportFileName,
 } from "~/lib/export";
-import { getUserOrThrow } from "~/lib/nwd";
 import {
   listCertificateCountsByLocation,
   listCertificateDetailByLocation,
@@ -28,17 +26,12 @@ const exportSchema = z.object({
   format: z.enum(["csv", "xlsx"]),
 });
 
-export const exportPenningmeesterReportAction = actionClientWithMeta
+// The client checks the role before anything else; the queries below check it
+// again, because a "use server" module's exports are independently callable.
+export const exportPenningmeesterReportAction = financialReportActionClient
   .metadata({ name: "export-penningmeester-report" })
   .inputSchema(exportSchema)
   .action(async ({ parsedInput: { from, to, kind, format } }) => {
-    // Defense in depth: the underlying queries also gate, but a server action is
-    // independently callable, so we check here too.
-    const user = await getUserOrThrow();
-    if (!canViewFinancialReport(user.email)) {
-      throw new Error("Geen toegang tot de penningmeester-rapportage.");
-    }
-
     let headers: string[];
     let rows: string[][];
     let sheetName: string;

@@ -3,10 +3,12 @@ import FlexSearch from "flexsearch";
 import { Suspense } from "react";
 import { Button } from "~/app/(dashboard)/_components/button";
 import { Heading } from "~/app/(dashboard)/_components/heading";
+import { NoAccess } from "~/app/(dashboard)/(management)/_components/no-access";
 import {
   listKssKwalificatieprofielenWithOnderdelen,
   listKssNiveaus,
 } from "~/lib/nwd";
+import { getSystemAdminOrNull } from "~/lib/staff-access";
 import Search from "../../../_components/search";
 import KerntaakTableClient from "./_components/kerntaak-table";
 
@@ -108,9 +110,13 @@ async function KerntaakTable(props: {
   );
 }
 
-export default function Page(props: {
+export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (!(await getSystemAdminOrNull())) {
+    return <NoAccess />;
+  }
+
   return (
     <>
       <div className="flex flex-wrap justify-between items-end gap-4">
