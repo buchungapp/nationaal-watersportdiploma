@@ -2,6 +2,8 @@ import {
   ConnectionHeaders,
   type CurrentPrincipal,
   OPENAPI_CACHE_CONTROL,
+  RATE_LIMIT_PER_APP,
+  RATE_LIMIT_PER_CONNECTION,
   SCOPE_NAMES,
   type Scope,
 } from "@nawadi/api-contract";
@@ -18,12 +20,7 @@ import {
   TransportFailure,
 } from "./envelope.ts";
 import { createHttpApi } from "./http-api.ts";
-import {
-  APP_LIMIT_PER_MINUTE,
-  CONNECTION_LIMIT_PER_MINUTE,
-  type LimitDecision,
-  type Limiter,
-} from "./limiter.ts";
+import type { LimitDecision, Limiter } from "./limiter.ts";
 import { requestIdOf, standardHeaders } from "./mount.ts";
 import type { AdmissionPorts } from "./ports.ts";
 import type { RequestAudit, RequestContext } from "./request-context.ts";
@@ -203,7 +200,18 @@ export function createTransport(options: TransportOptions): Transport {
           fields.token_refusal = "missing_token";
           refuse({ code: "unauthorized" });
         }
-        const principal = await ports.resolvePrincipal(request);
+        // Reading the keys can reach the database, rarely: once per key-set
+        // lifetime, or for a key id the cached set does not know. A read that
+        // fails or does not finish is our outage, not a bad token: 503.
+        const principal = await ports
+          .resolvePrincipal(request)
+          .catch((error: unknown) => {
+            if (isDatabaseUnavailable(error))
+              refuse({ code: "service_unavailable" });
+            throw error;
+          });
+        if (principal.status === "unavailable")
+          return refuse({ code: "service_unavailable" });
         if (principal.status !== "authenticated") {
           fields.token_refusal = principal.reason;
           return refuse({ code: "unauthorized" });
@@ -214,7 +222,7 @@ export function createTransport(options: TransportOptions): Transport {
         // without a limit.
         const perApp = await limiter.consume(
           `app:${principal.clientId}`,
-          APP_LIMIT_PER_MINUTE,
+          RATE_LIMIT_PER_APP,
         );
         if (!perApp.allowed) {
           fields.rate_limit_scope = "app";
@@ -254,7 +262,7 @@ export function createTransport(options: TransportOptions): Transport {
         // 5. Per connection; these are the limit headers the caller sees.
         const perConnection = await limiter.consume(
           `connection:${connection.connectionId}`,
-          CONNECTION_LIMIT_PER_MINUTE,
+          RATE_LIMIT_PER_CONNECTION,
         );
         rateLimit = limitHeaders(perConnection);
         fields.rate_limit_remaining = perConnection.remaining;

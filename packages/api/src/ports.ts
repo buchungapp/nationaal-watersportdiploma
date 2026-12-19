@@ -1,7 +1,7 @@
 /**
  * The three functions the transport needs from the OAuth provider and the
- * connection records. B3 ships them as refusals (no token can be obtained
- * yet); C3 passes real ones to `createTransport` / `getTransport`.
+ * connection records. `admission.ts` has the real ones; `refusingPorts`
+ * stand in while the provider is off.
  */
 
 /**
@@ -28,12 +28,18 @@ export type PrincipalResolution =
       /** The scopes in the token. Unknown scopes are ignored. */
       readonly scopes: ReadonlyArray<string>;
     }
-  | { readonly status: "refused"; readonly reason: TokenRefusal };
+  | { readonly status: "refused"; readonly reason: TokenRefusal }
+  /**
+   * The signing keys could not be read in time, so the token could not be
+   * checked: 503 `service_unavailable`, as for an unreachable database.
+   */
+  | { readonly status: "unavailable" };
 
 /**
- * (a) Verifies the bearer token of a request. It must not read the body and
- * must not call the database: it runs before any rate limit. Throwing counts
- * as an internal error (500).
+ * (a) Verifies the bearer token of a request. It must not read the body, and
+ * it runs before any rate limit, so it must not call the database per
+ * request: the signing keys are cached in the process. Throwing counts as an
+ * internal error (500), or 503 when the database is unreachable.
  */
 export type ResolvePrincipal = (
   request: Request,
@@ -92,8 +98,8 @@ export interface AdmissionPorts {
 }
 
 /**
- * The ports until C3: every token is refused, so no request ever reaches a
- * connection. There is no way to obtain a token yet.
+ * The ports while the OAuth provider is off: every token is refused, so no
+ * request ever reaches a connection. No token can be obtained then.
  */
 export const refusingPorts: AdmissionPorts = {
   resolvePrincipal: async () => ({

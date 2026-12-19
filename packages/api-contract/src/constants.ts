@@ -67,6 +67,33 @@ export const SCOPE_CERTIFICATES_READ = "certificates:read";
  */
 export const SCOPE_CERTIFICATE_HOLDERS_READ = "certificate_holders:read";
 
+/**
+ * An access token is valid for one hour (3600 seconds): Better Auth's
+ * default, and the default at Stripe Apps and Mollie. An app requests a new
+ * one with the client credentials grant when it expires.
+ */
+export const ACCESS_TOKEN_LIFETIME_SECONDS = 3600;
+
+/**
+ * Both rate limits count requests in fixed windows of one minute, so a limit
+ * reads as "requests a minute" and `X-RateLimit-Reset` is at most 60 seconds.
+ */
+export const RATE_LIMIT_WINDOW_SECONDS = 60;
+
+/**
+ * Rate limit per connection: 60 requests a minute. 6,000 certificates a
+ * minute at the largest page; a large school issues about 1,000 a season.
+ */
+export const RATE_LIMIT_PER_CONNECTION = 60;
+
+/**
+ * Rate limit per app: 600 requests a minute, across all its connections. Ten
+ * connections at full rate at once; a nightly sync of 50 schools is about 500
+ * requests. It exists so requests with a wrong connection id cannot reach the
+ * database without a limit.
+ */
+export const RATE_LIMIT_PER_APP = 600;
+
 /** A page without `limit` holds 20 items, so a request without parameters stays small. */
 export const PAGE_LIMIT_DEFAULT = 20;
 

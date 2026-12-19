@@ -37,12 +37,14 @@ const UNREACHABLE_CODES = new Set([
 
 /**
  * PostgreSQL states that mean the database is not there for us right now:
- * class 08 (connection exception), admin or crash shutdown, cannot connect
- * now, too many connections.
+ * class 08 (connection exception), a cancelled statement (a statement
+ * timeout: the database did not answer in time), admin or crash shutdown,
+ * cannot connect now, too many connections.
  * https://www.postgresql.org/docs/current/errcodes-appendix.html
  */
 const isUnavailableState = (code: string) =>
   code.startsWith("08") ||
+  code === "57014" ||
   code === "57P01" ||
   code === "57P02" ||
   code === "57P03" ||

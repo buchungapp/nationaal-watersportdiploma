@@ -1,3 +1,4 @@
+export { admissionPorts, providerPorts } from "./admission.ts";
 export {
   type ApiRuntime,
   apiEnabled,
