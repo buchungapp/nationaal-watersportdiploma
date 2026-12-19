@@ -5,7 +5,14 @@ import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { createLimiter, redisStoreLayer } from "./limiter.ts";
-import { createRedisClient } from "./runtime.ts";
+import type { AdmissionPorts } from "./ports.ts";
+import {
+  API_HOST,
+  buildTransport,
+  createRedisClient,
+  REDIS_CONNECT_TIMEOUT_MS,
+} from "./runtime.ts";
+import { BOTH_SCOPES } from "./test-harness.ts";
 
 /**
  * A stand-in for Redis that speaks just enough of RESP for ioredis and the
@@ -15,13 +22,14 @@ function fakeRedis() {
   const counted: Array<string> = [];
   const sockets = new Set<Socket>();
   let readyAfter = 0;
+  let loading = false;
   let swallow = false;
   let server: Server | undefined;
 
   const reply = (socket: Socket, command: Array<string>) => {
     const name = command[0]?.toUpperCase();
     if (name === "INFO") {
-      const info = "# Server\r\nredis_version:7.2.0\r\nloading:0\r\n";
+      const info = `# Server\r\nredis_version:7.2.0\r\nloading:${loading ? 1 : 0}\r\nloading_eta_seconds:1\r\n`;
       setTimeout(
         () => socket.write(`$${Buffer.byteLength(info)}\r\n${info}\r\n`),
         readyAfter,
@@ -105,6 +113,10 @@ function fakeRedis() {
     delayReady: (ms: number) => {
       readyAfter = ms;
     },
+    /** Answers every ready check: still loading the data set. */
+    stayLoading: () => {
+      loading = true;
+    },
     /** Leaves the next `EVALSHA` unanswered and drops its connection. */
     swallowNext: () => {
       swallow = true;
@@ -176,5 +188,62 @@ test("a command in flight when the connection drops is not sent again", async ()
     assert.equal(redis.counted.length, 2);
   } finally {
     await dispose();
+  }
+});
+
+test("a Redis that never becomes ready holds the transport back for the connect deadline only, then requests are counted in memory", async () => {
+  const redis = fakeRedis();
+  const port = await redis.listen();
+  redis.stayLoading();
+  const connectionId = "4f1b2c3d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  const ports: AdmissionPorts = {
+    resolvePrincipal: async () => ({
+      status: "authenticated",
+      clientId: "client",
+      scopes: BOTH_SCOPES,
+    }),
+    resolveConnection: async () => ({
+      status: "active",
+      connection: {
+        connectionId,
+        appId: "7c8d9e0f-1a2b-4c3d-8e5f-60718293a4b5",
+        location: {
+          id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          handle: "school",
+          name: null,
+        },
+        scopes: BOTH_SCOPES,
+        appScopes: BOTH_SCOPES,
+        connectedAt: "2026-04-01T08:00:00.000000Z",
+      },
+    }),
+    touchConnection: async () => {},
+  };
+  const started = performance.now();
+  const transport = await buildTransport(ports, {
+    redisUrl: `redis://127.0.0.1:${port}`,
+    anyHost: false,
+  });
+  try {
+    const waited = performance.now() - started;
+    assert.ok(waited < REDIS_CONNECT_TIMEOUT_MS + 500, `waited ${waited} ms`);
+    const request = (path: string, headers: Record<string, string> = {}) =>
+      transport.handleRequest(
+        new Request(`https://${API_HOST}${path}`, {
+          headers: { host: API_HOST, ...headers },
+        }),
+        { defer: () => {} },
+      );
+    assert.equal((await request("/v1/openapi.json")).status, 200);
+    const counted = await request("/v1/connection", {
+      authorization: "Bearer token",
+      "nwd-connection": connectionId,
+    });
+    assert.equal(counted.status, 200, await counted.clone().text());
+    assert.ok(counted.headers.get("X-RateLimit-Remaining"));
+    assert.equal(redis.counted.length, 0);
+  } finally {
+    await transport.dispose();
+    await redis.stop();
   }
 });
