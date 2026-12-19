@@ -151,7 +151,7 @@ export const UNSERVED_METADATA_KEYS = [
   "token_endpoint_auth_signing_alg_values_supported",
   // DPoP (RFC 9449). The API takes bearer tokens only, and the token
   // endpoint ignores a proof on the client credentials grant (see the
-  // `bearer-tokens-only` plugin). cspell:ignore dpop
+  // `bearer-tokens-only` plugin).
   "dpop_signing_alg_values_supported",
   // OpenID Connect logout. No OpenID Connect surface exists until "Log in
   // with NWD" (see `DISABLED_PATHS`).
