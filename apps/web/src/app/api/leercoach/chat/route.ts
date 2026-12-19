@@ -17,9 +17,9 @@ import {
   buildQATools,
 } from "~/app/(dashboard)/(account)/profiel/[handle]/leercoach/_lib/tools";
 import { CHAT_MODEL } from "~/lib/ai-models";
+import { getSession } from "~/lib/auth/server";
 import { leercoachEnabled } from "~/lib/flags";
 import { captureAiTurn, flushAiTelemetry } from "~/lib/posthog-ai";
-import { createClient } from "~/lib/supabase/server";
 
 // Chat API for /leercoach — streaming text completions via AI Gateway
 // with tool-call support AND resumable streams over Upstash/ioredis.
@@ -122,10 +122,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = (await getSession())?.user;
   if (!user) {
     return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
   }

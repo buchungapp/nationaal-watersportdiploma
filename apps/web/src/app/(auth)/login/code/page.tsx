@@ -1,16 +1,19 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import Logo from "~/app/_components/brand/logo";
-import { OtpForm } from "../_components/login-form";
+import { safeNextPath } from "~/lib/auth/next-path";
+import { OtpForm, ResendCode } from "../_components/login-form";
 
 export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const searchParams = await props.searchParams;
   const _email = z.string().email().safeParse(searchParams.email);
+  const next = safeNextPath(searchParams.next) ?? undefined;
 
   if (!_email.success) {
-    redirect("/login");
+    redirect(next ? `/login?${new URLSearchParams({ next })}` : "/login");
   }
 
   const email = _email.data;
@@ -29,8 +32,23 @@ export default async function Page(props: {
 
       <div className="mt-8">
         <div>
-          <OtpForm email={email} className="space-y-6" />
+          <OtpForm email={email} next={next} className="space-y-6" />
         </div>
+        <p className="mt-6 text-sm leading-6 text-slate-500">
+          Geen pincode ontvangen? Kijk ook in je spammap. Je kunt de pincode één
+          keer per minuut opnieuw laten versturen.
+        </p>
+        <div className="mt-4">
+          <ResendCode email={email} />
+        </div>
+        <p className="mt-4 text-sm leading-6 text-slate-500">
+          <Link
+            href={next ? `/login?${new URLSearchParams({ next })}` : "/login"}
+            className="font-medium text-blue-600 hover:text-blue-500"
+          >
+            Ander e-mailadres gebruiken
+          </Link>
+        </p>
       </div>
     </div>
   );

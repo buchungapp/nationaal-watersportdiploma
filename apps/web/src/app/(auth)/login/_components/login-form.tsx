@@ -2,19 +2,25 @@
 
 import clsx from "clsx";
 import { OTPInput } from "input-otp";
-import {
-  type InferUseActionHookReturn,
-  useAction,
-} from "next-safe-action/hooks";
-import { type PropsWithChildren, useRef } from "react";
+import { unstable_rethrow, useRouter } from "next/navigation";
+import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { loginAction } from "~/app/_actions/auth/login-action";
-import { verifyAction } from "~/app/_actions/auth/verify-action";
-import { useFormInput } from "~/app/_actions/hooks/useFormInput";
+import { z } from "zod";
+import { completeLoginAction } from "~/app/_actions/auth/complete-login-action";
 import Spinner from "~/app/_components/spinner";
 import { Button } from "~/app/(dashboard)/_components/button";
 import { Field, Label } from "~/app/(dashboard)/_components/fieldset";
 import { Input } from "~/app/(dashboard)/_components/input";
+import { authClient } from "~/lib/auth/client";
+import { recordCodeRequest, secondsUntilNewCode } from "./code-request-time";
+import {
+  loginErrorMessage,
+  REQUEST_FAILED,
+  verifyErrorMessage,
+} from "./login-errors";
+
+// Both forms call Better Auth's HTTP endpoints from the browser, so every code
+// request and sign-in passes its rate limiter.
 
 export function SubmitButton({ children }: PropsWithChildren) {
   const { pending } = useFormStatus();
@@ -25,31 +31,50 @@ export function SubmitButton({ children }: PropsWithChildren) {
   );
 }
 
-function loginErrorMessage(
-  error: InferUseActionHookReturn<typeof loginAction>["result"],
-) {
-  if (error.serverError) {
-    return error.serverError;
-  }
-
-  if (error.validationErrors) {
-    return "Ongeldig e-mailadres";
-  }
-
-  return null;
-}
-
 export function EmailForm({
+  next,
   ...formProps
-}: Exclude<React.ComponentProps<"form">, "action">) {
-  const { execute, result, input } = useAction(loginAction);
+}: { next?: string } & Exclude<React.ComponentProps<"form">, "action">) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const { getInputValue } = useFormInput(input);
+  async function requestCode() {
+    setErrorMessage(null);
 
-  const errorMessage = loginErrorMessage(result);
+    const parsed = z.string().trim().email().safeParse(email);
+    if (!parsed.success) {
+      setErrorMessage("Ongeldig e-mailadres");
+      return;
+    }
+
+    let error: Parameters<typeof loginErrorMessage>[0] | null;
+    try {
+      ({ error } = await authClient.emailOtp.sendVerificationOtp({
+        email: parsed.data,
+        type: "sign-in",
+      }));
+    } catch {
+      // No response at all, for instance no connection.
+      setErrorMessage(REQUEST_FAILED);
+      return;
+    }
+
+    if (error) {
+      setErrorMessage(loginErrorMessage(error));
+      return;
+    }
+    recordCodeRequest(parsed.data);
+
+    const params = new URLSearchParams({ email: parsed.data });
+    if (next) {
+      params.set("next", next);
+    }
+    router.push(`/login/code?${params.toString()}`);
+  }
 
   return (
-    <form action={execute} {...formProps}>
+    <form action={requestCode} {...formProps}>
       <Field>
         <Label>E-mailadres</Label>
         <Input
@@ -57,7 +82,8 @@ export function EmailForm({
           type="email"
           autoComplete="email"
           required
-          defaultValue={getInputValue("email")}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
         />
       </Field>
 
@@ -89,33 +115,74 @@ function OTPInputWithPending({ children }: PropsWithChildren) {
   return pending ? <Spinner className="text-black" /> : children;
 }
 
-function verifyErrorMessage(
-  error: InferUseActionHookReturn<typeof verifyAction>["result"],
-) {
-  if (error.serverError) {
-    return error.serverError;
-  }
-
-  if (error.validationErrors) {
-    return "Ongeldige OTP";
-  }
-
-  return null;
-}
-
 export function OtpForm({
   email,
+  next,
   ...formProps
-}: { email: string } & Exclude<React.ComponentProps<"form">, "action">) {
+}: { email: string; next?: string } & Exclude<
+  React.ComponentProps<"form">,
+  "action"
+>) {
   const submitButtonRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loggedIn, setLoggedIn] = useState(false);
 
-  const { execute, result } = useAction(verifyAction.bind(null, email));
+  async function verifyCode(formData: FormData) {
+    setErrorMessage(null);
 
-  const errorMessage = verifyErrorMessage(result);
+    const otp = formData.get("otp");
+    if (typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
+      setErrorMessage("Ongeldige OTP");
+      return;
+    }
+
+    let error: Parameters<typeof verifyErrorMessage>[0] | null;
+    try {
+      ({ error } = await authClient.signIn.emailOtp({ email, otp }));
+    } catch {
+      // No response at all: whether the code was used is unknown.
+      setErrorMessage(REQUEST_FAILED);
+      return;
+    }
+
+    if (error) {
+      setErrorMessage(verifyErrorMessage(error));
+      return;
+    }
+
+    // The code is used and the session cookie set: from here on the person
+    // is logged in, and retrying the code would only say it is wrong.
+    try {
+      // Redirects on success; only a failure returns.
+      const result = await completeLoginAction({ next });
+      if (result?.serverError || result?.validationErrors) {
+        setLoggedIn(true);
+      }
+    } catch (failure) {
+      // The redirect itself arrives as a thrown error; let Next handle it.
+      unstable_rethrow(failure);
+      setLoggedIn(true);
+    }
+  }
+
+  if (loggedIn) {
+    return (
+      <output className="block space-y-2 text-slate-700 text-sm">
+        <p>Je bent ingelogd, maar doorsturen is niet gelukt.</p>
+        {/* A full page load, so the next page reads the new session. */}
+        <a
+          href={next ?? "/profiel"}
+          className="font-medium text-blue-600 hover:text-blue-500"
+        >
+          Ga verder
+        </a>
+      </output>
+    );
+  }
 
   return (
-    <form ref={formRef} action={execute} {...formProps}>
+    <form ref={formRef} action={verifyCode} {...formProps}>
       <button type="submit" className="hidden" ref={submitButtonRef} />
       <OTPInputWithPending>
         <OTPInput
@@ -192,5 +259,67 @@ export function OtpForm({
         <div className="font-mono text-red-500 text-xs">{errorMessage}</div>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Sends the code again from the code page. Disabled, with a countdown, until
+ * a minute has passed since this tab last had a code mailed: the server sends
+ * at most one a minute per address and answers earlier requests without
+ * sending, so an enabled button inside that minute would do nothing.
+ */
+export function ResendCode({ email }: { email: string }) {
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const update = () => setSecondsLeft(secondsUntilNewCode(email));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [email]);
+
+  async function resend() {
+    setPending(true);
+    setMessage(null);
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "sign-in",
+      });
+      if (error) {
+        setMessage(loginErrorMessage(error));
+        return;
+      }
+      recordCodeRequest(email);
+      setSecondsLeft(secondsUntilNewCode(email));
+      setMessage(
+        "We hebben de pincode opnieuw verstuurd. Gebruik de pincode uit de nieuwste e-mail.",
+      );
+    } catch {
+      setMessage(REQUEST_FAILED);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        outline
+        className="w-full"
+        disabled={pending || secondsLeft > 0}
+        onClick={() => void resend()}
+      >
+        {secondsLeft > 0
+          ? `Opnieuw versturen kan over ${secondsLeft} ${secondsLeft === 1 ? "seconde" : "seconden"}`
+          : "Pincode opnieuw versturen"}
+      </Button>
+      {message ? (
+        <output className="block text-slate-500 text-sm">{message}</output>
+      ) : null}
+    </div>
   );
 }

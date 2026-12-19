@@ -1,13 +1,12 @@
 "use client";
 
-import type { Session } from "@supabase/supabase-js";
 import posthog from "posthog-js";
 import { PostHogProvider, usePostHog } from "posthog-js/react";
 import type { PropsWithChildren } from "react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Provider as BalancerProvider } from "react-wrap-balancer";
 import { BASE_URL } from "~/constants";
-import { createClient } from "~/lib/supabase/client";
+import { authClient } from "~/lib/auth/client";
 import { invariant } from "~/utils/invariant";
 
 if (typeof window !== "undefined") {
@@ -60,39 +59,37 @@ export function CommonProviders({ children }: { children?: React.ReactNode }) {
   );
 }
 
-const SessionContext = createContext<{
-  session: Session | null;
-}>({ session: null });
-
+// Ties PostHog to the logged-in user. The distinct id is the user's uuid, the
+// same id as under the previous login.
+//
+// Keep `authClient.useSession()` here, mounted on every page through
+// CommonProviders: with `session.deferSessionRefresh` it is what renews a
+// session that is due (the browser POSTs to /api/auth/get-session and receives
+// the renewed cookie). Server-side reads never renew it, so without this an
+// active user is logged out 30 days after logging in.
 function SessionProvider({ children }: PropsWithChildren) {
-  const [session, setSession] = useState<Session | null>(null);
+  const { data: session, isPending } = authClient.useSession();
   const posthog = usePostHog();
+  const identifiedUserId = useRef<string | null>(null);
+
+  const userId = session?.user.id ?? null;
+  const email = session?.user.email;
 
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = createClient().auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        setSession(null);
-        posthog.reset();
-      } else if (session) {
-        setSession(session);
-        posthog.identify(session.user.id, {
-          email: session.user.email,
-        });
+    if (isPending) return;
+
+    if (userId) {
+      if (identifiedUserId.current !== userId) {
+        posthog.identify(userId, { email });
+        identifiedUserId.current = userId;
       }
-    });
+    } else if (identifiedUserId.current) {
+      posthog.reset();
+      identifiedUserId.current = null;
+    }
+  }, [isPending, userId, email, posthog]);
 
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [posthog]);
-
-  return (
-    <SessionContext.Provider value={{ session }}>
-      {children}
-    </SessionContext.Provider>
-  );
+  return children;
 }
 
 export function MarketingProviders({

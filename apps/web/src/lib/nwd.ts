@@ -17,13 +17,13 @@ import {
   withTransaction,
 } from "@nawadi/core";
 import slugify from "@sindresorhus/slugify";
-import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import packageInfo from "~/../package.json";
+import { getSession } from "~/lib/auth/server";
 import dayjs from "~/lib/dayjs";
 import {
   assertCanImpersonateTarget,
@@ -195,36 +195,14 @@ async function makeRequest<T>(cb: () => Promise<T>) {
 }
 
 export const getUserOrThrow = cache(async () => {
-  const cookieStore = await cookies();
+  const session = await getSession();
 
-  invariant(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    "Missing NEXT_PUBLIC_SUPABASE_URL",
-  );
-  invariant(
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    "Missing NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  );
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll();
-        },
-      },
-    },
-  );
-
-  const userResponse = await supabase.auth.getUser();
-
-  if (userResponse.error != null) {
+  if (!session) {
     redirect("/login");
   }
 
-  const { user: authUser } = userResponse.data;
+  const authUser = session.user;
+  const cookieStore = await cookies();
 
   return makeRequest(async () => {
     // Check for impersonation
@@ -235,10 +213,11 @@ export const getUserOrThrow = cache(async () => {
     let originalUser = null;
 
     if (isImpersonating) {
-      // Verify the current user is a system admin
-      const currentUserData = await User.fromId(authUser.id);
+      // Only a system admin may impersonate. The role is read from the
+      // session's address (the one proven at login), not from
+      // public.user.email.
       const { isSystemAdmin } = await import("~/lib/authorization");
-      const isAdmin = isSystemAdmin(currentUserData?.email);
+      const isAdmin = isSystemAdmin(authUser.email);
 
       if (!isAdmin) {
         // Remove invalid impersonation cookie
@@ -247,7 +226,10 @@ export const getUserOrThrow = cache(async () => {
       }
 
       // Store original user info for audit/context
-      originalUser = currentUserData;
+      const currentUserData = await User.fromId(authUser.id);
+      originalUser = currentUserData
+        ? { ...currentUserData, email: authUser.email }
+        : null;
       targetUserId = impersonatedUserId;
     }
 
@@ -263,6 +245,12 @@ export const getUserOrThrow = cache(async () => {
 
     return {
       ...userData,
+      // Role checks (`isSystemAdmin`, `canViewFinancialReport`) read this
+      // field. For the person at the keyboard it is the Better Auth session's
+      // address, the one proven with a login code; public.user.email is a
+      // copy that is not trusted for role checks. While impersonating it is
+      // the target's stored address (a target is never a system admin).
+      email: isImpersonating ? userData.email : authUser.email,
       persons: (() => {
         const primaryPerson = persons.items.find((person) => person.isPrimary);
         const nonPrimaryPersons = persons.items.filter(
