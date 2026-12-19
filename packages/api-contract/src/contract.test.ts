@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { after, test } from "node:test";
 
 import { Effect, Layer, Redacted } from "effect";
@@ -216,16 +216,15 @@ test("the contract source imports only effect and its own files", () => {
     .filter((file) => !file.endsWith(".test.ts"))
     .filter((file) => file !== "generate-openapi.ts");
   assert.ok(files.length >= 8, files.join());
+  const checked = new Set(files.map((file) => new URL(file, directory).href));
   for (const file of files) {
     const url = new URL(file, directory);
     for (const specifier of moduleSpecifiers(readFileSync(url, "utf8"), file)) {
       if (specifier === "effect" || specifier.startsWith("effect/")) continue;
-      // A relative import must stay inside this package's source.
-      const target = new URL(specifier, url);
+      // A relative import must name a file checked here: inside this
+      // package's source, and not a test or the script.
       assert.ok(
-        specifier.startsWith(".") &&
-          target.href.startsWith(directory.href) &&
-          existsSync(target),
+        specifier.startsWith(".") && checked.has(new URL(specifier, url).href),
         `${file} imports ${specifier}`,
       );
     }
