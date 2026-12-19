@@ -22,6 +22,10 @@ function readSyncStatement() {
 }
 
 const syncStatement = readSyncStatement();
+const listUnsynced = readFileSync(
+  path.join(projectRoot, "scripts", "list-unsynced-auth-users.sql"),
+  "utf8",
+);
 
 async function withRollback(job: (client: pg.Client) => Promise<void>) {
   const database = createDatabase({ connectionString: pgUri, max: 1 });
@@ -207,4 +211,90 @@ test("sync skips an account whose address Better Auth holds under another id", (
 
     assert.strictEqual(await betterAuthUser(client, late), undefined);
     assert.strictEqual((await betterAuthUser(client, existing))?.email, email);
+  }));
+
+test("after the sync, the check lists every account it could not carry over", () =>
+  withRollback(async (client) => {
+    // Better Auth already holds this address under another id: the account
+    // was created on the old login after the address logged in on the new.
+    const late = randomUUID();
+    const other = randomUUID();
+    await client.query(
+      `INSERT INTO better_auth."user" (id, email, name) VALUES ($1, $2, 'laat')`,
+      [other, `laat.${late}@example.com`],
+    );
+    await seedAuthUser(client, { id: late, email: `Laat.${late}@example.com` });
+    await seedPublicUser(client, {
+      id: late,
+      email: `laat.${late}@example.com`,
+    });
+    // Left out by the sync, yet a public."user" row refers to them.
+    const deleted = randomUUID();
+    await seedAuthUser(client, {
+      id: deleted,
+      email: `weg.${deleted}@example.com`,
+      deleted: true,
+    });
+    await seedPublicUser(client, {
+      id: deleted,
+      email: `weg.${deleted}@example.com`,
+    });
+    const noAddress = randomUUID();
+    await seedAuthUser(client, { id: noAddress, email: null });
+    await seedPublicUser(client, { id: noAddress, email: "" });
+    // Not listed: copied normally, or deleted without anything referring to it.
+    const copied = randomUUID();
+    await seedAuthUser(client, {
+      id: copied,
+      email: `goed.${copied}@example.com`,
+    });
+    const deletedAlone = randomUUID();
+    await seedAuthUser(client, {
+      id: deletedAlone,
+      email: `alleen.${deletedAlone}@example.com`,
+      deleted: true,
+    });
+
+    await client.query(syncStatement);
+    const { rows } = await client.query<{
+      auth_user_id: string;
+      reason: string;
+      better_auth_user_id: string | null;
+      has_public_user: boolean;
+    }>(listUnsynced);
+
+    const ours = new Set<string>([
+      late,
+      deleted,
+      noAddress,
+      copied,
+      deletedAlone,
+    ]);
+    assert.deepStrictEqual(
+      rows
+        .filter((row) => ours.has(row.auth_user_id))
+        .sort((a, b) => a.reason.localeCompare(b.reason)),
+      [
+        {
+          auth_user_id: late,
+          reason: "address_taken",
+          better_auth_user_id: other,
+          has_public_user: true,
+        },
+        {
+          auth_user_id: deleted,
+          reason: "deleted",
+          better_auth_user_id: null,
+          has_public_user: true,
+        },
+        {
+          auth_user_id: noAddress,
+          reason: "no_address",
+          better_auth_user_id: null,
+          has_public_user: true,
+        },
+      ],
+    );
+    // Ids only: no column holds an address.
+    assert.ok(!JSON.stringify(rows).includes("@"));
   }));
