@@ -192,4 +192,10 @@ describe("posthogClientConfig", () => {
     );
     expect(before_send(null)).toBe(null);
   });
+
+  it("keeps session replay events readable for before_send", () => {
+    expect(posthogClientConfig().session_recording).toEqual({
+      compress_events: false,
+    });
+  });
 });
