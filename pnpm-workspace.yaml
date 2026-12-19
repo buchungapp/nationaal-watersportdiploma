@@ -29,5 +29,6 @@ catalog:
   pg: 8.13.1
 
   better-auth: 1.8.0-beta.11
+  "@better-auth/oauth-provider": 1.8.0-beta.11
   effect: 4.2.1
   "@effect/language-service": 0.87.5

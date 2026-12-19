@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/oauth-provider": "catalog:",
+    "@nawadi/api-contract": "workspace:*",
     "@nawadi/emails": "workspace:*",
     "@opentelemetry/api": "1.9.0",
     "@supabase/supabase-js": "2.49.4",
