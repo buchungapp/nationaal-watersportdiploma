@@ -1,8 +1,8 @@
-import { DataInteractive } from "@headlessui/react";
 import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { constants } from "@nawadi/lib";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Link as InteractiveLink } from "~/app/(dashboard)/_components/link";
 import { getUserOrThrow } from "~/lib/nwd";
 import {
   Facebook,
@@ -18,20 +18,18 @@ async function AccountButton() {
   const primaryPerson = user?.persons.find((person) => person.isPrimary);
 
   return (
-    <DataInteractive>
-      <Link
-        href={
-          user
-            ? primaryPerson
-              ? `/profiel/${primaryPerson.handle}`
-              : "/account"
-            : "/login"
-        }
-        className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
-      >
-        {user ? "Account" : "Login"} <ArrowRightIcon className="size-4" />
-      </Link>
-    </DataInteractive>
+    <InteractiveLink
+      href={
+        user
+          ? primaryPerson
+            ? `/profiel/${primaryPerson.handle}`
+            : "/account"
+          : "/login"
+      }
+      className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
+    >
+      {user ? "Account" : "Login"} <ArrowRightIcon className="size-4" />
+    </InteractiveLink>
   );
 }
 
@@ -90,14 +88,12 @@ export default function Trustbar() {
       <div className="flex-1 flex justify-end max-lg:hidden">
         <Suspense
           fallback={
-            <DataInteractive>
-              <Link
-                href="/login"
-                className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
-              >
-                Login <ArrowRightIcon className="size-4" />
-              </Link>
-            </DataInteractive>
+            <InteractiveLink
+              href="/login"
+              className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
+            >
+              Login <ArrowRightIcon className="size-4" />
+            </InteractiveLink>
           }
         >
           <AccountButton />
