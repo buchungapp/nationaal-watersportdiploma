@@ -281,9 +281,17 @@ test("the rate limits in the guides are the contract's", () => {
     where,
   );
   assert.ok(remaining !== undefined && remaining < RATE_LIMIT_PER_CONNECTION);
-  for (const [, seconds] of headers.matchAll(
-    /^(?:X-RateLimit-Reset|Retry-After): (\d+)$/gm,
-  )) {
-    assert.ok(Number(seconds) <= RATE_LIMIT_WINDOW_SECONDS, seconds);
+  // One example of each, between 1 second and one window.
+  for (const header of ["X-RateLimit-Reset", "Retry-After"]) {
+    const [seconds] = numbersIn(
+      headers,
+      new RegExp(`^${header}: (\\d+)$`, "m"),
+      where,
+    );
+    assert.ok(seconds !== undefined && seconds >= 1, `${header} is at least 1`);
+    assert.ok(
+      seconds <= RATE_LIMIT_WINDOW_SECONDS,
+      `${header} is at most the window`,
+    );
   }
 });
