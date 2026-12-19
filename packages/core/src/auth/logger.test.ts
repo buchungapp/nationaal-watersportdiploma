@@ -24,7 +24,7 @@ test("Better Auth's logger never writes a database error's message or values", (
     redactingLogger.log?.("error", failed.message);
     redactingLogger.log?.("error", "Failed to update the client", failed);
     redactingLogger.log?.("warn", failed as unknown as string);
-    redactingLogger.log?.("error", "Invalid redirect URL: https://x.example");
+    redactingLogger.log?.("error", "Missing or null Origin");
   } finally {
     for (const spy of spies) spy.mock.restore();
   }
@@ -39,6 +39,50 @@ test("Better Auth's logger never writes a database error's message or values", (
       { args: [{ error: "DrizzleQueryError", code: "23514" }] },
     ],
     ['[Better Auth] {"error":"DrizzleQueryError","code":"23514"}'],
-    ["[Better Auth] Invalid redirect URL: https://x.example"],
+    ["[Better Auth] Missing or null Origin"],
+  ]);
+});
+
+test("Better Auth's lines that carry request data are logged without it", () => {
+  const address = "zeiler@example.com";
+  const referer = `https://evil.example/login/code?email=${address}`;
+  const lines: unknown[][] = [];
+  const record = (...args: unknown[]) => {
+    lines.push(args);
+  };
+  const spies = [
+    mock.method(console, "error", record),
+    mock.method(console, "warn", record),
+    mock.method(console, "info", record),
+  ];
+  try {
+    redactingLogger.log?.("error", `Invalid origin: ${referer}`);
+    redactingLogger.log?.(
+      "info",
+      `If it's a valid URL, please add ${referer} to trustedOrigins in your auth config\n`,
+      "Current list of trustedOrigins: http://localhost:3000",
+    );
+    redactingLogger.log?.("error", `Invalid callbackURL: /x?email=${address}`);
+    redactingLogger.log?.("debug", "No JWKS key found for kid: abc.def");
+    redactingLogger.log?.("error", `Introspection failed: token of ${address}`);
+    // A line of a shape not listed: addresses and URLs are withheld anyway.
+    redactingLogger.log?.(
+      "warn",
+      `Something new about ${address} at ${referer}`,
+    );
+  } finally {
+    for (const spy of spies) spy.mock.restore();
+  }
+
+  assert.deepStrictEqual(lines, [
+    ["[Better Auth] Invalid origin (value withheld)"],
+    [
+      "[Better Auth] If it's a valid URL, please add it to trustedOrigins (value withheld)",
+      { args: ["string"] },
+    ],
+    ["[Better Auth] Invalid callbackURL (value withheld)"],
+    ["[Better Auth] No JWKS key found for kid (value withheld)"],
+    ["[Better Auth] Introspection failed (message withheld)"],
+    ["[Better Auth] Something new about [withheld] at [withheld]"],
   ]);
 });
