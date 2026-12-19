@@ -440,6 +440,12 @@ WHERE au.id IS NULL AND ba.created_at < '<the moment step 3 went live>';
 database records when the new build went live. Each id it lists is handled as `removed_after_copy` in
 step 5.
 
+The lookup rests on that creation time. A Supabase account without one is
+copied with the moment of the copy instead, so the lookup misses it when the copy
+was made at step 4. Supabase's auth server sets the time when it creates an
+account, so none is expected; confirm before step 3 that
+`SELECT count(*) FROM auth.users WHERE created_at IS NULL` returns 0.
+
 **Cutover**, in a quiet hour:
 
 1. Before the day: sender domain verified at the mail provider (SPF, DKIM); the five
@@ -530,7 +536,9 @@ step 5.
        any more, so its delete succeeds; deleting `better_auth.user` B takes its
        sessions and login accounts with it (`ON DELETE CASCADE`). B no longer
        holds the address, so the sync inserts A. Then run the script and the
-       query for B again: both return no rows. If the query for B does return
+       query for B again: the script no longer lists A (it may still list
+       other accounts, which are handled on their own), and the query for B
+       returns no rows. If the query for B does return
        rows, a request of B that was still running wrote them; note them with
        the two ids and handle them as for a B that is not empty. The person is
        logged out and next logs in as A. If A has no `public."user"` row
@@ -551,8 +559,12 @@ step 5.
      ```
 
      Its sessions and login accounts go with it (`ON DELETE CASCADE`). X's
-     `public."user"` row, if it has one, is then in the same state as for
-     `deleted`, and the script lists it there. A later login with that address
+     `public."user"` row, if it has one, then refers to no login account, as
+     for `deleted`. While X's `auth.users` row still exists, the script lists
+     it as `deleted` or `no_address`; when that row is gone (an id from the
+     lookup under the freeze above), the script cannot see it, and M2's check
+     (below) finds it. Either way nothing more is done at the cutover. A later
+     login with that address
      creates a new, empty account, as a new sign-up after a deletion does on the
      old login.
    - `deleted` and `no_address`: a Supabase account the sync leaves out on
@@ -592,7 +604,8 @@ WHERE ba.id IS NULL;
 
 The foreign key would refuse those rows anyway; the check says which they are.
 Among them are the rows step 5 lists as `deleted` and `no_address`, and the row
-of account A in an `address_taken` case whose B was not empty. Resolving them
+of account A in an `address_taken` case whose B was not empty, when A has a
+`public."user"` row. Resolving them
 comes before M2, as its own reviewed change, and is not specified here. Then M2
 adds
 `user_auth_user_id_fk` pointing at `better_auth.user`. After M2 the old build can
