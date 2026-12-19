@@ -15,8 +15,8 @@ export function posthogClientConfig() {
     api_host: apiHost.toString().replace(/\/$/, ""),
     // Pageviews are captured by the Analytics component.
     capture_pageview: false,
-    // Removes the query string of some pages from every event, session
-    // replay included (see analytics-url.ts).
+    // Applies the address rule of analytics-url.ts to every event, session
+    // replay included.
     before_send: (event) => (event ? scrubAnalyticsEvent(event) : event),
     session_recording: {
       // Replay gzips large DOM snapshots and changes inside the event, before
