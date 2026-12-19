@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import fs, {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { type Certificate, withDatabase, withTransaction } from "@nawadi/core";
@@ -13,6 +21,7 @@ import {
   parseExportOptions,
   queryCertificateExport,
   validateCertificate,
+  writeExportFile,
 } from "./utils/certificate-export.ts";
 
 // The trimming and fallback rules live in core (Certificate.listIssued) and
@@ -209,6 +218,39 @@ test("guards output paths inside the repository, through symlinks, and at existi
   const dangling = path.join(outside, "dangling.json");
   await symlink(path.join(outside, "missing"), dangling);
   await assert.rejects(guardOutputPath(dangling, root), /overwrite/);
+});
+
+test("a temporary file that cannot be removed still leaves a checked export, and says so", async (t) => {
+  const fixture = await mkdtemp(
+    path.join(process.cwd(), ".certificate-export-test-"),
+  );
+  t.after(() => rm(fixture, { recursive: true, force: true }));
+  const root = path.join(fixture, "repo");
+  await mkdir(root);
+  const output = path.join(fixture, "exports", "export.json");
+
+  // Removing the temporary file fails; every other unlink works.
+  const original = fs.unlink;
+  t.mock.method(fs, "unlink", async (file: string) => {
+    if (file.endsWith(".tmp"))
+      throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    return original(file);
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+
+  await assert.rejects(
+    writeExportFile(output, "{}\n", { createDirectory: true, root }),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.startsWith("The export was written to ") &&
+      error.message.includes(".tmp") &&
+      error.message.endsWith("delete it."),
+  );
+  assert.equal(await readFile(output, "utf8"), "{}\n");
 });
 
 // Use a disposable test database explicitly selected for this test.

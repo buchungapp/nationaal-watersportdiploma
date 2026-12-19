@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { schema as s } from "@nawadi/db";
 import { sql } from "drizzle-orm";
+import { ZodError } from "zod";
 import { useQuery, withTestTransaction } from "../../contexts/index.ts";
 import {
   type IssuedCertificateRow,
@@ -450,6 +451,31 @@ test("refuses bounds finer than microseconds and out-of-range limits", () =>
     await assert.rejects(
       listIssued({ locationIds: [] as unknown as [string], limit: 10 }),
     );
+  }));
+
+test("refuses an offset PostgreSQL would refuse, and accepts the largest it takes", () =>
+  withTestTransaction(async () => {
+    const locationIds: [string] = [randomUUID()];
+    for (const issuedAfter of [
+      "2026-04-01T00:00:00+02:99",
+      "2026-04-01T00:00:00+02:60",
+      "2026-04-01T00:00:00+16:00",
+    ])
+      await assert.rejects(
+        listIssued({ locationIds, issuedAfter, limit: 10 }),
+        // The validator's refusal, not the database's.
+        (error: unknown) =>
+          error instanceof Error && error.cause instanceof ZodError,
+        issuedAfter,
+      );
+    for (const issuedAfter of [
+      "2026-04-01T00:00:00+15:59",
+      "2026-04-01T00:00:00-15:59",
+    ])
+      assert.deepEqual(
+        (await listIssued({ locationIds, issuedAfter, limit: 10 })).items,
+        [],
+      );
   }));
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -204,6 +204,65 @@ export async function guardOutputPath(output: string, root = repositoryRoot) {
     );
   }
   return canonical;
+}
+
+/**
+ * Writes the export as a new file at `output`, never over an existing one.
+ * A private temporary file is written first and then linked into place, so
+ * the final path never holds a partial export. A temporary file that cannot
+ * be removed does not skip the check on where the export landed; the error
+ * then says the export was written and names the file to delete.
+ */
+export async function writeExportFile(
+  output: string,
+  content: string,
+  {
+    createDirectory,
+    root = repositoryRoot,
+  }: { createDirectory: boolean; root?: string },
+) {
+  try {
+    if (createDirectory) {
+      await mkdir(path.dirname(output), { recursive: true, mode: 0o700 });
+    }
+
+    const checkedOutput = await guardOutputPath(output, root);
+    const temporary = `${checkedOutput}.${process.pid}.tmp`;
+    let leftover = false;
+    const file = await open(temporary, "wx", 0o600);
+    try {
+      try {
+        await file.writeFile(content, "utf8");
+      } finally {
+        await file.close();
+      }
+      // Fails if the path exists.
+      await link(temporary, checkedOutput);
+    } finally {
+      await unlink(temporary).catch(() => {
+        leftover = true;
+      });
+    }
+    try {
+      await assertWrittenOutsideRepository(checkedOutput, root);
+    } catch (error) {
+      await unlink(checkedOutput);
+      throw error;
+    }
+    if (leftover) {
+      throw new CertificateExportError(
+        `The export was written to ${JSON.stringify(checkedOutput)}, but the temporary file ${JSON.stringify(temporary)} could not be removed; delete it.`,
+      );
+    }
+  } catch (error) {
+    if (error instanceof CertificateExportError) throw error;
+    if (hasErrorCode(error, "EEXIST")) {
+      throw new CertificateExportError(
+        "Refusing to overwrite an existing output file.",
+      );
+    }
+    throw new CertificateExportError("Could not write the export file.");
+  }
 }
 
 const decodeCertificate = Schema.decodeUnknownExit(CertificateWithHolder, {
