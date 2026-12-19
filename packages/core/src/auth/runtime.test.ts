@@ -312,6 +312,32 @@ test("a request the route refuses does not hold the address", () =>
     assert.ok(otp, "the next request sends the code");
   }));
 
+test("with the OAuth provider on, a request its check refuses does not hold the address", () =>
+  withTestTransaction(async () => {
+    const email = `ongetekend.${randomUUID()}@example.com`;
+    process.env.OAUTH_PROVIDER_ENABLED = "1";
+    try {
+      // The provider's before hook refuses a badly signed `oauth_query` by
+      // throwing, before the route and without any after hook.
+      const refused = await mailedCodes(async () => {
+        const response = await post(
+          "/email-otp/send-verification-otp",
+          { email, type: "sign-in", oauth_query: "client_id=x&sig=nep" },
+          { "x-forwarded-for": "203.0.113.31" },
+        );
+        assert.strictEqual(response.status, 400);
+      });
+      assert.deepStrictEqual(refused, [], "no mail for the refused request");
+
+      const [otp] = await requestCode(email);
+      assert.ok(otp, "the next request sends the code");
+      // The cooldown itself still holds with the provider on.
+      assert.deepStrictEqual(await requestCode(email), []);
+    } finally {
+      delete process.env.OAUTH_PROVIDER_ENABLED;
+    }
+  }));
+
 test("a failed mail does not hold up the next request", () =>
   withTestTransaction(async () => {
     const email = `mislukt.${randomUUID()}@example.com`;

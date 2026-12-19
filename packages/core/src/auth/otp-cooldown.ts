@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { schema as s } from "@nawadi/db";
+import type { BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { and, eq, lte } from "drizzle-orm";
 
@@ -86,10 +87,10 @@ export async function releaseOtpCooldown(
 }
 
 /**
- * The claim the `before` hook made for this request, read from the endpoint
- * context Better Auth passes to the mail callback and to the `after` hook. A
- * `before` hook that returns `{ context }` has that object merged into the
- * request's context, which the endpoint and later hooks receive.
+ * The claim the before hook made for this request, read from the endpoint
+ * context Better Auth passes to the mail callback and to the after hook. A
+ * before hook that returns `{ context }` has that object merged into the
+ * request's context, which the endpoint and the after hooks receive.
  */
 export function otpCooldownClaimOf(ctx: unknown): OtpCooldownClaim | undefined {
   return (ctx as { otpCooldownClaim?: OtpCooldownClaim } | undefined)
@@ -97,50 +98,76 @@ export function otpCooldownClaimOf(ctx: unknown): OtpCooldownClaim | undefined {
 }
 
 /**
- * The `hooks.before` and `hooks.after` middleware for the code request.
+ * The plugin that holds the cooldown for the code request. It must be the
+ * last plugin: Better Auth runs `hooks.before` first and then every plugin's
+ * before hooks in the order the plugins are listed (`getHooks` in
+ * better-auth's `api/dispatch`), so as the last plugin its claim is the step
+ * right before the route.
  *
- * `before` claims the cooldown before the route creates a code, for a request
- * the route acts on: `email` is a string and `type` is `"sign-in"`, the only
- * type the mail callback supports. Anything else is left to the route: it
- * refuses a malformed body, and the callback refuses the other types, so no
- * mail goes out for them. Without the claim it answers exactly as the route
- * does on success, `{ success: true }`, without creating a code or sending
- * mail, so the response says nothing about the address and the form's flow is
+ * Its before hook claims the cooldown for a request the route acts on:
+ * `email` is a string and `type` is `"sign-in"`, the only type the mail
+ * callback supports. Anything else is left to the route: it refuses a
+ * malformed body, and the callback refuses the other types, so no mail goes
+ * out for them. Without the claim it answers exactly as the route does on
+ * success, `{ success: true }`, without creating a code or sending mail, so
+ * the response says nothing about the address and the form's flow is
  * unchanged. So of two simultaneous requests exactly one enters the route,
  * and the code it creates is the one it mails. Not creating a code matters: a
  * code nobody received could still be guessed at.
  *
- * The claim is handed to the request: the mail callback gives it back when
- * the mail fails, and `after` gives it back when the route refused the
- * request (an origin check, an address format it does not accept), so a
- * request that sends no mail does not hold the address for a minute.
+ * Which refusals give the address back:
+ * - Better Auth's router (rate limit, origin check) and every other before
+ *   hook (the OAuth provider's check of a signed `oauth_query`, for one) run
+ *   before the claim, so a request they refuse never takes it.
+ * - The route refusing the request (its body check, its form check, an
+ *   address format it does not accept) is an APIError, after which Better
+ *   Auth runs the after hooks: this plugin's gives the claim back.
+ * - A failed mail: the mail callback in `runtime.ts` gives the claim back.
  *
- * A thrown error that is not an APIError (the database failing between the
- * claim and the mail) skips Better Auth's `after` hooks, so the claim stays:
- * the person sees the form's error, and a new request inside that minute
- * answers success without a mail. After the minute a request sends again.
+ * Not covered: a thrown error that is not an APIError (the database failing
+ * between the claim and the mail) skips Better Auth's after hooks, so the
+ * claim stays. The person sees the form's error, and a new request inside
+ * that minute answers success without a mail. After the minute a request
+ * sends again.
  */
-export function createOtpCooldownHooks(args: { query: Query }) {
+export function otpCooldown(args: { query: Query }) {
+  const isCodeRequest = (ctx: { path?: string }) => ctx.path === SEND_OTP_PATH;
   return {
-    before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== SEND_OTP_PATH) return;
+    id: "otp-cooldown",
+    hooks: {
+      before: [
+        {
+          matcher: isCodeRequest,
+          handler: createAuthMiddleware(async (ctx) => {
+            const body = ctx.body as
+              | { email?: unknown; type?: unknown }
+              | undefined;
+            if (typeof body?.email !== "string" || body.type !== "sign-in") {
+              return;
+            }
 
-      const body = ctx.body as { email?: unknown; type?: unknown } | undefined;
-      if (typeof body?.email !== "string" || body.type !== "sign-in") return;
-
-      const otpCooldownClaim = await claimOtpCooldown(args.query, body.email);
-      if (!otpCooldownClaim) {
-        return ctx.json({ success: true });
-      }
-      return { context: { otpCooldownClaim } };
-    }),
-    after: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== SEND_OTP_PATH) return;
-
-      const claim = otpCooldownClaimOf(ctx);
-      if (claim && isAPIError(ctx.context.returned)) {
-        await releaseOtpCooldown(args.query, claim);
-      }
-    }),
-  };
+            const otpCooldownClaim = await claimOtpCooldown(
+              args.query,
+              body.email,
+            );
+            if (!otpCooldownClaim) {
+              return ctx.json({ success: true });
+            }
+            return { context: { otpCooldownClaim } };
+          }),
+        },
+      ],
+      after: [
+        {
+          matcher: isCodeRequest,
+          handler: createAuthMiddleware(async (ctx) => {
+            const claim = otpCooldownClaimOf(ctx);
+            if (claim && isAPIError(ctx.context.returned)) {
+              await releaseOtpCooldown(args.query, claim);
+            }
+          }),
+        },
+      ],
+    },
+  } satisfies BetterAuthPlugin;
 }
