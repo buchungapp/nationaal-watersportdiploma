@@ -71,7 +71,7 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
       const options = createBetterAuthOptions();
       assert.deepStrictEqual(
         options.plugins.map((plugin) => plugin.id),
-        ["email-otp", "jwt", "oauth-provider"],
+        ["email-otp", "jwt", "oauth-provider", "bearer-tokens-only"],
       );
       assert.ok("disabledPaths" in options);
       assert.ok(options.disabledPaths?.includes("/oauth2/register"));
@@ -93,6 +93,33 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
       );
       const register = await request("POST", "/oauth2/register");
       assert.strictEqual(register.status, 404);
+    } finally {
+      delete process.env.OAUTH_PROVIDER_ENABLED;
+    }
+  }));
+
+test("OAUTH_PROVIDER_ENABLED takes the values API_V1_ENABLED takes: 1 or true", () =>
+  withTestTransaction(async () => {
+    const cases = [
+      ["1", true],
+      ["true", true],
+      ["", false],
+      ["0", false],
+      ["false", false],
+      ["yes", false],
+      ["TRUE", false],
+    ] as const;
+    try {
+      for (const [value, enabled] of cases) {
+        process.env.OAUTH_PROVIDER_ENABLED = value;
+        assert.strictEqual(
+          createBetterAuthOptions().plugins.some(
+            (plugin) => plugin.id === "oauth-provider",
+          ),
+          enabled,
+          value,
+        );
+      }
     } finally {
       delete process.env.OAUTH_PROVIDER_ENABLED;
     }

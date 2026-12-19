@@ -11,18 +11,11 @@
 // afterwards.
 
 import assert from "node:assert";
-import {
-  createHash,
-  createPublicKey,
-  randomBytes,
-  randomUUID,
-  verify,
-} from "node:crypto";
+import { createPublicKey, randomBytes, randomUUID, verify } from "node:crypto";
 import { after, before, test } from "node:test";
 import { AUDIENCE } from "@nawadi/api-contract";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
-import { makeSignature } from "better-auth/crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   GRANT_CLAIM,
@@ -37,27 +30,39 @@ import {
   Connection,
   denyConnectRequest,
 } from "./index.ts";
+import {
+  authorizeQuery,
+  basic,
+  browser,
+  callAuth,
+  clientCredentials,
+  configureTestProvider,
+  connect as connectAs,
+  createTestUser,
+  exchangeCode as exchangeCodeAs,
+  pkce,
+  redirectLocation,
+  STAFF_EMAIL,
+  startConnect as startConnectAs,
+  TEST_BASE_URL,
+  TEST_ISSUER,
+  TEST_REDIRECT_URI,
+  type TestApp,
+  type TestUser,
+} from "./testing.ts";
 
 // Test-only values, read when an auth instance is created. The secret is new
 // on every run.
-process.env.BETTER_AUTH_URL = "http://localhost:3000";
-process.env.BETTER_AUTH_SECRET = randomBytes(32).toString("base64url");
-process.env.OAUTH_PROVIDER_ENABLED = "1";
-delete process.env.RESEND_API_KEY;
+configureTestProvider();
 
 const pgUri =
   process.env.PGURI ??
   "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
-const BASE = "http://localhost:3000";
-const ISSUER = `${BASE}/api/auth`;
-const REDIRECT_URI = "https://partner.example/callback";
+const BASE = TEST_BASE_URL;
+const ISSUER = TEST_ISSUER;
+const REDIRECT_URI = TEST_REDIRECT_URI;
 const ALL_SCOPES = [...OAUTH_SCOPES];
-/** In apps/web's system admin list; the session is made directly. */
-const STAFF_EMAIL = "info@nationaalwatersportdiploma.nl";
-
-type TestUser = { id: string; email: string; name: string; headers: Headers };
-type TestApp = { id: string; clientId: string; secret: string };
 
 const run = `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
 const created = {
@@ -84,70 +89,19 @@ const state = {} as {
 };
 
 // ---------------------------------------------------------------------------
-// Helpers
+// Helpers (the shared ones are in ./testing.ts)
 
 function withDb<T>(job: () => Promise<T>) {
   return withDatabase(pgUri, job);
 }
 
-async function call(
-  path: string,
-  init: {
-    method?: string;
-    headers?: Headers | Record<string, string>;
-    query?: Record<string, string>;
-    form?: Record<string, string>;
-    json?: unknown;
-  } = {},
-) {
-  const url = new URL(`/api/auth${path}`, BASE);
-  for (const [key, value] of Object.entries(init.query ?? {})) {
-    url.searchParams.set(key, value);
-  }
-  const headers = new Headers(init.headers);
-  // Each request from its own address: the rate limiter (stored in the
-  // database, so it outlives a run) is not under test here.
-  headers.set("x-forwarded-for", randomIp());
-  let body: string | undefined;
-  if (init.form) {
-    headers.set("content-type", "application/x-www-form-urlencoded");
-    body = new URLSearchParams(init.form).toString();
-  } else if (init.json !== undefined) {
-    headers.set("content-type", "application/json");
-    body = JSON.stringify(init.json);
-  }
-  return getBetterAuth().handler(
-    new Request(url, {
-      method: init.method ?? (body ? "POST" : "GET"),
-      headers,
-      body,
-      redirect: "manual",
-    }),
-  );
-}
-
-function randomIp() {
-  const [a, b, c] = randomBytes(3);
-  return `10.${a}.${b}.${c}`;
-}
+const call = callAuth;
+const location = redirectLocation;
 
 async function createUser(name: string, email: string): Promise<TestUser> {
-  const context = await getBetterAuth().$context;
-  const user = await context.internalAdapter.createUser(
-    { email, name, emailVerified: true },
-    { method: "admin" },
-  );
+  const user = await createTestUser(name, email);
   created.emails.push(email);
-  return { id: user.id, email, name, headers: await sessionHeaders(user.id) };
-}
-
-async function sessionHeaders(userId: string) {
-  const context = await getBetterAuth().$context;
-  const session = await context.internalAdapter.createSession(userId);
-  const signature = await makeSignature(session.token, context.secret);
-  return new Headers({
-    cookie: `${context.authCookies.sessionToken.name}=${session.token}.${signature}`,
-  });
+  return user;
 }
 
 async function createLocation(name: string) {
@@ -160,92 +114,20 @@ async function createLocation(name: string) {
   return row.id;
 }
 
-function browser(headers?: Headers) {
-  const result = new Headers(headers);
-  result.set("accept", "text/html");
-  result.set("sec-fetch-mode", "navigate");
-  return result;
-}
-
-function pkce() {
-  const verifier = randomBytes(32).toString("base64url");
-  const challenge = createHash("sha256").update(verifier).digest("base64url");
-  return { verifier, challenge };
-}
-
-function authorizeQuery(
-  app: TestApp,
-  challenge: string,
-  overrides: Record<string, string | undefined> = {},
-) {
-  const query: Record<string, string> = {
-    response_type: "code",
-    client_id: app.clientId,
-    redirect_uri: REDIRECT_URI,
-    scope: ALL_SCOPES.join(" "),
-    state: randomBytes(8).toString("hex"),
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    resource: AUDIENCE,
-  };
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value === undefined) delete query[key];
-    else query[key] = value;
-  }
-  return query;
-}
-
-function location(response: Response) {
-  const header = response.headers.get("location");
-  assert.ok(header, `no location header (status ${response.status})`);
-  return new URL(header, BASE);
-}
-
-/** Starts a connect flow as `user` and returns the signed query. */
-async function startConnect(
+function startConnect(
   user: TestUser,
   app = fixtures.app,
   scope = ALL_SCOPES.join(" "),
 ) {
-  const { verifier, challenge } = pkce();
-  const query = authorizeQuery(app, challenge, { scope });
-  const response = await call("/oauth2/authorize", {
-    headers: browser(user.headers),
-    query,
-  });
-  assert.strictEqual(response.status, 302);
-  const next = location(response);
-  assert.strictEqual(next.origin, BASE);
-  assert.strictEqual(next.pathname, "/koppelen");
-  assert.ok(next.searchParams.get("sig"));
-  return { oauthQuery: next.search.slice(1), verifier, state: query.state };
+  return startConnectAs(user, app, scope);
 }
 
-/** A whole connect flow: authorize, then our approve action. */
-async function connect(
+function connect(
   user: TestUser,
   locationId: string,
   scope = ALL_SCOPES.join(" "),
 ) {
-  const started = await startConnect(user, fixtures.app, scope);
-  const result = await approveConnectRequest({
-    headers: user.headers,
-    oauthQuery: started.oauthQuery,
-    locationId,
-    displayName: user.name,
-  });
-  const url = new URL(result.url);
-  assert.strictEqual(`${url.origin}${url.pathname}`, REDIRECT_URI);
-  assert.strictEqual(url.searchParams.get("state"), started.state);
-  const code = url.searchParams.get("code");
-  assert.ok(code);
-  return { ...result, code, verifier: started.verifier };
-}
-
-function basic(app: TestApp, secret = app.secret) {
-  return {
-    authorization: `Basic ${Buffer.from(`${app.clientId}:${secret}`).toString("base64")}`,
-  };
+  return connectAs(user, fixtures.app, locationId, scope);
 }
 
 function exchangeCode(
@@ -253,28 +135,7 @@ function exchangeCode(
   verifier: string,
   overrides: Record<string, string> = {},
 ) {
-  return call("/oauth2/token", {
-    headers: basic(fixtures.app),
-    form: {
-      grant_type: "authorization_code",
-      code,
-      code_verifier: verifier,
-      redirect_uri: REDIRECT_URI,
-      resource: AUDIENCE,
-      ...overrides,
-    },
-  });
-}
-
-function clientCredentials(
-  app: TestApp,
-  form: Record<string, string> = { resource: AUDIENCE },
-  secret = app.secret,
-) {
-  return call("/oauth2/token", {
-    headers: basic(app, secret),
-    form: { grant_type: "client_credentials", ...form },
-  });
+  return exchangeCodeAs(fixtures.app, code, verifier, overrides);
 }
 
 /** Verifies a JWT against the published key set and returns its parts. */
@@ -1164,6 +1025,54 @@ test("10. after rotateSecret the old secret is refused; after suspend no token i
 
     await App.resume({ headers: fixtures.staff.headers, id: fixtures.app.id });
     assert.strictEqual((await clientCredentials(fixtures.app)).status, 200);
+  }));
+
+test("App.update changes only the fields it is given", () =>
+  withDb(async () => {
+    const client = async () =>
+      (
+        await useQuery()
+          .select({
+            name: s.betterAuthOauthClient.name,
+            contacts: s.betterAuthOauthClient.contacts,
+            redirectUris: s.betterAuthOauthClient.redirectUris,
+            scopes: s.betterAuthOauthClient.scopes,
+            clientCredentialsScopes:
+              s.betterAuthOauthClient.clientCredentialsScopes,
+          })
+          .from(s.betterAuthOauthClient)
+          .where(
+            eq(s.betterAuthOauthClient.clientId, fixtures.narrowApp.clientId),
+          )
+      )[0];
+    const before = await client();
+    assert.ok(before);
+
+    // Only the ceiling: the name, contacts and redirect addresses stay.
+    const updated = await App.update({
+      headers: fixtures.staff.headers,
+      id: fixtures.narrowApp.id,
+      maxScopes: ALL_SCOPES,
+    });
+    assert.deepEqual(updated.maxScopes, ALL_SCOPES);
+    assert.deepEqual(await client(), {
+      ...before,
+      scopes: ALL_SCOPES,
+      clientCredentialsScopes: ALL_SCOPES,
+    });
+
+    // Only the name: the ceiling stays.
+    await App.update({
+      headers: fixtures.staff.headers,
+      id: fixtures.narrowApp.id,
+      name: "Smal Pakket 2",
+    });
+    assert.deepEqual(await client(), {
+      ...before,
+      name: "Smal Pakket 2",
+      scopes: ALL_SCOPES,
+      clientCredentialsScopes: ALL_SCOPES,
+    });
   }));
 
 test("the provider publishes OAuth metadata and no OpenID Connect surface", () =>

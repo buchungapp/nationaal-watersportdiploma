@@ -7,6 +7,10 @@
     ".": {
       "types": "./src/main.ts",
       "default": "./src/main.ts"
+    },
+    "./api-testing": {
+      "types": "./src/models/api/testing.ts",
+      "default": "./src/models/api/testing.ts"
     }
   },
   "scripts": {

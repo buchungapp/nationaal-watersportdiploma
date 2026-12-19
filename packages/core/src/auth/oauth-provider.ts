@@ -1,7 +1,7 @@
 // The OAuth 2 provider behind the public API
 // (docs/designs/public-api-and-oauth-provider.md, C1). Off unless
-// OAUTH_PROVIDER_ENABLED=1; with the switch off, `runtime.ts` builds exactly
-// the login-only instance.
+// OAUTH_PROVIDER_ENABLED is 1 or true; with the switch off, `runtime.ts`
+// builds exactly the login-only instance.
 //
 // Every option below was checked against @better-auth/oauth-provider
 // 1.8.0-beta.11. The flow test (models/api/flow.test.ts) is the guard on
@@ -10,6 +10,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import {
+  ACCESS_TOKEN_LIFETIME_SECONDS,
   AUDIENCE,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
@@ -21,8 +22,12 @@ import { jwt } from "better-auth/plugins/jwt";
 
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
-export function isOAuthProviderEnabled() {
-  return process.env.OAUTH_PROVIDER_ENABLED === "1";
+/** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
+export function isOAuthProviderEnabled(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+) {
+  const value = environment.OAUTH_PROVIDER_ENABLED;
+  return value === "1" || value === "true";
 }
 
 /**
@@ -57,8 +62,12 @@ export function isOAuthScope(value: string): value is OAuthScope {
 export const GRANT_CLAIM = `${AUDIENCE}/grant`;
 export const GRANT_CLAIM_CLIENT_CREDENTIALS = "client_credentials";
 
-/** One hour: Better Auth's default, and the default at Stripe Apps and Mollie. */
-const ACCESS_TOKEN_EXPIRES_IN_SECONDS = 3600;
+/**
+ * Access tokens are signed with EdDSA over Ed25519: the jwt() plugin's
+ * default, stated here so the API's verifier pins the same value.
+ */
+export const ACCESS_TOKEN_ALGORITHM = "EdDSA";
+const ACCESS_TOKEN_CURVE = "Ed25519";
 
 /**
  * Every client is owned by NWD, not by the staff member who created it.
@@ -192,7 +201,12 @@ function createOAuthProviderPlugins() {
   return [
     // EdDSA (Ed25519), the plugin's default. No `set-auth-jwt` header on
     // session reads: nothing uses session JWTs.
-    jwt({ disableSettingJwtHeader: true }),
+    jwt({
+      disableSettingJwtHeader: true,
+      jwks: {
+        keyPairConfig: { alg: ACCESS_TOKEN_ALGORITHM, crv: ACCESS_TOKEN_CURVE },
+      },
+    }),
     oauthProvider({
       scopes: [...OAUTH_SCOPES],
       grantTypes: ["authorization_code", "client_credentials"],
@@ -238,8 +252,8 @@ function createOAuthProviderPlugins() {
           allowedScopes: [...OAUTH_SCOPES],
         },
       ],
-      accessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
-      m2mAccessTokenExpiresIn: ACCESS_TOKEN_EXPIRES_IN_SECONDS,
+      accessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
+      m2mAccessTokenExpiresIn: ACCESS_TOKEN_LIFETIME_SECONDS,
       // Exact https redirect addresses; http://localhost outside production
       // only, for a partner's development setup.
       allowInsecureRedirectUri: (url) =>
@@ -266,6 +280,30 @@ function createOAuthProviderPlugins() {
           ? { [GRANT_CLAIM]: GRANT_CLAIM_CLIENT_CREDENTIALS }
           : {},
     }),
+    // The token endpoint ignores a DPoP proof on the client credentials
+    // grant, so the token is a bearer token, with `token_type` `Bearer`
+    // (RFC 9449 §5): the API takes bearer tokens only. The provider plugin
+    // binds a token to the proof's key whenever a proof is sent and has no
+    // setting to stop that; the API would then refuse the token. The
+    // authorization code grant keeps the plugin's handling: a code bound with
+    // `dpop_jkt` needs its proof, and its token is not one the API takes.
+    // cspell:ignore dpop
+    {
+      id: "bearer-tokens-only",
+      async onRequest(request: Request) {
+        if (
+          request.method !== "POST" ||
+          !request.headers.has("dpop") ||
+          !new URL(request.url).pathname.endsWith("/oauth2/token")
+        )
+          return;
+        const form = new URLSearchParams(await request.clone().text());
+        if (form.get("grant_type") !== "client_credentials") return;
+        const headers = new Headers(request.headers);
+        headers.delete("dpop");
+        return { request: new Request(request, { headers }) };
+      },
+    },
   ];
 }
 

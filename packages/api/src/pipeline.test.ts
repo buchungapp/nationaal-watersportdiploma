@@ -348,6 +348,46 @@ test("503 service_unavailable: the database is unreachable", async () => {
     503,
     "service_unavailable",
   );
+  // Reading the signing keys when none are cached.
+  const inToken = await createHarness({
+    ports: {
+      resolvePrincipal: async () => {
+        throw unreachable();
+      },
+    },
+  });
+  await expectError(
+    await inToken.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
+  // The keys could not be read in time.
+  const keysUnavailable = await createHarness({
+    ports: { resolvePrincipal: async () => ({ status: "unavailable" }) },
+  });
+  await expectError(
+    await keysUnavailable.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
+  // A statement timeout while reading them: the database did not answer.
+  const timedOut = await createHarness({
+    ports: {
+      resolvePrincipal: async () => {
+        throw new Error("Failed query", {
+          cause: Object.assign(
+            new Error("canceling statement due to statement timeout"),
+            { code: "57014" },
+          ),
+        });
+      },
+    },
+  });
+  await expectError(
+    await timedOut.request(CERTIFICATES),
+    503,
+    "service_unavailable",
+  );
 });
 
 test("every error code of the contract is produced by some request above", () => {

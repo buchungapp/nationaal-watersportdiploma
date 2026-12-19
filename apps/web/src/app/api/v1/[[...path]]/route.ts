@@ -13,9 +13,10 @@ const handler = createApiMount({
   enabled: () => apiEnabled(process.env),
   load: async () => {
     const api = await import("@nawadi/api");
-    // C3 replaces the refusing ports with the real token and connection checks.
+    // The real token and connection checks while the OAuth provider is on
+    // (OAUTH_PROVIDER_ENABLED=1); with it off every token is refused.
     return api.createApiRuntime({
-      ports: api.refusingPorts,
+      ports: api.admissionPorts(process.env),
       environment: process.env,
     });
   },

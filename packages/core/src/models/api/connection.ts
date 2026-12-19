@@ -174,7 +174,9 @@ export const listForLocation = wrapQuery(
  * `NWD-Connection` header, if it belongs to the app with this OAuth client
  * id. Returns the facts the API decides on, and `live`: the connection is not
  * revoked, the app is neither suspended nor deleted, and the location still
- * exists. Returns null for an unknown id or another app's connection.
+ * exists. Returns null for an unknown id or another app's connection. The
+ * location's handle and name and `connectedAt` are what `GET /v1/connection`
+ * shows.
  */
 export const resolve = wrapQuery(
   "api.connection.resolve",
@@ -189,7 +191,14 @@ export const resolve = wrapQuery(
           id: s.apiConnection.id,
           locationId: s.apiConnection.locationId,
           scopes: s.apiConnection.scopes,
+          // UTC with six fractional digits, the API's timestamp format.
+          connectedAt: sql<string>`to_char(${s.apiConnection.connectedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
           revokedAt: s.apiConnection.revokedAt,
+          location: {
+            id: s.location.id,
+            handle: s.location.handle,
+            name: s.location.name,
+          },
           app: {
             id: s.apiApp.id,
             name: s.apiApp.name,
