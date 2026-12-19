@@ -28,7 +28,7 @@ function loggedFailures(calls: { arguments: unknown[] }[]) {
   return calls.map((call) => String(call.arguments[0]));
 }
 
-test("a provider error is logged once, with its code, without code or address", async (t) => {
+test("a provider error is logged once, with its code and status, without its message", async (t) => {
   const restore = withEnv({
     RESEND_API_KEY: "re_test_key",
     AUTH_EMAIL_FROM: "NWD <inloggen@example.com>",
@@ -40,7 +40,8 @@ test("a provider error is logged once, with its code, without code or address", 
       {
         statusCode: 422,
         name: "validation_error",
-        message: `Invalid \`to\` field: ${args.email}, code ${args.otp}`,
+        // Quotes what it was sent in a form a search-and-replace misses.
+        message: `Invalid \`to\` field: ${args.email.toUpperCase()}, code ${args.otp.split("").join(" ")}`,
       },
       { status: 422 },
     ),
@@ -59,13 +60,11 @@ test("a provider error is logged once, with its code, without code or address", 
     level: "error",
     event: AUTH_OTP_EMAIL_FAILED_EVENT,
     code: "validation_error",
-    message: "Invalid `to` field: [address], code [code]",
+    status: 422,
   });
-  assert.ok(!lines[0]?.includes(args.email));
-  assert.ok(!lines[0]?.includes(args.otp));
 });
 
-test("a missing mail key in production is logged the same way", async (t) => {
+test("a missing mail key in production is logged with its message", async (t) => {
   const restore = withEnv({
     RESEND_API_KEY: undefined,
     NODE_ENV: "production",
@@ -84,4 +83,28 @@ test("a missing mail key in production is logged the same way", async (t) => {
     code: "configuration",
     message: "RESEND_API_KEY is not configured",
   });
+});
+
+test("a network failure is logged by class only", async (t) => {
+  const restore = withEnv({
+    RESEND_API_KEY: "re_test_key",
+    AUTH_EMAIL_FROM: "NWD <inloggen@example.com>",
+  });
+  t.after(restore);
+  const fetchMock = mock.method(globalThis, "fetch", async () => {
+    throw new TypeError(`fetch failed for ${args.email}`);
+  });
+  t.after(() => fetchMock.mock.restore());
+  const error = mock.method(console, "error", () => {});
+  t.after(() => error.mock.restore());
+
+  assert.strictEqual(await sendAuthOtpEmail(args), false);
+
+  const lines = loggedFailures(error.mock.calls);
+  assert.strictEqual(lines.length, 1);
+  assert.ok(!lines[0]?.includes(args.email), lines[0]);
+  assert.strictEqual(
+    JSON.parse(lines[0] ?? "").event,
+    AUTH_OTP_EMAIL_FAILED_EVENT,
+  );
 });
