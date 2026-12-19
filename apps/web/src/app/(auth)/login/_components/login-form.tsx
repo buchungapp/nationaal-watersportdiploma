@@ -3,7 +3,7 @@
 import clsx from "clsx";
 import { OTPInput } from "input-otp";
 import { useRouter } from "next/navigation";
-import { type PropsWithChildren, useRef, useState } from "react";
+import { type PropsWithChildren, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { z } from "zod";
 import { completeLoginAction } from "~/app/_actions/auth/complete-login-action";
@@ -12,6 +12,7 @@ import { Button } from "~/app/(dashboard)/_components/button";
 import { Field, Label } from "~/app/(dashboard)/_components/fieldset";
 import { Input } from "~/app/(dashboard)/_components/input";
 import { authClient } from "~/lib/auth/client";
+import { recordCodeRequest, secondsUntilNewCode } from "./code-request-time";
 import {
   loginErrorMessage,
   SOMETHING_WENT_WRONG,
@@ -56,6 +57,7 @@ export function EmailForm({
       setErrorMessage(loginErrorMessage(error));
       return;
     }
+    recordCodeRequest(parsed.data);
 
     const params = new URLSearchParams({ email: parsed.data });
     if (next) {
@@ -219,5 +221,67 @@ export function OtpForm({
         <div className="font-mono text-red-500 text-xs">{errorMessage}</div>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Sends the code again from the code page. Disabled, with a countdown, until
+ * a minute has passed since this tab last had a code mailed: the server sends
+ * at most one a minute per address and answers earlier requests without
+ * sending, so an enabled button inside that minute would do nothing.
+ */
+export function ResendCode({ email }: { email: string }) {
+  const [secondsLeft, setSecondsLeft] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const update = () => setSecondsLeft(secondsUntilNewCode(email));
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [email]);
+
+  async function resend() {
+    setPending(true);
+    setMessage(null);
+    try {
+      const { error } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "sign-in",
+      });
+      if (error) {
+        setMessage(loginErrorMessage(error));
+        return;
+      }
+      recordCodeRequest(email);
+      setSecondsLeft(secondsUntilNewCode(email));
+      setMessage(
+        "We hebben de pincode opnieuw verstuurd. Gebruik de pincode uit de nieuwste e-mail.",
+      );
+    } catch {
+      setMessage(SOMETHING_WENT_WRONG);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        outline
+        className="w-full"
+        disabled={pending || secondsLeft > 0}
+        onClick={() => void resend()}
+      >
+        {secondsLeft > 0
+          ? `Opnieuw versturen kan over ${secondsLeft} ${secondsLeft === 1 ? "seconde" : "seconden"}`
+          : "Pincode opnieuw versturen"}
+      </Button>
+      {message ? (
+        <output className="block text-slate-500 text-sm">{message}</output>
+      ) : null}
+    </div>
   );
 }

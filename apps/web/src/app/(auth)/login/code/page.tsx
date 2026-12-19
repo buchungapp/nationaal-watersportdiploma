@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import Logo from "~/app/_components/brand/logo";
 import { safeNextPath } from "~/lib/auth/next-path";
-import { OtpForm } from "../_components/login-form";
+import { OtpForm, ResendCode } from "../_components/login-form";
 
 export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -35,13 +35,18 @@ export default async function Page(props: {
           <OtpForm email={email} next={next} className="space-y-6" />
         </div>
         <p className="mt-6 text-sm leading-6 text-slate-500">
-          Geen pincode ontvangen? Kijk ook in je spammap. Na een minuut kun je
-          de pincode opnieuw laten versturen.{" "}
+          Geen pincode ontvangen? Kijk ook in je spammap. Je kunt de pincode één
+          keer per minuut opnieuw laten versturen.
+        </p>
+        <div className="mt-4">
+          <ResendCode email={email} />
+        </div>
+        <p className="mt-4 text-sm leading-6 text-slate-500">
           <Link
             href={next ? `/login?${new URLSearchParams({ next })}` : "/login"}
             className="font-medium text-blue-600 hover:text-blue-500"
           >
-            Opnieuw versturen
+            Ander e-mailadres gebruiken
           </Link>
         </p>
       </div>
