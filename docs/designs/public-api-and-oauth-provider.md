@@ -315,7 +315,9 @@ Depends on: nothing. **Changes no behaviour.** Safe to merge and deploy on its o
 **Emails** (`packages/emails`)
 
 - `renderOtpCodeEmail({ otp, expiresInMinutes })` returns `{ subject, html, text }`.
-  Dutch text. Subject: "Je NWD-inlogcode: 123456".
+  Dutch text. Subject: "Je NWD-pincode: 123456"; "pincode" is the word the login
+  screens use. The mail has no links and one image, the logo, which the web app
+  serves from `/email/logo.png`.
 - Exports source, like the other packages since #478.
 
 **Tooling**
