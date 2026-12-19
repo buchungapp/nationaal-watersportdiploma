@@ -541,7 +541,10 @@ account, so none is expected; confirm before step 3 that
 
      This query lists every place where B appears other than its
      `public."user"` row, its sessions and its login accounts. B is empty when it
-     returns no rows:
+     returns no rows. Its `api_connection` and `oauth_` lines read tables that
+     C1's migrations create. If those are not applied (A2 went live before C1),
+     the query fails on them: leave those five lines out, since B cannot appear in
+     a table that does not exist:
 
      ```sql
      SELECT place, n FROM (
@@ -621,24 +624,49 @@ account, so none is expected; confirm before step 3 that
      resolving them is part of preparing M2 (below).
 6. Watch login success and mail delivery for a day.
 
-**Rollback**, possible until the contracting migration:
+**Rollback**, possible until the contracting migration. Prepare Supabase Auth
+first and bring the old build back after that. The old login creates an account
+for any address it does not know, so someone it does not know yet who logs in on
+the old build gets a second, empty account.
 
-1. Redeploy the previous build. The new build neither uses nor clears the
+1. Accounts created since the cutover exist only in `better_auth.user` and
+   `public.user`. List them:
+
+   ```sql
+   SELECT ba.id, ba.email FROM better_auth."user" ba
+   LEFT JOIN auth.users au ON au.id = ba.id
+   WHERE au.id IS NULL;
+   ```
+
+   Create each in Supabase Auth with the same id, through Supabase's admin API,
+   which also writes the `auth.identities` row; a bare insert into `auth.users`
+   is not enough.
+2. Addresses changed since the cutover must be changed in Supabase Auth as well,
+   or their owners get a second account under the new address. List them:
+
+   ```sql
+   SELECT ba.id, au.email AS supabase_address, ba.email AS current_address
+   FROM better_auth."user" ba JOIN auth.users au ON au.id = ba.id
+   WHERE lower(ba.email) <> lower(au.email);
+   ```
+
+3. Redeploy the previous build. The new build neither uses nor clears the
    Supabase session cookies, so a browser whose Supabase session is still valid
    is logged in on the old build at once, also if it logged out on the new build.
    Everyone else logs in again with a Supabase code.
-2. Accounts created since the cutover exist only in `better_auth.user` and
-   `public.user`. Each must be created in Supabase Auth with the same id before its
-   owner logs in on the old build, or they get a second, empty account. Create them
-   through Supabase's admin API, which also writes the `auth.identities` row; a bare
-   insert into `auth.users` is not enough.
-3. Addresses changed since the cutover must be changed in Supabase Auth as well.
+4. Run both lists once more and handle what they return: an account created or an
+   address changed on the new build while steps 1 to 3 ran. With the old build
+   live, nothing new can appear in them.
+
+Steps 1 and 2 put some minutes between the decision and the old login being back.
+In the first hours the lists are short, and each account is one admin call.
 
 Rollback is cheap in the first hours and more work every day after. Decide within a
-day. The rehearsal confirmed step 2: Supabase's admin API accepts a given id
+day. The rehearsal confirmed step 1: Supabase's admin API accepts a given id
 (`POST /auth/v1/admin/users` with `id`) and writes the `auth.identities` row, and
 an account made that way logged in on the old build without getting a second
-user row.
+user row. The rehearsal ran the steps in the earlier order, old build first; the
+order above closes the gap that left.
 
 **Contracting migration M2**, a separate small pull request, merged once the cutover
 has settled. It does not run the sync statement (step 4). It first checks that
