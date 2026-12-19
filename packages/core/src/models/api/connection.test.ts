@@ -12,6 +12,11 @@ import * as Connection from "./connection.ts";
 async function setup() {
   const query = useQuery();
   const userId = randomUUID();
+  await query.insert(s.betterAuthUser).values({
+    id: userId,
+    email: `c1-connection-${userId}@example.com`,
+    name: "C1 connection",
+  });
   await query.insert(s.user).values({
     authUserId: userId,
     email: `c1-connection-${userId}@example.com`,

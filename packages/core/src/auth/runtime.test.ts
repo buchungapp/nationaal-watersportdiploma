@@ -256,13 +256,17 @@ test("of two simultaneous code requests one creates a code, and that code is mai
   const email = `tegelijk.${randomUUID()}@example.com`;
   const identifier = `sign-in-otp-${email}`;
   t.after(async () => {
+    // The user row first: it refers to the login account.
     const users = await query
-      .delete(s.betterAuthUser)
-      .where(eq(s.betterAuthUser.email, email))
-      .returning({ id: s.betterAuthUser.id });
+      .select({ id: s.betterAuthUser.id })
+      .from(s.betterAuthUser)
+      .where(eq(s.betterAuthUser.email, email));
     for (const { id } of users) {
       await query.delete(s.user).where(eq(s.user.authUserId, id));
     }
+    await query
+      .delete(s.betterAuthUser)
+      .where(eq(s.betterAuthUser.email, email));
     await query
       .delete(s.betterAuthVerification)
       .where(eq(s.betterAuthVerification.identifier, identifier));
