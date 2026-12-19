@@ -14,9 +14,6 @@ pnpm --filter @nawadi/docs build      # production build
 pnpm --filter @nawadi/docs typecheck
 ```
 
-The app uses the webpack bundler (`--webpack`): the fumadocs MDX loader rules for
-Turbopack need a newer Next.js than the version in the workspace catalog.
-
 ## Content
 
 Pages are MDX files in `content/docs`. The file path is the address:
