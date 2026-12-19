@@ -350,3 +350,102 @@ test("the check lists an account that was deleted or lost its address after it w
     // Ids only: no column holds an address.
     assert.ok(!JSON.stringify(rows).includes("@"));
   }));
+
+/** A session and a login account for `id`, as a login on the new build leaves them. */
+async function seedLogin(client: pg.Client, id: string) {
+  await client.query(
+    `INSERT INTO better_auth.session (user_id, token, expires_at)
+     VALUES ($1, $2, now() + interval '1 day')`,
+    [id, `token-${id}`],
+  );
+  await client.query(
+    `INSERT INTO better_auth.account (user_id, account_id, provider_id)
+     VALUES ($1, $2, 'email-otp')`,
+    [id, id],
+  );
+}
+
+async function countLogins(client: pg.Client, id: string) {
+  const { rows } = await client.query<{ count: string }>(
+    `SELECT (SELECT count(*) FROM better_auth.session WHERE user_id = $1)
+          + (SELECT count(*) FROM better_auth.account WHERE user_id = $1) AS count`,
+    [id],
+  );
+  return Number(rows[0]?.count);
+}
+
+async function listedFor(client: pg.Client, ids: ReadonlyArray<string>) {
+  const { rows } = await client.query<{
+    auth_user_id: string;
+    reason: string;
+  }>(listUnsynced);
+  return rows
+    .filter((row) => ids.includes(row.auth_user_id))
+    .map(({ auth_user_id, reason }) => ({ auth_user_id, reason }));
+}
+
+test("an address taken by an empty account goes back to the skipped one once that account is deleted", () =>
+  withRollback(async (client) => {
+    // A is the Supabase account with the person's data; B logged in on the
+    // new build with the same address before the final sync.
+    const a = randomUUID();
+    const b = randomUUID();
+    const email = `terug.${a}@example.com`;
+    await seedAuthUser(client, { id: a, email });
+    await seedPublicUser(client, { id: a, email, displayName: "Anna" });
+    await client.query(
+      `INSERT INTO better_auth."user" (id, email, name) VALUES ($1, $2, 'b')`,
+      [b, email],
+    );
+    await seedPublicUser(client, { id: b, email });
+    await seedLogin(client, b);
+    await client.query(syncStatement);
+    assert.deepStrictEqual(await listedFor(client, [a, b]), [
+      { auth_user_id: a, reason: "address_taken" },
+    ]);
+
+    // Cutover step 5, B is empty.
+    await client.query(`DELETE FROM "user" WHERE auth_user_id = $1`, [b]);
+    await client.query(`DELETE FROM better_auth."user" WHERE id = $1`, [b]);
+    const limited = syncStatement.replace(
+      "\nON CONFLICT",
+      "\n  AND au.id = $1\nON CONFLICT",
+    );
+    assert.notStrictEqual(limited, syncStatement);
+    await client.query(limited, [a]);
+
+    assert.strictEqual(await countLogins(client, b), 0);
+    assert.deepStrictEqual(await betterAuthUser(client, a), {
+      id: a,
+      email,
+      name: "Anna",
+      email_verified: true,
+    });
+    assert.deepStrictEqual(await listedFor(client, [a, b]), []);
+  }));
+
+test("deleting a copy whose account was deleted afterwards ends its logins and leaves its user row listed as deleted", () =>
+  withRollback(async (client) => {
+    const x = randomUUID();
+    const email = `kopie.${x}@example.com`;
+    await seedAuthUser(client, { id: x, email });
+    await seedPublicUser(client, { id: x, email });
+    await client.query(syncStatement);
+    await seedLogin(client, x);
+    await client.query(
+      `UPDATE auth.users SET deleted_at = now() WHERE id = $1`,
+      [x],
+    );
+    await client.query(syncStatement);
+    assert.deepStrictEqual(await listedFor(client, [x]), [
+      { auth_user_id: x, reason: "removed_after_copy" },
+    ]);
+
+    // Cutover step 5.
+    await client.query(`DELETE FROM better_auth."user" WHERE id = $1`, [x]);
+
+    assert.strictEqual(await countLogins(client, x), 0);
+    assert.deepStrictEqual(await listedFor(client, [x]), [
+      { auth_user_id: x, reason: "deleted" },
+    ]);
+  }));

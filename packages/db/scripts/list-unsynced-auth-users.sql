@@ -13,7 +13,8 @@
 -- - deleted, no_address: a Supabase account the sync leaves out on purpose
 --   (deleted, or no address to log in with) that still has a public."user"
 --   row. Nobody can log in to it, and the contracting migration's foreign key
---   would refuse that row.
+--   would refuse that row. For deleted, better_auth_user_id is an account
+--   that now holds the same address, if there is one.
 -- - removed_after_copy: a Supabase account that was deleted or lost its
 --   address after it had been copied (better_auth_user_id is the copy, under
 --   the same id). The sync carries over active accounts only, so it leaves
