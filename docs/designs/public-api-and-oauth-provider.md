@@ -72,6 +72,12 @@ Numbers continue from the nine decisions in #505.
     server calls.** The library applies its rate limiter in the handler. A server
     action that calls `auth.api.sendVerificationOTP` skips it, which would leave the
     code email without a limit.
+23. **A certificate carries `categories`, a list, instead of `ageGroup`.** #505 named
+    the field `ageGroup` and assumed a course has at most one. An age group is one
+    kind of category, and courses carry other kinds too: the Jachtzeilen courses also
+    have a sailing water. The API returns every category of the course with its kind,
+    and a partner finds the age group as the entry whose kind is
+    `leeftijdscategorie`.
 
 ## 3. How the pieces fit
 
@@ -920,7 +926,7 @@ Depends on: nothing.
 | `location` | `{ id: uuid, handle: string, name: string }` | |
 | `course`, `discipline`, `gearType` | `{ handle: string, title: string }` | |
 | `degree` | `{ handle: string, title: string, rank: integer }` | |
-| `ageGroup` | `{ handle: string, title: string }` or `null` | |
+| `categories` | list of `{ type: { handle: string, title: string } or null, handle: string, title: string }` | |
 | `holder.id` | uuid | |
 | `holder.firstName` | string | Yes |
 | `holder.lastNamePrefix`, `holder.lastName` | non-empty string or `null` | Yes |
@@ -929,6 +935,10 @@ Depends on: nothing.
 
 - Titles and the location name fall back to the handle when none is stored, so they
   are never empty.
+- `categories` holds every category linked to the course (`course_category`), an
+  empty list when there is none. `type` is the category's direct parent, or `null`
+  when it has none. Order: type weight, type handle, category weight, category
+  handle; categories without a type last.
 - Without `certificate_holders:read` on the connection, the four holder fields and
   `number` are **absent**, not null: `holder` is `{ id }`.
 - The schema has two variants, with and without holder data. The export in #506 is
@@ -1230,7 +1240,6 @@ None of these blocks building. Each has a default that the code uses.
 | # | Question | Default | Needed by |
 | --- | --- | --- | --- |
 | 1 | Issuer, API host and audience (section 4) | As listed | First partner credentials |
-| 2 | `ageGroup` as one object, or `ageGroups` as a list? #506 already finds courses with several and picks the first by weight | Keep one object, as agreed in #505 | Before the December export is handed over, because the export has the API's shape |
 | 3 | Error fields in camelCase (`docUrl`, `requestId`), like the resources? | camelCase | Before B1 merges |
 | 4 | Who is responsible for a minor's certificate data, and how long must request logs be kept? | Log lines only, retention as the log store has it | First partner |
 | 5 | Does a school approve all requested scopes or a subset? | All or nothing in v1 | Before C2 merges |
