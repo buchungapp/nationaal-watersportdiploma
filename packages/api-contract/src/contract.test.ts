@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { after, test } from "node:test";
 
 import { Effect, Layer, Redacted } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder, OpenApi } from "effect/http-api";
+import ts from "typescript";
 
 import { NwdApi } from "./Api.ts";
 import { errorDocUrl, Forbidden, Unauthorized } from "./errors.ts";
@@ -142,11 +143,29 @@ test("responses document the request id, cache and limit headers", () => {
     "WWW-Authenticate",
     "X-Request-Id",
   ]);
+  // Errors after the connection's limit was counted carry the limit too.
+  for (const status of [400, 403, 429, 500, 503]) {
+    const headers = responses[status]?.headers as
+      | Record<string, { required?: boolean }>
+      | undefined;
+    assert.deepEqual(
+      Object.keys(headers ?? {})
+        .filter((name) => name.startsWith("X-RateLimit-"))
+        .sort(),
+      ["X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"],
+      `${status}`,
+    );
+    assert.equal(headers?.["X-RateLimit-Limit"]?.required, false);
+  }
   assert.deepEqual(names(429), [
     "Cache-Control",
     "Retry-After",
+    "X-RateLimit-Limit",
+    "X-RateLimit-Remaining",
+    "X-RateLimit-Reset",
     "X-Request-Id",
   ]);
+  assert.deepEqual(names(404), ["Cache-Control", "X-Request-Id"]);
   assert.deepEqual(Object.keys(responses).sort(), [
     "200",
     "400",
@@ -188,23 +207,69 @@ test("the contract source imports only effect and its own files", () => {
     .filter((file) => !file.endsWith(".test.ts"))
     .filter((file) => file !== "generate-openapi.ts");
   assert.ok(files.length >= 8, files.join());
-  const importPattern =
-    /(?:^|[\s;])(?:import|export)\s[^"'`]*?from\s*["'`]([^"'`]+)["'`]|import\s*\(\s*["'`]([^"'`]+)["'`]|^\s*import\s*["'`]([^"'`]+)["'`]/gm;
   for (const file of files) {
-    const source = readFileSync(new URL(file, directory), "utf8");
-    assert.doesNotMatch(source, /\brequire\s*\(/, file);
-    for (const match of source.matchAll(importPattern)) {
-      const specifier = match[1] ?? match[2] ?? match[3] ?? "";
+    const url = new URL(file, directory);
+    for (const specifier of moduleSpecifiers(readFileSync(url, "utf8"), file)) {
+      if (specifier === "effect" || specifier.startsWith("effect/")) continue;
+      // A relative import must stay inside this package's source.
+      const target = new URL(specifier, url);
       assert.ok(
-        specifier === "effect" ||
-          specifier.startsWith("effect/") ||
-          specifier.startsWith("./") ||
-          specifier.startsWith("../"),
+        specifier.startsWith(".") &&
+          target.href.startsWith(directory.href) &&
+          existsSync(target),
         `${file} imports ${specifier}`,
       );
     }
   }
 });
+
+/**
+ * Every module a source file names, read from its syntax tree: static
+ * imports and exports, `import()` and `import x = require()`. A computed
+ * specifier or a `require()` call fails the test, since neither can be
+ * checked.
+ */
+function moduleSpecifiers(source: string, file: string): Array<string> {
+  const specifiers: Array<string> = [];
+  const literal = (node: ts.Node | undefined, what: string) => {
+    assert.ok(
+      node !== undefined && ts.isStringLiteralLike(node),
+      `${file}: ${what} with a computed specifier`,
+    );
+    specifiers.push(node.text);
+  };
+  const visit = (node: ts.Node) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      if (node.moduleSpecifier !== undefined)
+        literal(node.moduleSpecifier, "import");
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      literal(node.moduleReference.expression, "import = require");
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require"
+    ) {
+      assert.fail(`${file} calls require`);
+    } else if (
+      ts.isCallExpression(node) &&
+      node.expression.kind === ts.SyntaxKind.ImportKeyword
+    ) {
+      literal(node.arguments[0], "a dynamic import");
+    } else if (ts.isImportTypeNode(node)) {
+      const argument = node.argument;
+      literal(
+        ts.isLiteralTypeNode(argument) ? argument.literal : undefined,
+        "import()",
+      );
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
+  return specifiers;
+}
 
 // ---------------------------------------------------------------------------
 // The contract served by Effect's own builder, with fake middleware: checks
@@ -368,5 +433,13 @@ test("routes refuse bad requests with the documented status", async () => {
 });
 
 test("OpenAPI generation is deterministic", () => {
-  assert.deepEqual(OpenApi.fromApi(NwdApi), OpenApi.fromApi(NwdApi));
+  // Effect caches the document per options object; a new one each time
+  // builds it again.
+  const built = OpenApi.fromApi(NwdApi, {});
+  assert.notEqual(built, OpenApi.fromApi(NwdApi, {}));
+  assert.equal(
+    JSON.stringify(OpenApi.fromApi(NwdApi, {})),
+    JSON.stringify(built),
+  );
+  assert.equal(JSON.stringify(makeOpenApiDocument()), JSON.stringify(built));
 });

@@ -58,8 +58,11 @@ export const normalizeInstant = (input: string): string | undefined => {
     Number,
   ) as [number, number, number, number, number, number];
   if (hour > 23 || minute > 59 || second > 59) return undefined;
-  const local = Date.UTC(year, month - 1, day, hour, minute, second);
-  const check = new Date(local);
+  // Not `Date.UTC`, which reads the years 0 to 99 as 1900 to 1999.
+  const check = new Date(0);
+  check.setUTCFullYear(year, month - 1, day);
+  check.setUTCHours(hour, minute, second);
+  const local = check.getTime();
   if (
     check.getUTCFullYear() !== year ||
     check.getUTCMonth() !== month - 1 ||
@@ -356,7 +359,10 @@ export const Connection = Schema.Struct({
   location: LocationSummary.annotateKey({
     description: "The location this connection stands for.",
   }),
-  scopes: Schema.Array(Scope),
+  scopes: Schema.Array(Scope).annotateKey({
+    description:
+      "The scopes in effect for this connection: those the school approved that the token and the app also carry.",
+  }),
   connectedAt: Timestamp,
 }).annotate({
   identifier: "Connection",
