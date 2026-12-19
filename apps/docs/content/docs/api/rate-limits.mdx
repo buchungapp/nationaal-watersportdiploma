@@ -16,7 +16,7 @@ Both count in fixed windows of one minute: the count starts again at the start o
 
 ## Headers
 
-Every response to a request for an active connection carries the state of the **connection's** limit, errors included:
+Once the API has accepted your token, checked your app's limit and found the connection active, it counts the request against the **connection's** limit. From that point every response carries the state of that limit, errors included:
 
 | Header | Meaning |
 | --- | --- |
@@ -30,6 +30,8 @@ X-RateLimit-Limit: 60
 X-RateLimit-Remaining: 57
 X-RateLimit-Reset: 42
 ```
+
+A response the API gives before that point carries none of these headers, for example a refused token, an unknown or inactive connection, or a `429` for your app's own limit.
 
 ## When you reach a limit
 
