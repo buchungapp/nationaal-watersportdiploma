@@ -1,0 +1,25 @@
+{
+  "extends": "@tsconfig/node22",
+  "compilerOptions": {
+    "plugins": [
+      {
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "outdatedApi": "error",
+          "processEnvInEffect": "error",
+          "processEnv": "error"
+        }
+      }
+    ],
+    "rootDir": "./src",
+    "outDir": "./out",
+    "noUncheckedIndexedAccess": true,
+    "rewriteRelativeImportExtensions": true,
+    "allowImportingTsExtensions": true,
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "composite": false,
+    "declaration": false
+  },
+  "include": ["src/**/*"]
+}
