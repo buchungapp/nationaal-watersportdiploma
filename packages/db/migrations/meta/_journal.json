@@ -281,6 +281,20 @@
       "when": 1780083278742,
       "tag": "0039_cuddly_alex_power",
       "breakpoints": false
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797612216168,
+      "tag": "0040_broad_thena",
+      "breakpoints": false
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797612217132,
+      "tag": "0041_elite_whirlwind",
+      "breakpoints": false
     }
   ]
 }

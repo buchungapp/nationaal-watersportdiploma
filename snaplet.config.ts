@@ -14,6 +14,12 @@ export default defineConfig({
       users: true,
     },
     storage: true,
+    // Login accounts only. Sessions, login codes and rate-limit counters
+    // are never copied.
+    better_auth: {
+      $default: "structure",
+      user: true,
+    },
   },
   transform: {
     $mode: "unsafe",
