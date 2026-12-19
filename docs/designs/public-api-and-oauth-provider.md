@@ -1267,7 +1267,8 @@ describe the built behaviour.
   `client_secret_basic`. The library has no option for the rest, so the route
   removes the entries for introspection and revocation (both closed, see C1),
   the signing algorithms for client assertions, DPoP (the API accepts bearer
-  tokens only) and front- and back-channel logout. What remains: `issuer`,
+  tokens only, and the token endpoint ignores a proof on the client credentials
+  grant) and front- and back-channel logout. What remains: `issuer`,
   `authorization_endpoint`, `token_endpoint`, `jwks_uri`, `scopes_supported`,
   `response_types_supported` (`code`), `response_modes_supported` (`query`),
   `grant_types_supported` (the two grants), `token_endpoint_auth_methods_supported`,
