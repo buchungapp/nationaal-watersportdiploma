@@ -20,7 +20,8 @@ export const AUTH_OTP_EMAIL_FAILED_EVENT = "auth_otp_email_failed";
  * Never throws. The code request answers 200 whatever the mail provider does
  * (the response must not depend on it), so a failure is made visible as one
  * structured error log line instead: `auth_otp_email_failed` with the
- * provider's error code and message, without the code or the address.
+ * provider's error code and HTTP status. The provider's message is not
+ * logged: it may quote what it was sent in any form.
  * Returns whether the mail went out (or, without a key, was logged).
  */
 export async function sendAuthOtpEmail(args: {
@@ -36,36 +37,43 @@ export async function sendAuthOtpEmail(args: {
       JSON.stringify({
         level: "error",
         event: AUTH_OTP_EMAIL_FAILED_EVENT,
-        ...describeFailure(error, args),
+        ...describeFailure(error),
       }),
     );
     return false;
   }
 }
 
-class AuthOtpEmailError extends Error {
+/** A missing setting: the message is ours and holds no request data. */
+class AuthOtpEmailConfigurationError extends Error {
+  readonly name = "AuthOtpEmailConfigurationError";
+}
+
+/** The mail provider refused the message. */
+class AuthOtpEmailProviderError extends Error {
+  readonly name = "AuthOtpEmailProviderError";
   constructor(
     readonly code: string,
-    message: string,
+    readonly status: number | null,
   ) {
-    super(message);
-    this.name = "AuthOtpEmailError";
+    super(code);
   }
 }
 
-function describeFailure(
-  error: unknown,
-  args: { email: string; otp: string },
-): { code: string; message: string } {
-  const code = error instanceof AuthOtpEmailError ? error.code : "exception";
-  const raw = error instanceof Error ? error.message : String(error);
-  // A provider message could quote what it was sent; keep both secrets out.
-  const message = raw
-    .split(args.email)
-    .join("[address]")
-    .split(args.otp)
-    .join("[code]");
-  return { code, message };
+function describeFailure(error: unknown): Record<string, string | number> {
+  if (error instanceof AuthOtpEmailConfigurationError) {
+    return { code: "configuration", message: error.message };
+  }
+  if (error instanceof AuthOtpEmailProviderError) {
+    return error.status === null
+      ? { code: error.code }
+      : { code: error.code, status: error.status };
+  }
+  // Rendering or the network: the class only, never the message.
+  return {
+    code: "exception",
+    error: error instanceof Error ? error.name : typeof error,
+  };
 }
 
 async function send(args: {
@@ -77,8 +85,7 @@ async function send(args: {
 
   if (!apiKey) {
     if (process.env.NODE_ENV === "production") {
-      throw new AuthOtpEmailError(
-        "configuration",
+      throw new AuthOtpEmailConfigurationError(
         "RESEND_API_KEY is not configured",
       );
     }
@@ -90,8 +97,7 @@ async function send(args: {
 
   const from = process.env.AUTH_EMAIL_FROM;
   if (!from) {
-    throw new AuthOtpEmailError(
-      "configuration",
+    throw new AuthOtpEmailConfigurationError(
       "AUTH_EMAIL_FROM is not configured",
     );
   }
@@ -114,6 +120,6 @@ async function send(args: {
   });
 
   if (error) {
-    throw new AuthOtpEmailError(error.name, error.message);
+    throw new AuthOtpEmailProviderError(error.name, error.statusCode);
   }
 }
