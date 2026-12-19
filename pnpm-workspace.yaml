@@ -2,6 +2,7 @@ packages:
   - packages/lib
   - packages/db
   - packages/core
+  - packages/emails
   - packages/scripts
   - apps/web
   - apps/docs
@@ -14,7 +15,7 @@ catalog:
   postgres: 3.4.7
   zod: 3.25.76
   drizzle-kit: 0.31.8
-  drizzle-orm: 0.45.1
+  drizzle-orm: 0.45.2
 
   next: 16.1.6
   nuqs: 2.4.3
@@ -25,3 +26,5 @@ catalog:
 
   "@types/pg": 8.16.0
   pg: 8.13.1
+
+  better-auth: 1.8.0-beta.11

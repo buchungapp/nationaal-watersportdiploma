@@ -15,7 +15,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { _usersTable } from "../uncontrolled_schema/auth.ts";
 import { timestamps } from "../utils/sql.ts";
 import { location } from "./location.ts";
 import { country } from "./platform.ts";
@@ -41,11 +40,10 @@ export const user = pgTable(
       "gin",
       sql`to_tsvector('simple', COALESCE(split_part(${table.email}::text, '@', 2), ''))`,
     ),
-    foreignKey({
-      columns: [table.authUserId],
-      foreignColumns: [_usersTable.id],
-      name: "user_auth_user_id_fk",
-    }),
+    // No foreign key while login moves from Supabase Auth to Better Auth
+    // (docs/designs/public-api-and-oauth-provider.md, track A): the expand
+    // migration drops `user_auth_user_id_fk` to `auth.users`, and the
+    // contracting migration adds it again pointing at `better_auth.user`.
   ],
 );
 

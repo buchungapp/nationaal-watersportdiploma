@@ -12,7 +12,7 @@
     "watch:packages": "turbo run dev --filter=./packages/*",
     "db:reset": "node ./scripts/reset-migrate-local-db.js",
     "db:seed": "node ./scripts/seed-local-db.js",
-    "test": "turbo run test --concurrency=1 --filter=@nawadi/core --filter=@nawadi/db --filter=@nawadi/lib --filter=@nawadi/scripts"
+    "test": "turbo run test --concurrency=1 --filter=@nawadi/core --filter=@nawadi/db --filter=@nawadi/lib --filter=@nawadi/scripts --filter=@nawadi/emails"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.13",

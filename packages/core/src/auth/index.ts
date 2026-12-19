@@ -1,0 +1,20 @@
+// Login on Better Auth. Nothing uses this yet: the application still logs in
+// through Supabase Auth until the switch (docs/designs/
+// public-api-and-oauth-provider.md, A2).
+export { sendAuthOtpEmail } from "./email.ts";
+export {
+  findUserByEmail,
+  getOrCreateUser,
+  updateUserEmail,
+} from "./repository.ts";
+export {
+  AUTH_OTP_EXPIRES_IN_SECONDS,
+  type BetterAuthInstance,
+  betterAuthSchema,
+  createBetterAuthOptions,
+  getAuthBaseUrl,
+  getAuthSecret,
+  getBetterAuth,
+  resolveTrustedAuthOrigins,
+  type Session,
+} from "./runtime.ts";
