@@ -11,7 +11,13 @@ import {
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "@nawadi/api-contract";
-import { Api, Auth, useQuery, withTestTransaction } from "@nawadi/core";
+import {
+  Api,
+  Auth,
+  useQuery,
+  withDatabase,
+  withTestTransaction,
+} from "@nawadi/core";
 import {
   clientCredentials,
   configureTestProvider,
@@ -26,7 +32,7 @@ import {
   TEST_REDIRECT_URI,
   type TestApp,
 } from "@nawadi/core/api-testing";
-import { schema as s } from "@nawadi/db";
+import { createDatabase, schema as s } from "@nawadi/db";
 import { eq, inArray, sql } from "drizzle-orm";
 import { Schema } from "effect";
 
@@ -516,6 +522,46 @@ test(
       provider.connectionA,
     );
   }),
+);
+
+test(
+  "a key read that does not finish answers 503, not 500",
+  { timeout: 30_000 },
+  async () => {
+    const pgUri =
+      process.env.PGURI ??
+      "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+    // Another connection holds the key table, so reading the keys waits
+    // until the library gives up after five seconds.
+    const holder = createDatabase({ connectionString: pgUri, max: 1 });
+    const lock = await holder.$client.connect();
+    try {
+      await lock.query("BEGIN");
+      await lock.query("LOCK TABLE better_auth.jwks IN ACCESS EXCLUSIVE MODE");
+      // Its own database context: a new auth instance with nothing cached.
+      const response = await withDatabase(pgUri, async () => {
+        try {
+          const harness = await createHarness({
+            core: coreBridgeLayer,
+            ports: providerPorts,
+          });
+          return await harness.request(CERTIFICATES, {
+            token: signWithForeignKey(
+              { kid: crypto.randomUUID() },
+              { sub: "client", client_id: "client" },
+            ),
+            connection: crypto.randomUUID(),
+          });
+        } finally {
+          await lock.query("ROLLBACK");
+        }
+      });
+      await expectError(response, 503, "service_unavailable");
+    } finally {
+      lock.release();
+      await holder.$client.end();
+    }
+  },
 );
 
 // ---------------------------------------------------------------------------

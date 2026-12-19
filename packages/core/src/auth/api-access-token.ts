@@ -27,7 +27,30 @@ export type ApiAccessToken =
   /** Not a token of ours for the API: bad signature, expired, wrong issuer, audience or type, or not a JWT. */
   | { readonly status: "invalid" }
   /** A valid token for the API, but issued to a user (authorization code grant). */
-  | { readonly status: "user_token" };
+  | { readonly status: "user_token" }
+  /**
+   * The signing keys could not be read, so nothing is known about the token:
+   * the read did not finish within the library's five seconds, or a read
+   * failed moments ago and no cached key set has the token's key id.
+   */
+  | { readonly status: "keys_unavailable" };
+
+/**
+ * How the library reports a key read that did not complete, as opposed to a
+ * refused token (checked against @better-auth/core 1.8.0-beta.11,
+ * `oauth2/verify`): jose's `JWKSTimeout` when the read takes longer than five
+ * seconds, and a plain "JWKS fetch failed" when the last read failed less
+ * than 30 seconds ago and the cached set cannot verify the token. A failed
+ * read itself is rethrown as it is, for the caller to classify.
+ */
+function isKeyReadUnavailable(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return (
+    code === "ERR_JWKS_TIMEOUT" ||
+    (code === undefined && error.message === "JWKS fetch failed")
+  );
+}
 
 const createVerifier = (auth: BetterAuthInstance) =>
   oauthProviderResourceClient(auth).getActions();
@@ -63,7 +86,8 @@ function verifierFor(auth: BetterAuthInstance): Verifier {
  * must carry the grant claim with `client_credentials` and have `sub` equal
  * to `client_id`; together they refuse tokens issued to users (decision 14).
  *
- * Throws only when the keys cannot be read (for example, the database is
+ * Answers `keys_unavailable` when the keys could not be read in time.
+ * Throws when reading the keys fails otherwise (for example, the database is
  * unreachable and no key set is cached).
  */
 export async function verifyApiAccessToken(
@@ -84,10 +108,11 @@ export async function verifyApiAccessToken(
     });
   } catch (error) {
     // Every refusal of the token itself is a 401 from the library; anything
-    // else (the keys could not be read) is ours to report.
+    // else is about reading the keys, not about the token.
     if (isAPIError(error) && error.statusCode === 401) {
       return { status: "invalid" };
     }
+    if (isKeyReadUnavailable(error)) return { status: "keys_unavailable" };
     throw error;
   }
 

@@ -35,6 +35,8 @@ export const providerPorts: AdmissionPorts = {
         return { status: "refused", reason: "user_token" };
       case "invalid":
         return { status: "refused", reason: "invalid_token" };
+      case "keys_unavailable":
+        return { status: "unavailable" };
     }
   },
 
