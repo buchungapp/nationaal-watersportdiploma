@@ -92,11 +92,13 @@ async function adminLocationIdsOf(personId: string) {
  * `locations` are the ones they may connect an app to, by name.
  */
 export async function getConnectViewer() {
+  // Session first: a signed-out browser goes to the login even when an old
+  // impersonation cookie is still set.
+  const session = await getSession();
+  if (!session) return { status: "signed_out" as const };
   if (Auth.isImpersonating(await headers())) {
     return { status: "impersonating" as const };
   }
-  const session = await getSession();
-  if (!session) return { status: "signed_out" as const };
 
   const person = await primaryPersonOf(session.user.id);
   const locationIds = person ? await adminLocationIdsOf(person.id) : [];
