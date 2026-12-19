@@ -3,8 +3,8 @@ import { UI_MESSAGE_STREAM_HEADERS } from "ai";
 import { Redis } from "ioredis";
 import { after, NextResponse } from "next/server";
 import { createResumableStreamContext } from "resumable-stream/ioredis";
+import { getSession } from "~/lib/auth/server";
 import { leercoachEnabled } from "~/lib/flags";
-import { createClient } from "~/lib/supabase/server";
 
 // Resumable-stream reconnect + cancel endpoints for a single chat.
 //
@@ -50,10 +50,7 @@ export async function GET(
 
   const { id } = await ctx.params;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = (await getSession())?.user;
   if (!user) {
     return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
   }
@@ -105,10 +102,7 @@ export async function DELETE(
 
   const { id } = await ctx.params;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = (await getSession())?.user;
   if (!user) {
     return NextResponse.json({ error: "Niet ingelogd." }, { status: 401 });
   }

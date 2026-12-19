@@ -1,11 +1,7 @@
-import {
-  User,
-  useSupabaseClient,
-  withDatabase,
-  withSupabaseClient,
-} from "@nawadi/core";
+import { Auth, User, withDatabase } from "@nawadi/core";
 import "dotenv/config";
 import assert from "node:assert";
+import { pathToFileURL } from "node:url";
 import inquirer from "inquirer";
 import { z } from "zod";
 
@@ -38,71 +34,61 @@ async function main() {
 
   const user = await User.fromId(row.authUserId);
   if (!user) {
-    throw new Error("User not found");
+    throw new StopError("User not found");
   }
 
   if (user.email !== row.email) {
-    throw new Error("Current email does not match");
+    throw new StopError("Current email does not match");
   }
 
-  const supabase = useSupabaseClient();
-
-  const { data: userData } = await supabase.auth.admin.getUserById(
-    user.authUserId,
-  );
-
-  if (!userData) {
-    throw new Error("User not found");
-  }
-
-  if (userData.user?.email !== row.email) {
-    throw new Error("Current email does not match");
-  }
-
-  await supabase.auth.admin.updateUserById(user.authUserId, {
-    email: row.newEmail,
-  });
-
-  await supabase
-    .from("user")
-    .update({
-      email: row.newEmail,
-    })
-    .eq("auth_user_id", user.authUserId);
+  await Auth.updateUserEmail({ userId: user.authUserId, email: row.newEmail });
 }
 
-const pgUri = process.env.PGURI;
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+/** A stop this script decided on; its message holds no address. */
+class StopError extends Error {}
 
-assert(pgUri, "PGURI environment variable is required");
-assert(
-  supabaseUrl,
-  "NEXT_PUBLIC_SUPABASE_URL environment variable is required",
-);
-assert(
-  supabaseKey,
-  "SUPABASE_SERVICE_ROLE_KEY environment variable is required",
-);
+/**
+ * What to print for a failure. Not the error itself: a validation or
+ * database error's message quotes the values it was given, here email
+ * addresses. A database error's SQLSTATE (23505 for an address already in
+ * use) says what went wrong.
+ */
+export function describeFailure(error: unknown) {
+  if (error instanceof StopError) return error.message;
+  if (!(error instanceof Error)) return typeof error;
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) {
+      return `${error.name} (${code})`;
+    }
+    current = current.cause;
+  }
+  return error.name;
+}
 
-withSupabaseClient(
-  {
-    url: supabaseUrl,
-    serviceRoleKey: supabaseKey,
-  },
-  () =>
-    withDatabase(
-      {
-        connectionString: pgUri,
-      },
-      async () => await main(),
-    )
-      .then(() => {
-        console.log("Done!");
-        process.exit(0);
-      })
-      .catch((error) => {
-        console.error("Error:", error);
-        process.exit(1);
-      }),
-);
+function isDirectExecution() {
+  const entry = process.argv[1];
+  return Boolean(entry && import.meta.url === pathToFileURL(entry).href);
+}
+
+if (isDirectExecution()) {
+  const pgUri = process.env.PGURI;
+
+  assert(pgUri, "PGURI environment variable is required");
+
+  withDatabase(
+    {
+      connectionString: pgUri,
+    },
+    async () => await main(),
+  )
+    .then(() => {
+      console.log("Done!");
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("Error:", describeFailure(error));
+      process.exit(1);
+    });
+}

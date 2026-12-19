@@ -1,23 +1,22 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "~/lib/supabase/server";
+import { safeNextPath } from "~/lib/auth/next-path";
+import { getSession } from "~/lib/auth/server";
 
-async function SessionCheckLogic() {
-  const supabase = await createClient();
+async function SessionCheckLogic({ next }: { next?: string }) {
+  const session = await getSession();
 
-  const { data } = await supabase.auth.getUser();
-
-  if (data.user) {
-    redirect("/profiel?_cacheBust=1");
+  if (session) {
+    redirect(safeNextPath(next) ?? "/profiel?_cacheBust=1");
   }
 
   return null;
 }
 
-export default function SessionCheck() {
+export default function SessionCheck({ next }: { next?: string }) {
   return (
     <Suspense fallback={null}>
-      <SessionCheckLogic />
+      <SessionCheckLogic next={next} />
     </Suspense>
   );
 }

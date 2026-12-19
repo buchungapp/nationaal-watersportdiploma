@@ -6,11 +6,14 @@
 // client-side navigation, so every staff page and every staff action checks the
 // role itself with one of these helpers.
 //
-// The role is read from the user `getUserOrThrow` returns. While a system admin
+// The role is read from the `email` of the user `getUserOrThrow` returns, which
+// for the person at the keyboard is the Better Auth session's address (proven
+// with a login code), not public.user.email. While a system admin
 // impersonates someone, that is the impersonated user, so the admin sees the
-// staff sections exactly as that user would (no access, because a system admin
-// cannot be impersonated). Without a session, `getUserOrThrow` redirects to
-// /login.
+// staff sections exactly as that user would: never the system admin sections
+// (a system admin cannot be impersonated), and the financial report only while
+// impersonating a treasurer. Without a session, `getUserOrThrow` redirects
+// to /login.
 
 import { canViewFinancialReport, isSystemAdmin } from "./authorization";
 import { getUserOrThrow } from "./nwd";

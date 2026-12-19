@@ -41,7 +41,8 @@ pnpm install
 
 ## Setting up Supabase
 
-The NWD project uses [Supabase](https://supabase.com/) as the database and auth provider.
+The NWD project uses [Supabase](https://supabase.com/) for its database. Logging in is handled
+by the website itself, not by Supabase.
 The Supabase CLI is installed with the other dependencies, so you do not need to install it yourself.
 You can read more in the [Supabase CLI guide](https://supabase.com/docs/guides/cli/getting-started).
 
@@ -93,11 +94,6 @@ pnpm db:seed
 | Lisa Peters   | ouder@email.nl                 | Cursist                    |
 | Lars Peters   | ouder@email.nl                 | Cursist                    |
 
-### Logging in
-
-To log in to the application, you can use the users above. When you input the email address, you will receive a magic link in the inbox.
-The inbox for local Supabase development can be found at [http://localhost:54324](http://localhost:54324).
-
 ## Starting the NWD website
 
 The website reads its settings from `apps/web/.env.local`. Copy `apps/web/.env.example` to
@@ -107,6 +103,15 @@ The website reads its settings from `apps/web/.env.local`. Copy `apps/web/.env.e
 pnpm --filter supabase exec supabase status
 ```
 
+The login needs a secret of its own in `BETTER_AUTH_SECRET`: it signs the session cookies and
+encrypts the stored login codes.
+The value in `apps/web/.env.example` is a placeholder, so generate a secret and put the output
+in `apps/web/.env.local`:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
 To start the NWD website, open up a new terminal and run the following command:
 
 ```bash
@@ -114,3 +119,15 @@ pnpm --filter @nawadi/web dev
 ```
 
 The site should now be running on [http://localhost:3000](http://localhost:3000).
+
+## Logging in
+
+To log in, open [http://localhost:3000/login](http://localhost:3000/login) and enter the email
+address of one of the users above. The site sends a six-digit login code to that address,
+which you enter on the next screen. A code is valid for five minutes.
+
+With the example settings no email is sent. When `RESEND_API_KEY` is empty and `NODE_ENV` is not
+`production` (the development server above sets it to `development`), the code is written to the
+output of the terminal where the website runs, in a line that starts with
+`[auth] RESEND_API_KEY is not set; login code for`. With `RESEND_API_KEY` set, the code is sent
+by email from the address in `AUTH_EMAIL_FROM`.
