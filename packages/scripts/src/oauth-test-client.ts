@@ -11,12 +11,14 @@
 //             against the published key set and asks core whether the
 //             connection in CONNECTION_ID is live (Connection.resolve).
 //   fixtures  Local test data: a second location, an admin of two
-//             locations and an admin of one. Lane databases only.
+//             locations and an admin of one. Only on a disposable local
+//             database, confirmed with OAUTH_TEST_FIXTURES=1.
 //
 // Environment: NWD_BASE_URL (the local site, e.g. http://localhost:3471),
 // CLIENT_ID and CLIENT_SECRET (from /secretariaat/api-apps), REDIRECT_URI
 // (registered on the app, e.g. http://localhost:3472/callback), SCOPE
-// (default: both scopes), CONNECTION_ID (token), PGURI (token, fixtures).
+// (default: both scopes), CONNECTION_ID (token), PGURI (token, fixtures),
+// OAUTH_TEST_FIXTURES (fixtures).
 //
 //   pnpm --filter @nawadi/scripts exec tsx src/oauth-test-client.ts connect
 
@@ -28,9 +30,18 @@ import {
   Api,
   Location,
   User,
+  useQuery,
   withDatabase,
   withTransaction,
 } from "@nawadi/core";
+import { schema as s } from "@nawadi/db";
+import { eq } from "drizzle-orm";
+import {
+  assertDisposableDatabase,
+  callbackMessage,
+  callbackPage,
+  readCallback,
+} from "./utils/oauth-test-client.ts";
 
 function env(name: string) {
   const value = process.env[name];
@@ -95,30 +106,27 @@ async function connect() {
       response.writeHead(404).end();
       return;
     }
+    const outcome = readCallback(url.searchParams, state);
     const result: Record<string, unknown> = {
       callback: Object.fromEntries(url.searchParams),
-      stateMatches: url.searchParams.get("state") === state,
+      outcome: outcome.kind,
     };
-    const code = url.searchParams.get("code");
-    if (code) {
-      result.tokenResponse = await tokenRequest({
+    let tokenStatus: number | undefined;
+    if (outcome.kind === "code") {
+      const tokenResponse = await tokenRequest({
         grant_type: "authorization_code",
-        code,
+        code: outcome.code,
         code_verifier: verifier,
         redirect_uri: redirectUri,
         resource: AUDIENCE,
       });
+      tokenStatus = tokenResponse.status;
+      result.tokenResponse = tokenResponse;
     }
     console.log(`RESULT ${JSON.stringify(result)}`);
     response
       .writeHead(200, { "content-type": "text/html; charset=utf-8" })
-      .end(
-        `<!doctype html><title>Testclient</title><h1>Testclient</h1><pre>${
-          code
-            ? "Code ontvangen en ingewisseld."
-            : `Fout: ${url.searchParams.get("error")}`
-        }</pre>`,
-      );
+      .end(callbackPage(callbackMessage(outcome, tokenStatus)));
     server.close();
   });
 
@@ -222,15 +230,15 @@ async function makeAdmin(
 
 async function fixtures() {
   const pgUri = env("PGURI");
-  assert.ok(
-    !pgUri.includes(":54322/"),
-    "port 54322 belongs to another project; source a lane env file",
-  );
+  assertDisposableDatabase(pgUri);
   await withDatabase(pgUri, () =>
     withTransaction(async () => {
-      const existing = (await Location.list()).find(
-        (location) => location.handle === "watersportcentrum-het-anker",
-      );
+      // By handle, without the location's images: their URLs need the
+      // storage client, which this script does not set up.
+      const [existing] = await useQuery()
+        .select({ id: s.location.id })
+        .from(s.location)
+        .where(eq(s.location.handle, "watersportcentrum-het-anker"));
       const anker =
         existing?.id ??
         (
