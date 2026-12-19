@@ -72,7 +72,11 @@ export const approve = wrapCommand(
       }
 
       // One statement, so two approvals at once cannot create two live
-      // connections: the partial unique index decides.
+      // connections: the partial unique index decides. Outside a
+      // transaction the second reuses the first's connection. Inside a
+      // serializable one, as the connect page's approval runs, the second
+      // fails with a serialization error instead; approving again reuses
+      // the connection.
       return query
         .insert(s.apiConnection)
         .values({
