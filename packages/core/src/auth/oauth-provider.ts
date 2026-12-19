@@ -1,7 +1,7 @@
 // The OAuth 2 provider behind the public API
 // (docs/designs/public-api-and-oauth-provider.md, C1). Off unless
-// OAUTH_PROVIDER_ENABLED=1; with the switch off, `runtime.ts` builds exactly
-// the login-only instance.
+// OAUTH_PROVIDER_ENABLED is 1 or true; with the switch off, `runtime.ts`
+// builds exactly the login-only instance.
 //
 // Every option below was checked against @better-auth/oauth-provider
 // 1.8.0-beta.11. The flow test (models/api/flow.test.ts) is the guard on
@@ -22,10 +22,12 @@ import { jwt } from "better-auth/plugins/jwt";
 
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
+/** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
 export function isOAuthProviderEnabled(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ) {
-  return environment.OAUTH_PROVIDER_ENABLED === "1";
+  const value = environment.OAUTH_PROVIDER_ENABLED;
+  return value === "1" || value === "true";
 }
 
 /**

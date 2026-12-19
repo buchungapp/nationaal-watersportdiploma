@@ -98,6 +98,33 @@ test("with OAUTH_PROVIDER_ENABLED=1, the provider and its hardening are added", 
     }
   }));
 
+test("OAUTH_PROVIDER_ENABLED takes the values API_V1_ENABLED takes: 1 or true", () =>
+  withTestTransaction(async () => {
+    const cases = [
+      ["1", true],
+      ["true", true],
+      ["", false],
+      ["0", false],
+      ["false", false],
+      ["yes", false],
+      ["TRUE", false],
+    ] as const;
+    try {
+      for (const [value, enabled] of cases) {
+        process.env.OAUTH_PROVIDER_ENABLED = value;
+        assert.strictEqual(
+          createBetterAuthOptions().plugins.some(
+            (plugin) => plugin.id === "oauth-provider",
+          ),
+          enabled,
+          value,
+        );
+      }
+    } finally {
+      delete process.env.OAUTH_PROVIDER_ENABLED;
+    }
+  }));
+
 test("staff and impersonation checks", () => {
   assert.strictEqual(isSystemAdmin("info@nationaalwatersportdiploma.nl"), true);
   assert.strictEqual(isSystemAdmin("someone@example.com"), false);
