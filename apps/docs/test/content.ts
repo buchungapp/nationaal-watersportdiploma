@@ -56,7 +56,8 @@ export function urlOf(file: string): string {
   return ["/docs", ...relative].join("/");
 }
 
-const fence = /^(```+|~~~+)(\S*)\s*(.*)$/;
+// A fence may be indented, as inside a list item.
+const fence = /^(\s*)(```+|~~~+)(\S*)\s*(.*)$/;
 const schemaComment = /^\{\/\*\s*schema:\s*([\w-]+)\s*\*\/\}$/;
 // Fumadocs reads a custom id from `[#id]` at the end of the heading text.
 const customId = /\s*\[#([^\]]+?)]\s*$/;
@@ -73,7 +74,11 @@ function flatten(text: string): string {
 }
 
 export function parsePage(file: string): Page {
-  const source = readFileSync(file, "utf8");
+  return parseSource(readFileSync(file, "utf8"), file);
+}
+
+/** Parses the text of a page; `file` gives its address. */
+export function parseSource(source: string, file: string): Page {
   const lines = source.split("\n");
   const headings: Heading[] = [];
   const codeBlocks: CodeBlock[] = [];
@@ -87,12 +92,20 @@ export function parsePage(file: string): Page {
     const line = lines[index] ?? "";
     const open = fence.exec(line);
     if (open) {
-      const [, marker = "```", lang = "", meta = ""] = open;
+      const [, indent = "", marker = "```", lang = "", meta = ""] = open;
       const body: string[] = [];
       const start = index;
       index++;
-      while (index < lines.length && !lines[index]?.startsWith(marker)) {
-        body.push(lines[index] ?? "");
+      while (
+        index < lines.length &&
+        !lines[index]?.trimStart().startsWith(marker)
+      ) {
+        const bodyLine = lines[index] ?? "";
+        body.push(
+          bodyLine.startsWith(indent)
+            ? bodyLine.slice(indent.length)
+            : bodyLine,
+        );
         index++;
       }
       const previous = lines[start - 1]?.trim() ?? "";
@@ -133,10 +146,18 @@ export function loadPages(dir = contentDir): Page[] {
   return listMdx(dir).map(parsePage);
 }
 
-/** Every link target in a page: Markdown links and `href` attributes. */
+/**
+ * Every link target in a page: Markdown links, reference-style link
+ * definitions (`[name]: /docs/...`) and `href` attributes.
+ */
 export function linksOf(page: Page): string[] {
   const links: string[] = [];
   for (const match of page.prose.matchAll(/\]\(([^)\s]+)\)/g)) {
+    if (match[1]) links.push(match[1]);
+  }
+  for (const match of page.prose.matchAll(
+    /^\s*\[[^\]]+\]:\s*<?([^\s>]+)>?/gm,
+  )) {
     if (match[1]) links.push(match[1]);
   }
   for (const match of page.prose.matchAll(/\bhref=["']([^"']+)["']/g)) {
