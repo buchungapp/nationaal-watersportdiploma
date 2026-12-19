@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import * as db from "@nawadi/db";
 import { schema as s } from "@nawadi/db";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import {
   useQuery,
   withDatabase,
@@ -31,13 +31,16 @@ async function rowsFor(email: string) {
     .from(s.betterAuthUser)
     .where(eq(s.betterAuthUser.email, email));
   const ids = betterAuth.map((row) => row.id);
-  const publicUser =
-    ids.length > 0
-      ? await query
-          .select({ id: s.user.authUserId, email: s.user.email })
-          .from(s.user)
-          .where(inArray(s.user.authUserId, ids))
-      : [];
+  // By address as well as by id, so a public."user" row without a Better
+  // Auth row (an orphan) shows up too.
+  const publicUser = await query
+    .select({ id: s.user.authUserId, email: s.user.email })
+    .from(s.user)
+    .where(
+      ids.length > 0
+        ? or(eq(s.user.email, email), inArray(s.user.authUserId, ids))
+        : eq(s.user.email, email),
+    );
   return { betterAuth, publicUser };
 }
 
