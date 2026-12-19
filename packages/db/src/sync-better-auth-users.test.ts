@@ -27,6 +27,44 @@ const listUnsynced = readFileSync(
   "utf8",
 );
 
+/**
+ * A block of SQL from the cutover runbook, read from the spec itself, so that
+ * these tests run the statements the operator will run and not a copy that can
+ * drift. `firstLine` is the block's first line; placeholders such as `<B>`
+ * are left in the text.
+ */
+function runbookSql(firstLine: string) {
+  const lines = readFileSync(
+    path.join(
+      projectRoot,
+      "..",
+      "..",
+      "docs",
+      "designs",
+      "public-api-and-oauth-provider.md",
+    ),
+    "utf8",
+  ).split("\n");
+  const start = lines.findIndex((line) => line.trim() === firstLine);
+  assert.ok(
+    start > 0 && lines[start - 1]?.trim() === "```sql",
+    `the runbook has no SQL block that starts with: ${firstLine}`,
+  );
+  const end = lines.findIndex(
+    (line, index) => index > start && line.trim() === "```",
+  );
+  assert.ok(end > start, "the runbook's SQL block is not closed");
+  return lines.slice(start, end).join("\n");
+}
+
+// Cutover step 5: the deletes for an empty account B, and for a copy X.
+const deleteEmptyAccount = runbookSql(
+  `DELETE FROM "user" WHERE auth_user_id = '<B>';`,
+);
+const deleteCopy = runbookSql(
+  `DELETE FROM better_auth."user" WHERE id = '<X>';`,
+);
+
 async function withRollback(job: (client: pg.Client) => Promise<void>) {
   const database = createDatabase({ connectionString: pgUri, max: 1 });
   try {
@@ -351,7 +389,10 @@ test("the check lists an account that was deleted or lost its address after it w
     assert.ok(!JSON.stringify(rows).includes("@"));
   }));
 
-/** A session and a login account for `id`, as a login on the new build leaves them. */
+/**
+ * A session for `id`, as a login on the new build leaves it, and a login
+ * account as well, so that the tests cover both cascades.
+ */
 async function seedLogin(client: pg.Client, id: string) {
   await client.query(
     `INSERT INTO better_auth.session (user_id, token, expires_at)
@@ -372,6 +413,14 @@ async function countLogins(client: pg.Client, id: string) {
     [id],
   );
   return Number(rows[0]?.count);
+}
+
+async function publicUserIds(client: pg.Client, ids: ReadonlyArray<string>) {
+  const { rows } = await client.query<{ auth_user_id: string }>(
+    `SELECT auth_user_id FROM "user" WHERE auth_user_id = ANY($1)`,
+    [ids],
+  );
+  return rows.map((row) => row.auth_user_id);
 }
 
 async function listedFor(client: pg.Client, ids: ReadonlyArray<string>) {
@@ -405,8 +454,7 @@ test("an address taken by an empty account goes back to the skipped one once tha
     ]);
 
     // Cutover step 5, B is empty.
-    await client.query(`DELETE FROM "user" WHERE auth_user_id = $1`, [b]);
-    await client.query(`DELETE FROM better_auth."user" WHERE id = $1`, [b]);
+    await client.query(deleteEmptyAccount.replaceAll("<B>", b));
     const limited = syncStatement.replace(
       "\nON CONFLICT",
       "\n  AND au.id = $1\nON CONFLICT",
@@ -415,6 +463,9 @@ test("an address taken by an empty account goes back to the skipped one once tha
     await client.query(limited, [a]);
 
     assert.strictEqual(await countLogins(client, b), 0);
+    assert.strictEqual(await betterAuthUser(client, b), undefined);
+    // B's user row is gone, A's is kept.
+    assert.deepStrictEqual(await publicUserIds(client, [a, b]), [a]);
     assert.deepStrictEqual(await betterAuthUser(client, a), {
       id: a,
       email,
@@ -442,7 +493,7 @@ test("deleting a copy whose account was deleted afterwards ends its logins and l
     ]);
 
     // Cutover step 5.
-    await client.query(`DELETE FROM better_auth."user" WHERE id = $1`, [x]);
+    await client.query(deleteCopy.replaceAll("<X>", x));
 
     assert.strictEqual(await countLogins(client, x), 0);
     assert.deepStrictEqual(await listedFor(client, [x]), [
