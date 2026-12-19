@@ -70,17 +70,29 @@ const unavailableStore = Layer.succeed(
 );
 
 /**
- * The transport owns one long-lived Redis client per process. Every command
- * is bounded (`commandTimeout`, and the limiter's own timeout), and a
- * command is retried at most once, so a Redis outage costs a request at most
- * the limiter timeout. Core's Redis context is scoped to one job and is not
- * used here.
+ * Connecting is a few round trips (TCP, TLS, the ready check), each a few
+ * milliseconds to a Redis in the same region; one second means it is not
+ * there. A new instance waits at most this long before its first request is
+ * counted in memory instead.
  */
-function createRedisClient(url: string): Redis {
+const REDIS_CONNECT_TIMEOUT_MS = 1000;
+
+/**
+ * The transport owns one long-lived Redis client per process. Every command
+ * is bounded (`commandTimeout`, and the limiter's own timeout) and sent at
+ * most once: while the connection is down a command is refused at once
+ * instead of queued, and a command in flight when the connection drops is
+ * not sent again after the reconnect. The limiter has already counted that
+ * request in memory; a replay would count it again in Redis. Core's Redis
+ * context is scoped to one job and is not used here.
+ */
+export function createRedisClient(url: string): Redis {
   const client = new Redis(url, {
     lazyConnect: true,
+    connectTimeout: REDIS_CONNECT_TIMEOUT_MS,
     commandTimeout: Duration.toMillis(LIMITER_TIMEOUT),
-    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+    autoResendUnfulfilledCommands: false,
     connectionName: "nwd-api-v1",
   });
   // Connection errors surface as failed commands, which the limiter turns
@@ -98,6 +110,10 @@ export async function buildTransport(
     configuration.redisUrl === undefined
       ? undefined
       : createRedisClient(configuration.redisUrl);
+  // Commands are refused until the connection is ready, so the first request
+  // waits for it. When Redis cannot be reached, requests are counted in
+  // memory and the client keeps reconnecting in the background.
+  await redis?.connect().catch(() => {});
   const limiter = await createLimiter({
     primary: redis === undefined ? unavailableStore : redisStoreLayer(redis),
     log: limiterLog,
