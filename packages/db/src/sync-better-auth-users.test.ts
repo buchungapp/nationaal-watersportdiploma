@@ -64,6 +64,9 @@ const deleteEmptyAccount = runbookSql(
 const deleteCopy = runbookSql(
   `DELETE FROM better_auth."user" WHERE id = '<X>';`,
 );
+// Cutover step 5: every place an account appears other than its user row,
+// its sessions and its login accounts.
+const referencesTo = runbookSql("SELECT place, n FROM (");
 
 async function withRollback(job: (client: pg.Client) => Promise<void>) {
   const database = createDatabase({ connectionString: pgUri, max: 1 });
@@ -498,5 +501,25 @@ test("deleting a copy whose account was deleted afterwards ends its logins and l
     assert.strictEqual(await countLogins(client, x), 0);
     assert.deepStrictEqual(await listedFor(client, [x]), [
       { auth_user_id: x, reason: "deleted" },
+    ]);
+  }));
+
+test("the cutover's query for an account's references is empty after a login alone and finds a chat", () =>
+  withRollback(async (client) => {
+    const b = randomUUID();
+    const email = `leeg.${b}@example.com`;
+    await client.query(
+      `INSERT INTO better_auth."user" (id, email, name) VALUES ($1, $2, 'b')`,
+      [b, email],
+    );
+    await seedPublicUser(client, { id: b, email });
+    await seedLogin(client, b);
+    const references = referencesTo.replaceAll("<B>", b);
+    assert.deepStrictEqual((await client.query(references)).rows, []);
+
+    // No foreign key ties a chat to its user: only this query finds it.
+    await client.query(`INSERT INTO leercoach.chat (user_id) VALUES ($1)`, [b]);
+    assert.deepStrictEqual((await client.query(references)).rows, [
+      { place: "leercoach.chat", n: "1" },
     ]);
   }));
