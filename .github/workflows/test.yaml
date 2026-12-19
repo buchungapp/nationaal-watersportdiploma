@@ -68,6 +68,12 @@ jobs:
           # The certificate export's database test only runs when it is
           # pointed at a disposable database: the local stack started above.
           CERTIFICATE_EXPORT_TEST_PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # The web app's component and server-action tests. Its database test
+      # (the connect page's locations) is skipped without PGURI and writes
+      # in a transaction it rolls back; here it uses the local stack above.
+      - run: pnpm --filter @nawadi/web test:components
+        env:
+          PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - run: pnpm --filter supabase run stop
         if: always()
 
