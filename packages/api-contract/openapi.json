@@ -758,7 +758,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
                 ]
               },
@@ -813,7 +814,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
                 ]
               },
@@ -852,7 +854,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
                 ]
               },
@@ -891,7 +894,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
                 ]
               },
@@ -930,7 +934,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
                 ]
               },
@@ -969,7 +974,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
                 ]
               },
@@ -1008,7 +1014,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
                 ]
               },
@@ -1047,7 +1054,8 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
                   "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
                 ]
               },

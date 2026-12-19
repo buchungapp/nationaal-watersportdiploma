@@ -24,7 +24,7 @@ When a request fails, the API answers with an HTTP status of 400 or higher and a
 | --- | --- |
 | `code` | What went wrong. Act on this. The codes are listed below. |
 | `message` | An explanation for you, the developer. It can change at any time: do not act on it or show it to your users. |
-| `docUrl` | The section of this page about the code. |
+| `docUrl` | The section of this page about the code. It is for you to read: the address can change, so do not compare it or act on it. |
 | `requestId` | The id of the request, the same as the `X-Request-Id` response header. Quote it when you ask NWD for help. |
 | `details` | Only with `validation_failed`: the problems with the request, at most 20. Each has a `path`, such as `query.limit` or `header.nwd-connection`, and a `message` of at most 200 characters. |
 

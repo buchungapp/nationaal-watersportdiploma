@@ -1107,6 +1107,11 @@ Depends on: nothing.
 { "error": { "code": "connection_inactive", "message": "…", "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive", "requestId": "…", "details": [{ "path": "query.limit", "message": "…" }] } }
 ```
 
+`code` is fixed per error and is what a client acts on. `docUrl` is a plain string in the
+contract, as Stripe's `doc_url` and GitHub's `documentation_url` are: it is for a person to
+read, and the documentation can then move without breaking a client that validates
+responses against the published schema.
+
 | Status | Code | When |
 | --- | --- | --- |
 | 400 | `validation_failed` | Bad query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
