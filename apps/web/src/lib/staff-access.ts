@@ -10,9 +10,10 @@
 // for the person at the keyboard is the Better Auth session's address (proven
 // with a login code), not public.user.email. While a system admin
 // impersonates someone, that is the impersonated user, so the admin sees the
-// staff sections exactly as that user would (no access, because a system admin
-// cannot be impersonated). Without a session, `getUserOrThrow` redirects to
-// /login.
+// staff sections exactly as that user would: never the system admin sections
+// (a system admin cannot be impersonated), and the financial report only while
+// impersonating a treasurer. Without a session, `getUserOrThrow` redirects
+// to /login.
 
 import { canViewFinancialReport, isSystemAdmin } from "./authorization";
 import { getUserOrThrow } from "./nwd";
