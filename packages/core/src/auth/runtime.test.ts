@@ -10,6 +10,7 @@ import {
   createBetterAuthOptions,
   getBetterAuth,
   resolveAuthBaseUrl,
+  resolveAuthSecret,
   resolveTrustedAuthOrigins,
 } from "./runtime.ts";
 
@@ -504,6 +505,21 @@ test("the base URL comes from BETTER_AUTH_URL, except on a Vercel preview", () =
     "http://127.0.0.1:3000",
   ]);
   assert.throws(() => resolveAuthBaseUrl({}));
+});
+
+test("the auth secret must be set and must not be the published example", () => {
+  assert.throws(() => resolveAuthSecret({}), /not configured/);
+  assert.throws(
+    () =>
+      resolveAuthSecret({
+        BETTER_AUTH_SECRET: `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`,
+      }),
+    /not configured/,
+  );
+  assert.strictEqual(
+    resolveAuthSecret({ BETTER_AUTH_SECRET: "a-generated-secret" }),
+    "a-generated-secret",
+  );
 });
 
 test("session requests have a limit above the general one", () =>

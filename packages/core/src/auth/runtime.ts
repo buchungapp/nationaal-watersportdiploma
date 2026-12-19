@@ -109,8 +109,27 @@ export function getAuthBaseUrl() {
   return resolveAuthBaseUrl();
 }
 
+const GENERATE_SECRET = `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`;
+
+/**
+ * Values that were published as an example of the secret, in this
+ * repository's `.env.example`. Accepting one would sign sessions with a key
+ * anyone can read.
+ */
+const PUBLISHED_EXAMPLE_SECRETS = new Set([GENERATE_SECRET]);
+
+export function resolveAuthSecret(env: Env = process.env) {
+  const secret = env.BETTER_AUTH_SECRET;
+  if (!secret?.trim() || PUBLISHED_EXAMPLE_SECRETS.has(secret.trim())) {
+    throw new Error(
+      `BETTER_AUTH_SECRET is not configured; generate one with ${GENERATE_SECRET}`,
+    );
+  }
+  return secret;
+}
+
 export function getAuthSecret() {
-  return requireEnv("BETTER_AUTH_SECRET");
+  return resolveAuthSecret();
 }
 
 /**
