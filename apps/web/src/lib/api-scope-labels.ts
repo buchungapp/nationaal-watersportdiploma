@@ -19,9 +19,14 @@ export function scopeLabel(scope: string) {
 /**
  * The sentence from #505: "uitgegeven diploma's van deze locatie inzien",
  * with the clause about name and date of birth only when
- * `certificate_holders:read` is part of the scopes.
+ * `certificate_holders:read` is part of the scopes. That scope only adds
+ * fields to the certificates: on its own the API returns nothing, and the
+ * sentence says so.
  */
 export function describeAccess(scopes: readonly string[]) {
+  if (!scopes.includes(SCOPE_CERTIFICATES_READ)) {
+    return "nog niets inzien, want zonder het recht om uitgegeven diploma's in te zien geeft de API geen gegevens";
+  }
   return scopes.includes(SCOPE_CERTIFICATE_HOLDERS_READ)
     ? "uitgegeven diploma's van deze locatie inzien, met naam en geboortedatum van de diplomahouder"
     : "uitgegeven diploma's van deze locatie inzien";
