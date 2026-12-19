@@ -2,6 +2,7 @@
 // with real tokens from the OAuth provider driven in-process (C3). Each test
 // runs in a transaction that is rolled back, signing keys included.
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
 import test, { after } from "node:test";
 
 import {
@@ -19,6 +20,8 @@ import {
   withTestTransaction,
 } from "@nawadi/core";
 import {
+  basic,
+  callAuth,
   clientCredentials,
   configureTestProvider,
   connect,
@@ -647,6 +650,15 @@ test(
     assert.equal(refused.headers.get("WWW-Authenticate"), "Bearer");
     // The token was fine; the app was not.
     assert.equal(lastRefusal(harness), undefined);
+    // Whatever the connection: also one that does not exist.
+    await expectError(
+      await harness.request(CERTIFICATES, {
+        token,
+        connection: crypto.randomUUID(),
+      }),
+      401,
+      "unauthorized",
+    );
     // No new token while suspended.
     assert.equal((await clientCredentials(app)).status >= 400, true);
 
@@ -662,14 +674,15 @@ test(
       .update(s.apiApp)
       .set({ deletedAt: sql`now()` })
       .where(eq(s.apiApp.id, provider.app.id));
-    await expectError(
-      await provider.harness.request(CERTIFICATES, {
-        token: provider.token,
-        connection: provider.connectionA,
-      }),
-      401,
-      "unauthorized",
-    );
+    for (const connection of [provider.connectionA, crypto.randomUUID()])
+      await expectError(
+        await provider.harness.request(CERTIFICATES, {
+          token: provider.token,
+          connection,
+        }),
+        401,
+        "unauthorized",
+      );
   }),
 );
 
@@ -724,6 +737,58 @@ test(
     );
     assert.ok(page.items.length > 0);
     assert.ok(page.items.every((item) => !showsHolder(item)));
+  }),
+);
+
+/**
+ * A DPoP proof (RFC 9449 §4.2) for a POST to `url`, with a new ES256 key.
+ * cspell:ignore dpop
+ */
+function dpopProof(url: string) {
+  const { privateKey, publicKey } = generateKeyPairSync("ec", {
+    namedCurve: "P-256",
+  });
+  const { kty, crv, x, y } = publicKey.export({ format: "jwk" });
+  const part = (value: object) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  const input = `${part({ typ: "dpop+jwt", alg: "ES256", jwk: { kty, crv, x, y } })}.${part(
+    {
+      jti: crypto.randomUUID(),
+      htm: "POST",
+      htu: url,
+      iat: Math.floor(Date.now() / 1000),
+    },
+  )}`;
+  const signature = sign("sha256", Buffer.from(input), {
+    key: privateKey,
+    dsaEncoding: "ieee-p1363",
+  });
+  return `${input}.${signature.toString("base64url")}`;
+}
+
+test(
+  "a token requested with a DPoP proof is a bearer token the API takes (RFC 9449 §5)",
+  withProvider(async (provider) => {
+    const response = await callAuth("/oauth2/token", {
+      headers: {
+        ...basic(provider.app),
+        dpop: dpopProof(`${TEST_ISSUER}/oauth2/token`),
+      },
+      form: { grant_type: "client_credentials", resource: AUDIENCE },
+    });
+    const body = (await response.json()) as {
+      token_type?: string;
+      access_token?: string;
+    };
+    assert.equal(response.status, 200);
+    assert.equal(body.token_type, "Bearer");
+    assert.ok(body.access_token);
+    assert.equal(decodeJwt(body.access_token).payload.cnf, undefined);
+    await readConnection(
+      provider.harness,
+      body.access_token,
+      provider.connectionA,
+    );
   }),
 );
 

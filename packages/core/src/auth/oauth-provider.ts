@@ -280,6 +280,29 @@ function createOAuthProviderPlugins() {
           ? { [GRANT_CLAIM]: GRANT_CLAIM_CLIENT_CREDENTIALS }
           : {},
     }),
+    // The token endpoint ignores a DPoP proof on the client credentials
+    // grant, so the token is a bearer token, with `token_type` `Bearer`
+    // (RFC 9449 §5): the API takes bearer tokens only. The provider plugin
+    // binds a token to the proof's key whenever a proof is sent and has no
+    // setting to stop that; the API would then refuse the token. The
+    // authorization code grant keeps the plugin's handling: a code bound with
+    // `dpop_jkt` needs its proof, and its token is not one the API takes.
+    {
+      id: "bearer-tokens-only",
+      async onRequest(request: Request) {
+        if (
+          request.method !== "POST" ||
+          !request.headers.has("dpop") ||
+          !new URL(request.url).pathname.endsWith("/oauth2/token")
+        )
+          return;
+        const form = new URLSearchParams(await request.clone().text());
+        if (form.get("grant_type") !== "client_credentials") return;
+        const headers = new Headers(request.headers);
+        headers.delete("dpop");
+        return { request: new Request(request, { headers }) };
+      },
+    },
   ];
 }
 

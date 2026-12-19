@@ -47,10 +47,16 @@ export const providerPorts: AdmissionPorts = {
     const row = await untraced(() =>
       Api.Connection.resolve({ id: connectionId, oauthClientId: clientId }),
     );
-    // Unknown, or another app's: the same answer, so ids cannot be probed.
-    if (row === null) return { status: "connection_inactive" };
     // The app first: a suspended or deleted app is refused as a whole (401),
-    // whatever the state of this connection.
+    // whatever the state of this connection, also one that does not exist.
+    if (row === null) {
+      const app = await untraced(() => Api.App.byClientId(clientId));
+      // Otherwise unknown, or another app's: the same answer, so ids cannot
+      // be probed.
+      return app === null || app.suspendedAt !== null
+        ? { status: "app_inactive" }
+        : { status: "connection_inactive" };
+    }
     if (row.app.suspendedAt !== null || row.app.deletedAt !== null)
       return { status: "app_inactive" };
     // Revoked, or its location was deleted.
