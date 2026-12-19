@@ -1488,12 +1488,18 @@ changes nothing until production is deployed again. To pull a switch:
 2. Redeploy: on the Deployments page, open the menu of the current production
    deployment and choose Redeploy. The new deployment reads the changed variable.
 3. Once the new deployment serves production, confirm the stop. With
-   `API_V1_ENABLED` off, every `/v1` path answers 404 before any other check, so
-   `https://api.nationaalwatersportdiploma.nl/v1/openapi.json` answers 404. With
+   `API_V1_ENABLED` off, every `/v1` path answers 404 before any other check.
+   Probe a route that needs a token, without one:
+   `https://api.nationaalwatersportdiploma.nl/v1/connection` answers 404
+   `not_found` once the switch is off and 401 `unauthorized` while it is still
+   on. Both answers carry `Cache-Control: private, no-store`, so no cache can
+   show an old one. Do not probe with `/v1/openapi.json`: it is sent with
+   `public, max-age=300`, so a cache can show the old 200 for five minutes. With
    `OAUTH_PROVIDER_ENABLED` off, `https://www.nationaalwatersportdiploma.nl/api/auth/jwks`
    and `/.well-known/oauth-authorization-server/api/auth` answer 404, `/koppelen`
-   shows the not-found page, and the API answers 401 to every token, so no app can
-   read data even while `API_V1_ENABLED` is still on.
+   shows the not-found page, and every API route that needs a token answers 401
+   whatever token is sent, so no app can read data even while `API_V1_ENABLED` is
+   still on. The OpenAPI document needs no token and still answers 200.
 
 **Alerts.** Each is one line in the function logs. The JSON lines are matched on
 `event`; the auth handler's line, which is not JSON, on its text:
