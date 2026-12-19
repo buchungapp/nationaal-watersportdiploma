@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -98,6 +99,24 @@ test("an unexpected error is described by class and stack frames, never its mess
   assert.match(described.stack ?? "", /^\s+at /);
 });
 
+test("a message line that looks like a stack frame stays out of the log", () => {
+  const error = new Error("Refused\n    at Sanne van der Berg (2014-03-09)");
+  const described = describeFailure(error);
+  assert.ok(!JSON.stringify(described).includes("Sanne"));
+  assert.match(described.stack ?? "", /gate-and-envelope\.test\.ts/);
+});
+
+test("a body that is not an envelope is reported by its field names only", async () => {
+  const response = Response.json({ items: [{ name: "Sanne van der Berg" }] });
+  await assert.rejects(
+    readError(response),
+    (error: unknown) =>
+      error instanceof Error &&
+      error.message.includes("items") &&
+      !error.message.includes("Sanne"),
+  );
+});
+
 test("the light 404 matches the contract's envelope", async () => {
   const response = notFoundResponse("req-1");
   assert.equal(response.status, 404);
@@ -163,8 +182,21 @@ test("the web app rewrites the API host, and only that host, before every route"
     { source: api?.source, destination: api?.destination },
     { source: "/v1/:path*", destination: "/api/v1/:path*" },
   );
-  // The fallback's source as Next compiles it: every path but /v1 and /v1/...
-  const fallbackSource = /^\/((?!v1(?:\/|$)).*)$/;
+  // Both sources as Next compiles them into the routes manifest, with the web
+  // app's own copy of Next: the fallback takes every path but /v1 and /v1/...,
+  // the API rule takes exactly those.
+  const { buildCustomRoute } = createRequire(
+    path.resolve(here, "../../../apps/web/package.json"),
+  )("next/dist/lib/build-custom-route") as {
+    buildCustomRoute: (
+      type: "rewrite",
+      route: { source: string; destination: string },
+    ) => { regex: string };
+  };
+  const compiled = (rule: { source: string; destination: string }) =>
+    new RegExp(buildCustomRoute("rewrite", rule).regex);
+  if (fallback === undefined || api === undefined) assert.fail("two rewrites");
+  const [fallbackSource, apiSource] = [compiled(fallback), compiled(api)];
   for (const pathname of [
     "/",
     "/api/auth/oauth2/token",
@@ -172,8 +204,12 @@ test("the web app rewrites the API host, and only that host, before every route"
     "/v10",
     "/_next/static/x.js",
     "/login",
-  ])
+  ]) {
     assert.ok(fallbackSource.test(pathname), pathname);
-  for (const pathname of ["/v1", "/v1/", "/v1/certificates"])
+    assert.ok(!apiSource.test(pathname), pathname);
+  }
+  for (const pathname of ["/v1", "/v1/", "/v1/certificates"]) {
     assert.ok(!fallbackSource.test(pathname), pathname);
+    assert.ok(apiSource.test(pathname), pathname);
+  }
 });

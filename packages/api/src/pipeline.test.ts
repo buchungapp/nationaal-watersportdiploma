@@ -141,6 +141,15 @@ test("401 unauthorized: no token, bad token, a user's token, a suspended app", a
   );
 });
 
+test("more than one space after Bearer is still a token (RFC 6750 §2.1)", async () => {
+  const harness = await createHarness();
+  const response = await harness.request(CERTIFICATES, {
+    token: null,
+    headers: { authorization: "Bearer   app-a" },
+  });
+  assert.equal(response.status, 200);
+});
+
 test("400 validation_failed: missing or malformed NWD-Connection", async () => {
   const harness = await createHarness();
   const missing = await expectError(
@@ -604,9 +613,12 @@ test("the OpenAPI document needs no token and may be cached", async () => {
   const response = await harness.request("/v1/openapi.json", {
     token: null,
     connection: null,
+    headers: { "X-Request-Id": "caller-chosen-id" },
   });
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("Cache-Control"), "public, max-age=300");
+  // A shared cache would hand it to the next caller.
+  assert.equal(response.headers.get("X-Request-Id"), null);
   assert.equal(response.headers.get("X-Content-Type-Options"), "nosniff");
   const document = (await response.json()) as {
     openapi: string;

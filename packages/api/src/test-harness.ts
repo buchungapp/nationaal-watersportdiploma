@@ -220,7 +220,7 @@ export async function createHarness(
   const ports: AdmissionPorts = {
     resolvePrincipal: async (request) => {
       const token =
-        request.headers.get("authorization")?.slice("Bearer ".length) ?? "";
+        request.headers.get("authorization")?.replace(/^Bearer +/i, "") ?? "";
       return TOKENS[token] ?? { status: "refused", reason: "invalid_token" };
     },
     resolveConnection: async ({ connectionId, clientId }) => {
@@ -344,6 +344,9 @@ export async function readError(response: Response) {
     }
   });
   if (ErrorClass === undefined)
-    throw new Error(`Not a contract envelope: ${JSON.stringify(body)}`);
+    // Only the field names: the body may hold personal data.
+    throw new Error(
+      `Not a contract envelope (fields: ${typeof body === "object" && body !== null ? Object.keys(body).join(", ") : typeof body})`,
+    );
   return body.error;
 }

@@ -172,10 +172,13 @@ export function describeFailure(error: unknown): {
     );
     current = current instanceof Error ? current.cause : undefined;
   }
+  // The stack opens with the name and the message, which can span lines that
+  // look like frames; the frames start after it.
   const stack =
     error instanceof Error && typeof error.stack === "string"
       ? error.stack
           .split("\n")
+          .slice(error.message.split("\n").length)
           .filter((line) => /^\s+at /.test(line))
           .join("\n")
       : undefined;
