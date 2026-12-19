@@ -1,3 +1,4 @@
+import { Auth } from "@nawadi/core";
 import { Subheading } from "~/app/(dashboard)/_components/heading";
 import {
   SidebarBody,
@@ -16,7 +17,7 @@ export default function SidebarLayout({ children }: LayoutProps) {
         <Subheading level={3}>Secretariaat</Subheading>
       </SidebarHeader>
       <SidebarBody>
-        <SecretariaatSidebarMenu />
+        <SecretariaatSidebarMenu showApiApps={Auth.isOAuthProviderEnabled()} />
       </SidebarBody>
     </>
   );
