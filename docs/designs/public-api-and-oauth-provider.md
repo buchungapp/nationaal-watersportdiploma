@@ -445,6 +445,15 @@ time and then the check of step 5, check `count(better_auth."user")` against que
 build against the copy, log in as an existing account, create a new account, then
 run the rollback below and log in on the old build as both.
 
+Rehearsed on 19 December 2026 against a copy made with Supabase's "Restore to new
+project": every step above passed, and each migration run took a few seconds with
+the lock timeout. Two things to know for a next rehearsal. The old login form
+refuses some addresses before it sends a code (Supabase rejected an `example.com`
+test address), so use a real mailbox for the new account, or produce the code
+with the admin API (`POST /auth/v1/admin/generate_link`, type `magiclink`, field
+`email_otp`). And the production-like checks of this section are repeated right
+before the cutover in any case: the pre-flight queries above.
+
 **No address changes and no deleted accounts during the cutover.** From step 2
 of the cutover (M1) until step 5 has passed, no address may change: not with the
 staff script for address changes (`packages/scripts/src/update-user-email.ts`,
@@ -624,8 +633,10 @@ account, so none is expected; confirm before step 3 that
 3. Addresses changed since the cutover must be changed in Supabase Auth as well.
 
 Rollback is cheap in the first hours and more work every day after. Decide within a
-day. The rehearsal proves step 2 works, including whether Supabase's admin API
-accepts a given id.
+day. The rehearsal confirmed step 2: Supabase's admin API accepts a given id
+(`POST /auth/v1/admin/users` with `id`) and writes the `auth.identities` row, and
+an account made that way logged in on the old build without getting a second
+user row.
 
 **Contracting migration M2**, a separate small pull request, merged once the cutover
 has settled. It does not run the sync statement (step 4). It first checks that
