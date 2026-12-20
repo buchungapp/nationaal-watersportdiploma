@@ -7,22 +7,26 @@ import { useDatabase, useQuery, withTestTransaction } from "@nawadi/core";
 import { type createDatabase, schema as s } from "@nawadi/db";
 import { sql } from "drizzle-orm";
 
+// Seeded databases already have globally unique ranks. Any activation
+// of an existing degree rolls back with the test transaction.
+export async function seedDegree(rang: number, query = useQuery()) {
+  const [row] = await query
+    .insert(s.degree)
+    .values({ handle: randomUUID(), rang })
+    .onConflictDoUpdate({ target: s.degree.rang, set: { deletedAt: null } })
+    .returning({ id: s.degree.id });
+  assert.ok(row);
+  return row.id;
+}
+
 /** Two locations, one holder, and certificates of both locations. */
-export async function seedCertificates() {
-  const query = useQuery();
+export async function seedCertificates(query = useQuery()) {
   const id = () => randomUUID();
   const locationA = id();
   const locationB = id();
   const person = id();
-  const [
-    discipline,
-    course,
-    degree,
-    program,
-    curriculum,
-    gearType,
-    studentCurriculum,
-  ] = [id(), id(), id(), id(), id(), id(), id()];
+  const [discipline, course, program, curriculum, gearType, studentCurriculum] =
+    [id(), id(), id(), id(), id(), id()];
   await query.insert(s.location).values([
     { id: locationA, handle: "api-school-a", name: "School A" },
     { id: locationB, handle: "api-school-b", name: "School B" },
@@ -46,9 +50,7 @@ export async function seedCertificates() {
     title: "Kielboot",
     disciplineId: discipline,
   });
-  await query
-    .insert(s.degree)
-    .values({ id: degree, handle: "api-degree", rang: 1 });
+  const degree = await seedDegree(1, query);
   await query.insert(s.program).values({
     id: program,
     handle: "api-program",
