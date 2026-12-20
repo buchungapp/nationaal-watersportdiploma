@@ -16,7 +16,7 @@ import {
   withTestTransaction,
 } from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
-import { eq } from "drizzle-orm";
+import { eq, TransactionRollbackError } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
@@ -57,6 +57,41 @@ test("a certificate page opens one read-only repeatable-read snapshot", async (t
       isolationLevel: "repeatable read",
       accessMode: "read only",
     });
+  });
+});
+
+test("only the request transaction can see the page and its award references", async (t) => {
+  await withDatabase(await testDatabaseUri(), async () => {
+    const db = useDatabase();
+    // A raw transaction keeps the fixtures invisible to other connections
+    // without setting core's ambient transaction. Only the request's first
+    // transaction gets a savepoint on the seeded connection.
+    await assert.rejects(
+      db.transaction(async (tx) => {
+        const { locationA, curriculum } = await seed(tx);
+        t.mock.method(db, "transaction", tx.transaction.bind(tx), { times: 1 });
+        const harness = await createHarness({
+          core: coreBridgeLayer,
+          ports: {
+            resolveConnection: async ({ connectionId }) => ({
+              status: "active",
+              connection: connection(connectionId, {
+                id: locationA,
+                handle: "api-school-a",
+              }),
+            }),
+          },
+        });
+        const response = await harness.request("/v1/certificates?limit=1");
+        assert.equal(response.status, 200, await response.clone().text());
+        const page = Schema.decodeUnknownSync(CertificatePage)(
+          await response.json(),
+        );
+        assert.equal(page.items[0]?.curriculumId, curriculum);
+        tx.rollback();
+      }),
+      TransactionRollbackError,
+    );
   });
 });
 
