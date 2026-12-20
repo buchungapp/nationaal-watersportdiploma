@@ -18,7 +18,7 @@ import {
   withTestTransaction,
 } from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
-import { eq, TransactionRollbackError } from "drizzle-orm";
+import { eq, isNotNull, TransactionRollbackError } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
@@ -556,8 +556,14 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
 
 test("programme discovery is connection gated, current and paged within a course", () =>
   withTestTransaction(async () => {
-    const { course, program, curriculum, degree, discipline } = await seed();
     const query = useQuery();
+    // In this rollback-only transaction, isolate the unfiltered walk from
+    // other published programmes so it always needs just five requests.
+    await query
+      .update(s.curriculum)
+      .set({ startedAt: null })
+      .where(isNotNull(s.curriculum.startedAt));
+    const { course, program, curriculum, degree, discipline } = await seed();
     const otherCourse = randomUUID();
     const otherProgram = randomUUID();
     await query.insert(s.course).values({
@@ -590,13 +596,16 @@ test("programme discovery is connection gated, current and paged within a course
       .map((row) => row.id)
       .sort()
       .at(-1);
+    const expected: string[] = [program];
     for (const rang of [4, 5]) {
+      const sameRank: string[] = [];
       const degreeId = randomUUID();
       await query
         .insert(s.degree)
         .values({ id: degreeId, handle: `degree-${rang}`, rang });
       for (const suffix of rang === 4 ? ["a", "b"] : ["a"]) {
         const programId = randomUUID();
+        sameRank.push(programId);
         await query.insert(s.program).values({
           id: programId,
           courseId: course,
@@ -607,6 +616,7 @@ test("programme discovery is connection gated, current and paged within a course
           .insert(s.curriculum)
           .values({ programId, revision: "1", startedAt: "2025-01-01" });
       }
+      expected.push(...sameRank.sort());
     }
     const h = await createHarness({ core: coreBridgeLayer });
     const page = async (path: string, connectionId = ids.connectionNoScope) => {
@@ -629,28 +639,26 @@ test("programme discovery is connection gated, current and paged within a course
       all.map((item) => item.isConsumer),
       [true, true, true, false],
     );
-    assert.equal(new Set(all.map((item) => item.id)).size, 4);
+    assert.deepEqual(
+      all.map((item) => item.id),
+      expected,
+    );
     assert.deepEqual((await page(url, ids.connectionB)).items, all);
 
     // One item per page forces a cursor across the course boundary.
-    const expected = all.map((item) => item.id);
     if (otherCourse < course) expected.unshift(otherProgram);
     else expected.push(otherProgram);
-    const visited = new Set<string>();
-    const actual: string[] = [];
     let cursor: string | null = null;
-    do {
+    for (const [index, id] of expected.entries()) {
       const result = await page(
         `/v1/programs?limit=1${cursor ? `&cursor=${cursor}` : ""}`,
       );
-      for (const item of result.items) {
-        assert.ok(!visited.has(item.id));
-        visited.add(item.id);
-        if (expected.includes(item.id)) actual.push(item.id);
-      }
+      assert.equal(result.items.length, 1);
+      assert.equal(result.items[0]?.id, id);
       cursor = result.nextCursor;
-    } while (cursor !== null);
-    assert.deepEqual(actual, expected);
+      if (index < expected.length - 1) assert.ok(cursor);
+    }
+    assert.equal(cursor, null);
 
     const malformed = await h.request("/v1/programs?course=a%00b");
     assert.equal(malformed.status, 400);
