@@ -1745,7 +1745,8 @@ adding fields leaves issue dates unchanged.
 Update the [shared access text](../../apps/web/src/lib/api-scope-labels.ts)
 on the connect and settings screens. Show the catalogue sentence for every
 connection. Use the diploma sentence only with the base scope and retain
-the existing name and birth date clause when both scopes apply.
+the name and birth date clause when both scopes apply. Mention the certificate
+number with those fields.
 
 - “Met deze koppeling kan de app de volledige NWD-diplomalijn bekijken,
   inclusief de eisomschrijvingen.”

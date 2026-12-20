@@ -16,7 +16,7 @@ export { SCOPE_CERTIFICATE_HOLDERS_READ, SCOPE_CERTIFICATES_READ };
 export const SCOPE_LABELS: Record<Scope, string> = {
   [SCOPE_CERTIFICATES_READ]: "Uitgegeven diploma's en behaalde modules inzien",
   [SCOPE_CERTIFICATE_HOLDERS_READ]:
-    "Naam en geboortedatum van diplomahouders inzien",
+    "Diplomanummer, naam en geboortedatum van de diplomahouder inzien",
 };
 
 export function scopeLabel(scope: string) {
@@ -30,7 +30,7 @@ const certificates = "de uitgegeven diploma's van deze locatie";
 
 function modules(scopes: readonly string[]) {
   const holder = scopes.includes(SCOPE_CERTIFICATE_HOLDERS_READ)
-    ? ", met naam en geboortedatum van de diplomahouder"
+    ? ", met het diplomanummer en de naam en geboortedatum van de diplomahouder"
     : "";
   return `inclusief de behaalde modules op elk diploma${holder}`;
 }
@@ -47,7 +47,7 @@ export function describeGrant(scopes: readonly string[]) {
   if (scopes.includes(SCOPE_CERTIFICATES_READ))
     return `De toestemming geldt voor ${certificates}, ${modules(scopes)}`;
   if (scopes.includes(SCOPE_CERTIFICATE_HOLDERS_READ))
-    return "Alleen toestemming voor naam en geboortedatum van diplomahouders. Zonder toestemming voor diploma's zijn deze gegevens niet zichtbaar";
+    return "Alleen toestemming voor het diplomanummer en de naam en geboortedatum van de diplomahouder. Zonder toestemming voor diploma's zijn deze gegevens niet zichtbaar";
   return "Geen toestemming voor diploma's of gegevens van diplomahouders";
 }
 
