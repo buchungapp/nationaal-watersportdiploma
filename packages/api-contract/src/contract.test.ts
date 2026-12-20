@@ -88,7 +88,10 @@ test("each operation lists its scope and the connection header", () => {
   assert.deepEqual(getConnection.security, [{ oauth2: [] }]);
   assert.deepEqual(getDocument.security, []);
   assert.deepEqual(spec.security, []);
-  for (const operation of [listCertificates, getConnection]) {
+  const catalogue = [getOperation(spec, "/v1/curricula/{id}")];
+  for (const operation of catalogue)
+    assert.deepEqual(operation.security, [{ oauth2: [] }]);
+  for (const operation of [listCertificates, getConnection, ...catalogue]) {
     const header = operation.parameters.filter((p) => p.in === "header");
     assert.deepEqual(
       header.map((p) => [p.name, p.required]),
