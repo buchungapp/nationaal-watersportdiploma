@@ -27,6 +27,10 @@ where cert.issued_at is not null and cert.deleted_at is null and (
 select cm.curriculum_id, cm.module_id
 from curriculum_module cm
 join curriculum r on r.id = cm.curriculum_id
+join program p on p.id = r.program_id and p.deleted_at is null
+join course c on c.id = p.course_id and c.deleted_at is null
+join discipline d on d.id = c.discipline_id and d.deleted_at is null
+join degree l on l.id = p.degree_id and l.deleted_at is null
 join module m on m.id = cm.module_id
 left join curriculum_competency cc on cc.curriculum_id = r.id and cc.module_id = m.id and cc.deleted_at is null
 left join competency k on k.id = cc.competency_id and k.deleted_at is null
