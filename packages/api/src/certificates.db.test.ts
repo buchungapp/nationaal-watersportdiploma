@@ -343,12 +343,17 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
     // Display order differs from both insertion and alphabetical order.
     // The second diploma includes the tied pair after the profile merge.
     const modules = [
-      { id: randomUUID(), title: "Basis", handle: "zeilen", weight: 1 },
-      { id: randomUUID(), title: "Handeling", handle: "handeling", weight: 2 },
+      { id: randomUUID(), title: "Basis", handle: "api-zeilen", weight: 1 },
+      {
+        id: randomUUID(),
+        title: "Handeling",
+        handle: "api-handeling",
+        weight: 2,
+      },
       {
         id: randomUUID(),
         title: "Wedstrijdzeilen",
-        handle: "wedstrijd",
+        handle: "api-wedstrijd",
         weight: 2,
       },
     ];

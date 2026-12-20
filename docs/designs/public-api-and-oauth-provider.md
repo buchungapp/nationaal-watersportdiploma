@@ -1782,7 +1782,7 @@ across curricula. A module is core when every competency is required. Flag
 empty modules and mixed flags on published and scheduled revisions in
 the data check before release. Exclude drafts and deleted catalogue entries
 from editorial checks. Separately flag deleted revisions or ancestors that
-a school can still select for manual issuance, and stale module or
+manual issuance or imports can still select, and stale module or
 competency links still selectable for issuance. Repeat the check when
 publishing or editing curricula. Core means
 recommended, with no implied prerequisite.
@@ -1925,7 +1925,8 @@ It uses [PostgreSQL's row security setting](https://www.postgresql.org/docs/curr
 to fail if policies would filter the results. Hold production rollout until
 all three queries succeed and return no rows on the target data. They
 cover issued diplomas, editorial consistency and issuance risks. The last
-query distinguishes manual selection from pending cohort allocations,
+query distinguishes manual selection (including imports that do not
+require a matching school offering) from pending cohort allocations,
 which retain the assigned revision after a replacement starts.
 
 Pause diploma issuance and curriculum edits, including imports, and drain

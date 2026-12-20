@@ -47,19 +47,14 @@ having count(k.id) = 0 or count(distinct cc.is_required) filter (where k.id is n
 -- Only flag stale links on revisions still reachable for issuance.
 -- Existing awards on historical revisions are checked by the first query.
 with candidates as (
-  -- A school needs the discipline, matching gear and selectable competencies.
+  -- Imports can select gear without a matching school offering.
   -- Consider ties for latest start and revisions scheduled to take over.
   select r.id as curriculum_id, 'manual' as source
   from curriculum r
-  join program p on p.id = r.program_id
-  join course c on c.id = p.course_id
   where r.started_at is not null
     and exists (
-      select 1 from location_resource_link offered
-      join location_resource_link gear on gear.location_id = offered.location_id
-      join curriculum_gear_link gl on gl.gear_type_id = gear.gear_type_id
-      where offered.discipline_id = c.discipline_id and gl.curriculum_id = r.id
-        and offered.deleted_at is null and gear.deleted_at is null and gl.deleted_at is null
+      select 1 from curriculum_gear_link gl
+      where gl.curriculum_id = r.id and gl.deleted_at is null
     )
     and not exists (
       select 1 from curriculum newer
