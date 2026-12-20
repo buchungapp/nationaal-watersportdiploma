@@ -23,7 +23,11 @@ import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
 import type { ResolvedConnection } from "./ports.ts";
-import { seedCertificates as seed, testDatabaseUri } from "./test-database.ts";
+import {
+  seedCertificates as seed,
+  seedDegree,
+  testDatabaseUri,
+} from "./test-database.ts";
 import {
   BOTH_SCOPES,
   createHarness,
@@ -346,8 +350,7 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       locationA,
       program,
       course,
-      degree,
-    } = await seed();
+    } = await seed(useQuery(), 3);
     const query = useQuery();
     // Display order differs from both insertion and alphabetical order.
     // The second diploma includes the tied pair after the profile merge.
@@ -411,10 +414,6 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       },
     });
     // A replacement revision and a higher level change discovery only.
-    await query
-      .update(s.degree)
-      .set({ rang: 3 })
-      .where(eq(s.degree.id, degree));
     const replacement = randomUUID();
     await query.insert(s.curriculum).values({
       id: replacement,
@@ -422,10 +421,9 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       revision: "replacement",
       startedAt: "2025-03-01",
     });
-    const level = randomUUID();
+    const level = await seedDegree(4);
     const higher = randomUUID();
     const revision = randomUUID();
-    await query.insert(s.degree).values({ id: level, handle: "four", rang: 4 });
     await query.insert(s.program).values({
       id: higher,
       courseId: course,
@@ -604,10 +602,7 @@ test("programme discovery is connection gated, current and paged within a course
     const expected: string[] = [program];
     for (const rang of [4, 5]) {
       const sameRank: string[] = [];
-      const degreeId = randomUUID();
-      await query
-        .insert(s.degree)
-        .values({ id: degreeId, handle: `degree-${rang}`, rang });
+      const degreeId = await seedDegree(rang);
       for (const suffix of rang === 4 ? ["a", "b"] : ["a"]) {
         const programId = randomUUID();
         sameRank.push(programId);

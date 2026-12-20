@@ -20,7 +20,7 @@ export async function seedDegree(rang: number, query = useQuery()) {
 }
 
 /** Two locations, one holder, and certificates of both locations. */
-export async function seedCertificates(query = useQuery()) {
+export async function seedCertificates(query = useQuery(), rank = 1) {
   const id = () => randomUUID();
   const locationA = id();
   const locationB = id();
@@ -51,7 +51,7 @@ export async function seedCertificates(query = useQuery()) {
     title: "Kielboot",
     disciplineId: discipline,
   });
-  const degree = await seedDegree(1, query);
+  const degree = await seedDegree(rank, query);
   await query.insert(s.program).values({
     id: program,
     handle: "api-program",
