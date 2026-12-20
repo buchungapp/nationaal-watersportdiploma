@@ -101,16 +101,16 @@ test("validation reports the certificate id and field path only", () => {
     () => validateCertificate(invalid({ id: "not-a-uuid", number: "short" })),
     { message: "Certificate (invalid UUID) failed validation at id." },
   );
-  // Nothing outside the resource is written.
-  assert.throws(
-    () =>
-      validateCertificate({
-        ...item,
-        curriculumId: item.id,
-        moduleIds: [],
-      } as never),
-    { message: `Certificate ${item.id} failed validation at curriculumId.` },
-  );
+  // Reject each API-only field independently, including an empty award list.
+  for (const [key, value] of Object.entries({
+    curriculumId: item.id,
+    moduleIds: [],
+    extra: "private value",
+  })) {
+    assert.throws(() => validateCertificate({ ...item, [key]: value }), {
+      message: `Certificate ${item.id} failed validation at ${key}.`,
+    });
+  }
 });
 
 const now = new Date("2026-12-18T15:30:00.991Z");
