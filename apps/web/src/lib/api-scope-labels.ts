@@ -25,16 +25,29 @@ export function scopeLabel(scope: string) {
     : scope;
 }
 
-export function describeAccess(scopes: readonly string[]) {
-  const catalogue =
-    "de volledige NWD-diplomalijn bekijken, inclusief de eisomschrijvingen";
-  if (!scopes.includes(SCOPE_CERTIFICATES_READ)) {
-    return `${catalogue}. De app kan geen diploma's of gegevens van diplomahouders inzien`;
-  }
+const catalogue = "de volledige NWD-diplomalijn";
+const certificates = "de uitgegeven diploma's van deze locatie";
+
+function modules(scopes: readonly string[]) {
   const holder = scopes.includes(SCOPE_CERTIFICATE_HOLDERS_READ)
     ? ", met naam en geboortedatum van de diplomahouder"
     : "";
-  return `${catalogue}. De app kan de uitgegeven diploma's van deze locatie inzien, inclusief de behaalde modules op elk diploma${holder}`;
+  return `inclusief de behaalde modules op elk diploma${holder}`;
+}
+
+export function describeAccess(scopes: readonly string[]) {
+  const access = `${catalogue} bekijken, inclusief de eisomschrijvingen`;
+  return scopes.includes(SCOPE_CERTIFICATES_READ)
+    ? `${access}. De app kan ${certificates} inzien, ${modules(scopes)}`
+    : `${access}. De app kan geen diploma's of gegevens van diplomahouders inzien`;
+}
+
+// Settings knows the school's grant, which can exceed the app's current permissions.
+export function describeGrant(scopes: readonly string[]) {
+  const grant = `De locatie gaf toestemming voor inzage in ${catalogue}, inclusief de eisomschrijvingen`;
+  return scopes.includes(SCOPE_CERTIFICATES_READ)
+    ? `${grant}. De toestemming geldt ook voor ${certificates}, ${modules(scopes)}`
+    : `${grant}. De toestemming geldt niet voor diploma's of gegevens van diplomahouders`;
 }
 
 /** What approving `requested` would add to and remove from `current`. */

@@ -6,34 +6,52 @@
 import { describe, expect, it } from "vitest";
 import {
   describeAccess,
+  describeGrant,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "./api-scope-labels";
 
 describe("describeAccess", () => {
-  it("includes the catalogue independently of scopes", () => {
-    expect(describeAccess([])).toContain("eisomschrijvingen");
+  const catalogue =
+    "de volledige NWD-diplomalijn bekijken, inclusief de eisomschrijvingen.";
+  const noCertificates = `${catalogue} De app kan geen diploma's of gegevens van diplomahouders inzien`;
+  const certificates = `${catalogue} De app kan de uitgegeven diploma's van deze locatie inzien, inclusief de behaalde modules op elk diploma`;
+
+  it("only grants catalogue access without scopes", () => {
+    expect(describeAccess([])).toBe(noCertificates);
   });
 
-  it("names the certificates for certificates:read", () => {
-    expect(describeAccess([SCOPE_CERTIFICATES_READ])).toContain(
-      "uitgegeven diploma's van deze locatie inzien, inclusief de behaalde modules op elk diploma",
+  it("only grants catalogue access with the holder scope alone", () => {
+    expect(describeAccess([SCOPE_CERTIFICATE_HOLDERS_READ])).toBe(
+      noCertificates,
     );
   });
 
-  it("adds the holder's name and date of birth with certificate_holders:read", () => {
+  it("includes awarded modules without naming the holder for certificates:read", () => {
+    expect(describeAccess([SCOPE_CERTIFICATES_READ])).toBe(certificates);
+  });
+
+  it("adds the holder's name and date of birth with both scopes", () => {
     expect(
       describeAccess([SCOPE_CERTIFICATES_READ, SCOPE_CERTIFICATE_HOLDERS_READ]),
-    ).toContain(
-      "uitgegeven diploma's van deze locatie inzien, inclusief de behaalde modules op elk diploma, met naam en geboortedatum van de diplomahouder",
-    );
+    ).toBe(`${certificates}, met naam en geboortedatum van de diplomahouder`);
   });
+});
 
-  it("promises no certificates for certificate_holders:read alone", () => {
-    const sentence = describeAccess([SCOPE_CERTIFICATE_HOLDERS_READ]);
-    expect(sentence).toContain("geen diploma's");
-    expect(sentence).not.toContain(
-      "van deze locatie inzien, inclusief de behaalde modules op elk diploma",
+describe("describeGrant", () => {
+  it("reports the school approval independently of the app's current access", () => {
+    const full = describeGrant([
+      SCOPE_CERTIFICATES_READ,
+      SCOPE_CERTIFICATE_HOLDERS_READ,
+    ]);
+    expect(full).toContain("De locatie gaf toestemming");
+    expect(full).toContain("met naam en geboortedatum");
+    expect(full).not.toContain("De app kan");
+    expect(describeGrant([SCOPE_CERTIFICATES_READ])).not.toContain(
+      "met naam en geboortedatum",
+    );
+    expect(describeGrant([SCOPE_CERTIFICATE_HOLDERS_READ])).toContain(
+      "geldt niet voor diploma's",
     );
   });
 });

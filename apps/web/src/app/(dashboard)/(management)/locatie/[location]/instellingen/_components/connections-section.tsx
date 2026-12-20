@@ -21,7 +21,7 @@ import {
 import { Divider } from "~/app/(dashboard)/_components/divider";
 import { Subheading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { describeAccess } from "~/lib/api-scope-labels";
+import { describeGrant } from "~/lib/api-scope-labels";
 import dayjs from "~/lib/dayjs";
 
 export type LocationConnection = {
@@ -109,9 +109,9 @@ export default function ConnectionsSection({
         Koppelingen
       </Subheading>
       <Text>
-        Apps die je aan deze locatie hebt gekoppeld. Ze kunnen gegevens van deze
-        locatie inzien, maar niets wijzigen. Je koppelt een app vanuit die app
-        zelf.
+        Hier zie je waarvoor deze locatie toestemming heeft gegeven. NWD kan de
+        toegang van een app beperken of tijdelijk uitschakelen. Een app mag geen
+        gegevens wijzigen.
       </Text>
 
       {connections.length === 0 ? (
@@ -138,9 +138,9 @@ export default function ConnectionsSection({
               />
             </div>
             <DescriptionList className="mt-4">
-              <DescriptionTerm>Toegang</DescriptionTerm>
+              <DescriptionTerm>Toestemming van deze locatie</DescriptionTerm>
               <DescriptionDetails>
-                De app kan {describeAccess(connection.scopes)}.
+                {describeGrant(connection.scopes)}.
               </DescriptionDetails>
               <DescriptionTerm>Gekoppeld door</DescriptionTerm>
               <DescriptionDetails>
