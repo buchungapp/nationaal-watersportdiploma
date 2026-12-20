@@ -135,9 +135,9 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       .update(s.course)
       .set({ title: " \t " })
       .where(eq(s.course.id, course));
-    const modules = ["zulu", "alpha"].map((handle) => ({
+    const modules = ["zulu", "alpha", "middle"].map((handle) => ({
       id: randomUUID(),
-      weight: 1,
+      weight: handle === "middle" ? 1 : 2,
       title: " \t\u00a0 ",
       handle,
     }));
@@ -147,9 +147,9 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       .values(
         modules.map((m) => ({ moduleId: m.id, curriculumId: curriculum })),
       );
-    const skills = ["second", "first"].map((handle) => ({
+    const skills = ["second", "first", "third"].map((handle) => ({
       id: randomUUID(),
-      weight: 1,
+      weight: handle === "third" ? 1 : 2,
       title: " \t\u00a0 ",
       handle,
       type: "skill" as const,
@@ -171,11 +171,13 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
     assert.equal(body.program.course.title, "api-course");
     assert.deepEqual(
       body.modules.map((m) => m.title),
-      ["alpha", "zulu"],
+      ["middle", "alpha", "zulu"],
     );
     for (const m of body.modules) {
       // The same shared skills have distinct IDs in each module.
-      const expected = [...skills].reverse().map((skill) => {
+      const expected = ["third", "first", "second"].map((handle) => {
+        const skill = skills.find((item) => item.handle === handle);
+        assert.ok(skill);
         const occurrence = occurrences.find(
           (row) => row.moduleId === m.id && row.competencyId === skill.id,
         );
