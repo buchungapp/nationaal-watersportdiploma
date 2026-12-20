@@ -271,8 +271,8 @@ const decodeCertificate = Schema.decodeUnknownExit(ExportCertificate, {
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
 /**
- * Validates one item against the contract's full variant, the one definition
- * of the certificate resource. The error names the certificate id and the
+ * ExportCertificate preserves the original file format and rejects API-only
+ * curriculum and module fields. The error names the certificate id and the
  * field path only: issue messages can repeat private values.
  */
 export function validateCertificate(item: Certificate.IssuedCertificate) {

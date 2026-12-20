@@ -64,6 +64,8 @@ export function certificate(
   return {
     id,
     issuedAt,
+    curriculumId: "00000000-0000-4000-8000-000000000010",
+    moduleIds: [],
     title: "Zwaardboot 1-mans Basis",
     location: { id: locationId, handle: "jachthaven", name: "Jachthaven" },
     course: { handle: "zwaardboot-1-mans", title: "Zwaardboot 1-mans" },

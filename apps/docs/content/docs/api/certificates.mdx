@@ -21,6 +21,8 @@ With `certificate_holders:read`:
   "items": [
     {
       "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
+      "curriculumId": "00000000-0000-4000-8000-000000000010",
+      "moduleIds": ["00000000-0000-4000-8000-000000000021"],
       "issuedAt": "2026-05-01T09:30:00.123456Z",
       "title": "Jachtzeilen Zee 3",
       "location": {
@@ -66,22 +68,29 @@ Without `certificate_holders:read`, the holder has only its `id`, and `number` i
   "items": [
     {
       "id": "0b7f8a46-2f0c-4b8e-9d1a-3c5e7f9a1b2c",
+      "curriculumId": "00000000-0000-4000-8000-000000000010",
+      "moduleIds": ["00000000-0000-4000-8000-000000000021"],
       "issuedAt": "2026-05-01T09:30:00.123456Z",
-      "title": "Zwaardboot 1-mans Jeugd 1",
+      "title": "Jachtzeilen Zee 3",
       "location": {
         "id": "9e8d7c6b-5a49-4382-a716-1504f3e2d1c0",
         "handle": "jachthaven",
         "name": "Jachthaven"
       },
-      "course": { "handle": "zwaardboot-1-mans-jeugd", "title": "Zwaardboot 1-mans Jeugd" },
-      "discipline": { "handle": "zwaardboot", "title": "Zwaardboot" },
-      "gearType": { "handle": "optimist", "title": "Optimist" },
-      "degree": { "handle": "niveau-1", "title": "1", "rank": 1 },
+      "course": { "handle": "jacht-kajuitzeilen-zee-volwassenen", "title": "Jachtzeilen Zee" },
+      "discipline": { "handle": "jachtzeilen", "title": "Jachtzeilen" },
+      "gearType": { "handle": "scherp-jacht-enkel-roer-8-9m", "title": "Scherp jacht enkel roer (8-9m)" },
+      "degree": { "handle": "niveau-3", "title": "3", "rank": 3 },
       "categories": [
         {
           "type": { "handle": "leeftijdscategorie", "title": "Leeftijdscategorie" },
-          "handle": "jeugd",
-          "title": "Jeugd"
+          "handle": "volwassenen",
+          "title": "(Jong)Volwassenen"
+        },
+        {
+          "type": { "handle": "vaarwater", "title": "Vaarwater" },
+          "handle": "zee",
+          "title": "Zee"
         }
       ],
       "holder": { "id": "6a1d3e5f-7b9c-4d2e-8f1a-2b3c4d5e6f70" }
@@ -123,6 +132,8 @@ An unknown query parameter is refused with [`validation_failed`](/docs/api/error
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `id` | UUID | The certificate. Use it as the key in your own data. |
+| `curriculumId` | UUID | Published revision behind the diploma. |
+| `moduleIds` | UUID array | Modules shown on this diploma in display order. |
 | `issuedAt` | date-time | When the certificate was issued. UTC, always six fractional digits, such as `2026-05-01T09:30:00.123456Z`. |
 | `title` | string | The course title, a space, and the degree title. Never empty. |
 | `location` | object | The location that issued the certificate: `id` (UUID), `handle` and `name`. |
@@ -149,3 +160,15 @@ A **handle** is a short, readable identifier, such as `zwaardboot-1-mans`. When 
 | `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | No active connection for this app and id | Check the id and stop calling for this connection. |
 
 All errors are listed on [Errors](/docs/api/errors).
+
+## Display the modules
+
+Fetch `GET /v1/curricula/{curriculumId}` once per distinct revision during a sync,
+using the same token and connection. Select the entries in `modules` whose
+`id` appears in this certificate's `moduleIds`. An empty list means no modules
+are recorded on this diploma. Keep the gear type from the certificate.
+The competencies explain the module as a whole. Some may have been assessed
+earlier. A different diploma can award other modules on the same boat.
+
+If you already imported certificates, repeat your initial sync to fill these
+fields. Their addition leaves issue dates unchanged.

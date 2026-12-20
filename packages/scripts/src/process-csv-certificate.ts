@@ -6,6 +6,7 @@ import {
   User,
   withDatabase,
   withSupabaseClient,
+  withTransaction,
 } from "@nawadi/core";
 import { array } from "@nawadi/lib";
 import csv from "csvtojson";
@@ -92,37 +93,6 @@ async function main(filePath: string) {
     try {
       console.info(`Processing ${row.Voornaam} ${row.Achternaam}`);
 
-      // biome-ignore lint/suspicious/noImplicitAnyLet: intentional
-      let user;
-
-      if (row["E-mailadres"]) {
-        user = await User.getOrCreateFromEmail({
-          email: row["E-mailadres"],
-          displayName: row.Voornaam,
-        });
-      }
-
-      const person = await User.Person.getOrCreate({
-        userId: user?.id,
-        firstName: row.Voornaam,
-        lastName: row.Achternaam,
-        lastNamePrefix: row.Tussenvoegsels,
-        dateOfBirth: row.Geboortedatum.toISOString(),
-        birthCity: row.Geboorteplaats,
-        birthCountry: "nl",
-      });
-
-      await User.Person.createLocationLink({
-        personId: person.id,
-        locationId: location,
-      });
-
-      await User.Actor.upsert({
-        locationId: location,
-        type: "student",
-        personId: person.id,
-      });
-
       const program = array.findItem({
         items: allPrograms,
         predicate: (program) => program.handle === row.programma,
@@ -164,30 +134,61 @@ async function main(filePath: string) {
         },
       ]);
 
-      // Start student curriculum
-      const { id: studentCurriculumId } = await Student.Curriculum.start({
-        curriculumId: curriculum.id,
-        personId: person.id,
-        gearTypeId: gearType.id,
-      });
+      await withTransaction(async () => {
+        const user = row["E-mailadres"]
+          ? await User.getOrCreateFromEmail({
+              email: row["E-mailadres"],
+              displayName: row.Voornaam,
+            })
+          : undefined;
 
-      // Start certificate
-      const { id: certificateId } = await Student.Certificate.startCertificate({
-        locationId: location,
-        studentCurriculumId,
-      });
+        const person = await User.Person.getOrCreate({
+          userId: user?.id,
+          firstName: row.Voornaam,
+          lastName: row.Achternaam,
+          lastNamePrefix: row.Tussenvoegsels,
+          dateOfBirth: row.Geboortedatum.toISOString(),
+          birthCity: row.Geboorteplaats,
+          birthCountry: "nl",
+        });
 
-      // Add completed competencies
-      await Student.Certificate.completeCompetency({
-        certificateId,
-        studentCurriculumId,
-        competencyId: modules.flat(),
-      });
+        await User.Person.createLocationLink({
+          personId: person.id,
+          locationId: location,
+        });
 
-      // Complete certificate
-      await Student.Certificate.completeCertificate({
-        certificateId,
-        visibleFrom: new Date().toISOString(),
+        await User.Actor.upsert({
+          locationId: location,
+          type: "student",
+          personId: person.id,
+        });
+
+        // Start student curriculum
+        const { id: studentCurriculumId } = await Student.Curriculum.start({
+          curriculumId: curriculum.id,
+          personId: person.id,
+          gearTypeId: gearType.id,
+        });
+
+        // Start certificate
+        const { id: certificateId } =
+          await Student.Certificate.startCertificate({
+            locationId: location,
+            studentCurriculumId,
+          });
+
+        // Add completed competencies
+        await Student.Certificate.completeCompetency({
+          certificateId,
+          studentCurriculumId,
+          competencyId: modules.flat(),
+        });
+
+        // Complete certificate
+        await Student.Certificate.completeCertificate({
+          certificateId,
+          visibleFrom: new Date().toISOString(),
+        });
       });
     } catch (error) {
       erroredRows.push(row);

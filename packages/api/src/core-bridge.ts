@@ -1,5 +1,5 @@
 import type { ServiceUnavailable } from "@nawadi/api-contract";
-import { Api, Certificate } from "@nawadi/core";
+import { Api, Certificate, withTransaction } from "@nawadi/core";
 import { context as otelContext } from "@opentelemetry/api";
 import { suppressTracing } from "@opentelemetry/core";
 import { Context, Effect, Layer } from "effect";
@@ -8,7 +8,18 @@ import { apiError } from "./envelope.ts";
 import { RequestContext } from "./request-context.ts";
 
 export type ListIssuedInput = Parameters<typeof Certificate.listIssued>[0];
-export type IssuedPage = Awaited<ReturnType<typeof Certificate.listIssued>>;
+async function listIssued(input: ListIssuedInput) {
+  // Withdrawal removes completion rows and hides the certificate atomically.
+  // Read the authorized page and its awards from the same snapshot.
+  return withTransaction(
+    async () => {
+      const page = await Certificate.listIssued(input);
+      return { ...page, items: await Api.Catalogue.withModules(page.items) };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+}
+export type IssuedPage = Awaited<ReturnType<typeof listIssued>>;
 
 /**
  * The handlers' only way into core. Each call runs a promise from core inside
@@ -122,6 +133,6 @@ export const coreBridgeLayer = Layer.succeed(
   CoreBridge,
   CoreBridge.of({
     getCurriculum: (id) => runCore(() => Api.Catalogue.getCurriculum(id)),
-    listIssued: (input) => runCore(() => Certificate.listIssued(input)),
+    listIssued: (input) => runCore(() => listIssued(input)),
   }),
 );

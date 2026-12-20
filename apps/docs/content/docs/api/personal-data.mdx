@@ -7,7 +7,7 @@ Most certificate holders are minors: children and teenagers who took a course at
 
 ## Ask for the holder scope only if you need it
 
-The scope `certificates:read` returns, for each certificate, its `id`, `issuedAt`, `title`, `location`, `course`, `discipline`, `gearType`, `degree` and `categories`, and for the holder only `holder.id`. It returns no name, no date of birth and no certificate number. That does not make it free of personal data: the certificate `id` opens a shareable page showing the completed modules, as described in [The certificate id opens a shareable page](#the-certificate-id-opens-a-shareable-page).
+The scope `certificates:read` returns, for each certificate, its `id`, `issuedAt`, `title`, `location`, `course`, `discipline`, `gearType`, `degree`, `categories`, `curriculumId` and `moduleIds`, and for the holder only `holder.id`. It returns no name, no date of birth and no certificate number. That does not make it free of personal data: the certificate `id` opens a shareable page showing the completed modules, as described in [The certificate id opens a shareable page](#the-certificate-id-opens-a-shareable-page).
 
 The scope `certificate_holders:read` adds:
 

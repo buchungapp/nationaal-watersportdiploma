@@ -47,6 +47,35 @@ test("the committed openapi.json equals the generated document", () => {
   assert.deepEqual(JSON.parse(committed), makeOpenApiDocument());
 });
 
+test("response objects allow future fields while lean certificates exclude protected fields", () => {
+  const { schemas } = makeOpenApiDocument().components;
+  for (const name of [
+    "CertificatePage",
+    "CertificateWithHolder",
+    "CertificateWithoutHolder",
+    "HolderWithDetails",
+    "HolderWithoutDetails",
+    "Curriculum",
+    "Connection",
+  ]) {
+    const schema = schemas[name];
+    assert.ok(schema, name);
+    assert.doesNotMatch(
+      JSON.stringify(schema),
+      /"additionalProperties":false/,
+      name,
+    );
+  }
+  assert.deepStrictEqual(schemas.CertificateWithoutHolder?.not, {
+    anyOf: [{ required: ["number"] }],
+  });
+  assert.deepStrictEqual(schemas.HolderWithoutDetails?.not, {
+    anyOf: ["firstName", "lastNamePrefix", "lastName", "dateOfBirth"].map(
+      (key) => ({ required: [key] }),
+    ),
+  });
+});
+
 test("the document declares the oauth2 client credentials scheme", () => {
   const spec = makeOpenApiDocument();
   assert.equal(spec.openapi, "3.1.0");

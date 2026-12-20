@@ -88,3 +88,54 @@ export async function getCurriculum(id: string) {
   `);
   return result.rows.at(0);
 }
+
+// Resolve only the IDs in the authorized page. Group multiple competencies
+// into one module and retain merge duplicates on their original diplomas.
+export async function withModules<T extends { id: string }>(
+  items: readonly T[],
+) {
+  if (!items.length) return [];
+  const result = await useQuery().execute<{
+    id: string;
+    curriculumId: string;
+    moduleIds: string[];
+    valid: boolean;
+  }>(sql`
+  select cert.id,r.id as "curriculumId",coalesce(awards.ids,'{}') as "moduleIds",coalesce(awards.valid,true) as valid
+  from ${catalogue}
+  join student_curriculum sc on sc.curriculum_id=r.id
+  join certificate cert on cert.student_curriculum_id=sc.id
+  cross join lateral (
+    select array_agg(distinct_modules.id order by weight,handle) as ids,bool_and(ok) as valid
+    from (
+      select m.id,m.weight,m.handle,bool_and(
+        done.student_curriculum_id=sc.id and cc.curriculum_id=r.id
+        and cm.curriculum_id is not null and cm.deleted_at is null and m.deleted_at is null
+        and cc.deleted_at is null and k.deleted_at is null
+      ) as ok
+      from student_completed_competency done
+      join curriculum_competency cc on cc.id=done.curriculum_module_competency_id
+      join competency k on k.id=cc.competency_id
+      join module m on m.id=cc.module_id
+      left join curriculum_module cm on cm.module_id=m.id and cm.curriculum_id=r.id
+      where done.certificate_id=cert.id
+      group by m.id
+    ) distinct_modules
+  ) awards
+  where ${published} and cert.id in (${sql.join(
+    items.map((item) => sql`${item.id}`),
+    sql`,`,
+  )})
+ `);
+  const byId = new Map(result.rows.map((row) => [row.id, row]));
+  return items.map((item) => {
+    const refs = byId.get(item.id);
+    if (!refs?.valid)
+      throw new Error("Unresolvable certificate curriculum or module");
+    return {
+      ...item,
+      curriculumId: refs.curriculumId,
+      moduleIds: refs.moduleIds,
+    };
+  });
+}

@@ -1738,8 +1738,8 @@ it cannot list certificates. Include this case in consent and API tests.
 
 The modules form part of the issued diploma and are already visible via
 its share link (section 10). Include them on both certificate variants.
-This gives existing grants structured bulk access without a new permission,
-migration or renewed consent. Matching-only integrations also receive the
+This gives existing grants structured bulk access without a new permission
+or renewed consent. Matching-only integrations also receive the
 IDs. They can discard them. Backfill by repeating the initial sync because
 adding fields leaves issue dates unchanged.
 
@@ -1779,7 +1779,12 @@ handle. Use the existing title fallback to handle. Keep missing requirements
 as null. The competency ID identifies this occurrence and its requirement.
 The same shared module can have different requirements and classifications
 across curricula. A module is core when every competency is required. Flag
-empty modules and mixed flags in the data check before release. Core means
+empty modules and mixed flags on published and scheduled revisions in
+the data check before release. Exclude drafts and deleted catalogue entries
+from editorial checks. Separately flag deleted revisions or ancestors that
+manual issuance or imports can still select, and stale module or
+competency links still selectable for issuance. Repeat the check when
+publishing or editing curricula. Core means
 recommended, with no implied prerequisite.
 
 Match the declared single path segment before authentication. Preserve
@@ -1811,6 +1816,12 @@ competencies were assessed that day. A genuinely empty diploma returns
 `moduleIds: []`. Use one bounded query for the page or a batched
 lookup over its IDs. Keep completion joins out of
 the base pagination and the existing export shape.
+
+At issuance, check submitted competencies against the enrolment, published
+revision and live module and competency links inside the issuing transaction.
+The release check cannot account for forms left open across catalogue edits,
+changes to a school's offerings or awards withdrawn and reissued later.
+Reject a stale selection as a whole. A superseded published revision remains valid.
 
 Before rollout, check visible certificates for unpublished or deleted
 revisions, links outside the revision and missing module definitions.
@@ -1904,11 +1915,37 @@ intermediate revision builds.
 | A | Roadmap and section 15 | Review the worked case, access matrix and failure behaviour |
 | B | School consent, scope descriptions and export compatibility fixtures | Both scopes, base alone and holder alone render accurately. Existing export still validates with its strict original schema |
 | C | Curriculum lookup, shared publication rule, path handling and error docs | Test admission order, detail shape, historical reads, deleted records, unavailable IDs, null text, ties and rate headers |
-| D | Required certificate references and partner backfill guide | Compare with individual diplomas after a merge, test duplicates, empty awards, school isolation, visibility, withdrawals, both variants and unchanged export |
+| D | Required certificate references, completion index and partner backfill guide | Compare with individual diplomas after a merge, test duplicates, empty awards, school isolation, visibility, withdrawals, both variants and unchanged export |
 | E | Programme list, course filter, partner walkthrough and end-to-end tests | Run section 15.6 plus cursor mismatch, equal ranks, consumer boundary, empty course, last page and revision rollover |
 
 Use isolated test data for the stack. Include a read-only consistency check
-in D for the release operator. Hold production rollout until that check
-passes on the target data. Stage the consent text and routes together so
-the wording matches the deployed behaviour. No database migration or
-production promotion is part of this stack.
+in D for the release operator. Run [the check](../../packages/scripts/src/check-certificate-modules.sql)
+standalone with error handling enabled (`psql -X -v ON_ERROR_STOP=1`).
+It uses [PostgreSQL's row security setting](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
+to fail if policies would filter the results. Hold production rollout until
+all three queries succeed and return no rows on the target data. They
+cover issued diplomas, editorial consistency and issuance risks. The last
+query distinguishes manual selection (including imports that do not
+require a matching school offering) from pending cohort allocations,
+which retain the assigned revision after a replacement starts.
+
+Pause diploma issuance and curriculum edits, including imports, and drain
+in-flight writes before the final check. Keep writes paused through cutover
+until all writers use the new award validation. If the check fails, abort
+the rollout and repeat the check after corrections. Stage the consent text
+and routes together so the wording matches the deployed behaviour.
+
+Apply migrations 0048 and 0049 by hand before the certificate fields go
+live. The module lookup joins on certificate ID alone to detect mismatched
+student curriculum IDs. The primary key starts with the student curriculum ID. A
+production plan for a full v1 page repeated the index scan for every
+certificate, so 0048 indexes `student_completed_competency(certificate_id)`
+including merge duplicates. 0049 is the standard row-level security step.
+
+Schedule this during low write activity. The transactional
+[PostgreSQL index build](https://www.postgresql.org/docs/current/sql-createindex.html)
+allows reads and blocks writes to the completion table until commit.
+Use the same five-second lock timeout as C1. It bounds lock acquisition
+only. A concurrent build would require a separate nontransactional procedure.
+The index is compatible with the previous app and can stay on rollback.
+Production promotion remains manual.

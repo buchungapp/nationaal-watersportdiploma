@@ -8,6 +8,8 @@ export const connectionId = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
 
 const base = {
   id: certificateId,
+  curriculumId: "00000000-0000-4000-8000-000000000010",
+  moduleIds: [],
   issuedAt: "2026-05-01T09:30:00.123456Z",
   title: "Zwaardboot 1-mans Basis",
   location: { id: locationId, handle: "jachthaven", name: "Jachthaven" },

@@ -151,6 +151,10 @@ export const studentCompletedCompetency = pgTable(
       ],
       name: "student_completed_competency_pk",
     }),
+    // Diploma reads include historical merge duplicates and validate the enrolment.
+    index("student_completed_competency_idx_certificate").on(
+      table.certificateId,
+    ),
     uniqueIndex("student_completed_competency_unq_active_non_merge")
       .on(table.studentCurriculumId, table.competencyId)
       .where(

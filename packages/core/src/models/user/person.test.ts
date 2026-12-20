@@ -137,6 +137,76 @@ async function createCurriculumFixture(prefix: string) {
   };
 }
 
+test("issuance rechecks stale competency links and accepts published superseded revisions", () =>
+  withTestTransaction(async () => {
+    const query = useQuery();
+    const location = await Location.create({
+      handle: "stale-award",
+      name: "School",
+    });
+    const { id: personId } = await User.Person.getOrCreate({
+      firstName: "Stale",
+      lastName: "Selection",
+    });
+    const {
+      curriculumId,
+      gearTypeId,
+      module1Id,
+      curriculumCompetency1Id,
+      curriculumCompetency2Id,
+    } = await createCurriculumFixture("stale-award");
+    const { id: studentCurriculumId } = await Student.Curriculum.start({
+      personId,
+      curriculumId,
+      gearTypeId,
+    });
+    const { id: certificateId } = await Student.Certificate.startCertificate({
+      locationId: location.id,
+      studentCurriculumId,
+    });
+    const [revision] = await query
+      .select()
+      .from(s.curriculum)
+      .where(eq(s.curriculum.id, curriculumId));
+    assert.ok(revision);
+    await query.insert(s.curriculum).values({
+      programId: revision.programId,
+      revision: "B",
+      startedAt: dayjs().toISOString(),
+    });
+    const record = () =>
+      Student.Certificate.completeCompetency({
+        certificateId,
+        studentCurriculumId,
+        competencyId: [curriculumCompetency1Id, curriculumCompetency2Id],
+      });
+    const setModuleDeleted = (deletedAt: string | null) =>
+      query
+        .update(s.curriculumModule)
+        .set({ deletedAt })
+        .where(
+          and(
+            eq(s.curriculumModule.curriculumId, curriculumId),
+            eq(s.curriculumModule.moduleId, module1Id),
+          ),
+        );
+    await setModuleDeleted(dayjs().toISOString());
+    await assert.rejects(record(), /unavailable/);
+    await setModuleDeleted(null);
+    await query
+      .update(s.curriculum)
+      .set({ startedAt: null })
+      .where(eq(s.curriculum.id, curriculumId));
+    await assert.rejects(record(), /unavailable/);
+    await query
+      .update(s.curriculum)
+      .set({ startedAt: revision.startedAt })
+      .where(eq(s.curriculum.id, curriculumId));
+    await record();
+    const diploma = await Certificate.byId(certificateId);
+    assert.equal(diploma.completedCompetencies.length, 2);
+  }));
+
 test("student.certificate.completeCompetency prevents duplicate completion in normal flow", () =>
   withTestTransaction(async () => {
     const location = await Location.create({
