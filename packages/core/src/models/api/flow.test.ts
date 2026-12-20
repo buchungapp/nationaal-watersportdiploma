@@ -56,6 +56,7 @@ import {
   randomIp,
   redirectLocation,
   STAFF_EMAIL,
+  sessionHeaders,
   startConnect as startConnectAs,
   TEST_BASE_URL,
   TEST_ISSUER,
@@ -1545,3 +1546,108 @@ test("the provider publishes OAuth metadata and no OpenID Connect surface", () =
       assert.strictEqual(response.status, 404, path);
     }
   }));
+
+test("in production too, an app may use http://localhost and connect through it; https://localhost is refused by our own rule", async () => {
+  // Our rule must not depend on the environment, and the library must agree
+  // with it where it differs from plain https. NODE_ENV is read when an auth
+  // instance is created (secure cookies), and `withDb` creates a new one, so
+  // this test makes its own sessions under production.
+  const nodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    await withDb(async () => {
+      const staff = await sessionHeaders(fixtures.staff.id);
+      const admin = await createUser(
+        "Admin Lokaal",
+        `c1-local-${run}@example.com`,
+      );
+      // The instance runs with production's settings.
+      assert.match(staff.get("cookie") ?? "", /^__Secure-/);
+      const LOCAL = "http://localhost:4321/callback";
+      const LOOPBACK = "http://127.0.0.1:4321/callback";
+
+      const createdLocal = await App.create({
+        headers: staff,
+        name: "Lokaal Pakket",
+        vendorName: "Lokaal BV",
+        contactEmail: "api@lokaal.example",
+        redirectUris: [LOCAL, LOOPBACK],
+        maxScopes: ALL_SCOPES,
+      });
+      created.clientIds.push(createdLocal.clientId);
+      const app: TestApp = {
+        id: createdLocal.app.id,
+        clientId: createdLocal.clientId,
+        secret: createdLocal.clientSecret,
+      };
+
+      // https on localhost is refused by our validation, with its reason,
+      // before the library sees it; the library would refuse it too.
+      await assert.rejects(
+        App.create({
+          headers: staff,
+          name: "Weigeren",
+          vendorName: "Weigeren BV",
+          contactEmail: "api@weigeren.example",
+          redirectUris: ["https://localhost/callback"],
+          maxScopes: ["certificates:read"],
+        }),
+        (error: unknown) =>
+          error instanceof Error &&
+          error.cause instanceof Error &&
+          error.cause.name === "ZodError" &&
+          error.cause.message.includes("must use http, not https"),
+      );
+      await assert.rejects(
+        getBetterAuth().api.adminCreateOAuthClient({
+          headers: staff,
+          body: {
+            redirect_uris: ["https://localhost/callback"],
+            application_type: "web",
+          },
+        }),
+        (error: { body?: { error_description?: string } }) =>
+          error.body?.error_description?.includes(
+            "web clients require https redirect URIs on non-loopback hosts",
+          ) === true,
+      );
+
+      // The library also accepts the address at the authorize and token
+      // steps, for both loopback addresses.
+      const locationId = await createLocation("local");
+      for (const redirectUri of [LOCAL, LOOPBACK]) {
+        const { verifier, challenge } = pkce();
+        const query = authorizeQuery(app, challenge, {
+          redirect_uri: redirectUri,
+        });
+        const authorize = await call("/oauth2/authorize", {
+          headers: browser(admin.headers),
+          query,
+        });
+        assert.strictEqual(authorize.status, 302, redirectUri);
+        const next = location(authorize);
+        assert.strictEqual(next.pathname, "/koppelen", redirectUri);
+        const approved = await approveConnectRequest({
+          headers: admin.headers,
+          oauthQuery: next.search.slice(1),
+          locationId,
+          displayName: admin.name,
+        });
+        const back = new URL(approved.url);
+        assert.strictEqual(`${back.origin}${back.pathname}`, redirectUri);
+        assert.strictEqual(back.searchParams.get("state"), query.state);
+        const code = back.searchParams.get("code");
+        assert.ok(code, redirectUri);
+        const token = await exchangeCodeAs(app, code, verifier, {
+          redirect_uri: redirectUri,
+        });
+        assert.strictEqual(token.status, 200, redirectUri);
+        const body = (await token.json()) as Record<string, unknown>;
+        assert.strictEqual(body.connection_id, approved.connectionId);
+      }
+    });
+  } finally {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnv;
+  }
+});

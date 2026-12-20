@@ -92,7 +92,11 @@ describe("CreateAppDialog", () => {
       later({
         validationErrors: {
           redirectUris: {
-            1: { _errors: ["Elk adres moet met https:// beginnen."] },
+            1: {
+              _errors: [
+                "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
+              ],
+            },
           },
         },
       }),
@@ -102,7 +106,9 @@ describe("CreateAppDialog", () => {
     await fillAndSubmitCreateForm();
 
     expect(
-      await screen.findByText("Elk adres moet met https:// beginnen."),
+      await screen.findByText(
+        "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
+      ),
     ).toBeInTheDocument();
   });
 
