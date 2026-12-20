@@ -61,6 +61,7 @@ const checkOnPage: Record<(typeof ERROR_PRECEDENCE)[number]["check"], string> =
     connection: "Connection",
     "per-connection rate limit": "Rate limit of the connection",
     scope: "Scope",
+    path: "Path parameters",
     query: "Query",
   };
 

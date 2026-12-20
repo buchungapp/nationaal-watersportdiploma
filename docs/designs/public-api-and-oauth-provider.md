@@ -1173,26 +1173,26 @@ responses against the published schema.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 400 | `validation_failed` | Bad query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
+| 400 | `validation_failed` | Bad path parameter or query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
 | 401 | `unauthorized` | No token, bad token, a user's token, a suspended or deleted app. With `WWW-Authenticate: Bearer`. The app is checked at the connection step, so a suspended app's request without `NWD-Connection` gets the 400 first |
-| 403 | `connection_inactive` | The connection is unknown, belongs to another app, or was disconnected. One code for all three, so an app cannot probe for ids |
+| 403 | `connection_inactive` | One code for unknown connections, connections belonging to another app, revocations and deleted locations |
 | 403 | `forbidden` | The connection lacks the scope the endpoint needs |
-| 404 | `not_found` | No such route, the wrong host, or the API is switched off |
+| 404 | `not_found` | Unknown route, missing or unpublished resource, wrong host or disabled API |
 | 429 | `rate_limited` | With `Retry-After` |
 | 500 | `internal_error` | Anything unmapped. The log gets the error class and stack, never a message that could contain data |
-| 503 | `service_unavailable` | The database cannot be reached (a connection-class error), while checking the token's keys, the connection or reading certificates |
+| 503 | `service_unavailable` | The database cannot be reached (a connection-class error), while checking the token's keys, the connection or reading API data |
 
 When several apply, the first in this order wins: switched off or wrong host (404),
 unknown route (404), token (401), per-app rate limit (429), connection header (400),
 connection (403, or 401 for a suspended or deleted app), per-connection rate limit
-(429), scope (403), query (400).
+(429), scope (403), path parameters (400), query (400).
 
 Every response carries `X-Request-Id` (the caller's, if it is 1 to 128 characters of
 `[\w.-]`, otherwise a new uuid), `X-Content-Type-Options: nosniff`, and
 `Cache-Control: private, no-store` except the OpenAPI document. No CORS headers: this
 API is called from servers, and a client secret must never be in a browser.
 
-**Cursor.** Opaque base64url of `{ v: 1, issuedAt, id, f }`, taken from the last row
+**Certificate cursor.** Opaque base64url of `{ v: 1, issuedAt, id, f }`, taken from the last row
 returned. `issuedAt` keeps all six fractional digits. `f` is a hash of the filters in
 a canonical form; a cursor used with other filters is a 400. The cursor is not
 signed. Changing it can only move the caller around inside results the connection is
@@ -1784,7 +1784,9 @@ recommended, with no implied prerequisite.
 
 Match the declared single path segment before authentication. Preserve
 unknown-route 404s for extra segments and unsupported methods. Validate the
-UUID after admission, at the same stage as query validation. A malformed
+UUID after admission and before query validation. This order applies to
+well-encoded URLs. Routing can reject invalid percent encoding before
+the request reaches the API. A malformed
 ID gets 400 `validation_failed` with detail path `path.id`. An unknown, deleted, draft
 or future ID gets the same 404 `not_found` after admission. Include the
 usual rate headers on admitted errors. Log the operation name. Test an

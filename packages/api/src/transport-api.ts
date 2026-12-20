@@ -31,11 +31,11 @@ for (const group of Object.values(TransportApi.groups))
       secured: endpoint.middlewares.has(AppBearer),
     });
 
-/**
- * The declared operation for a method and path, or `undefined` (404). v1 has
- * no path parameters, so this is an exact match; a trailing slash is another
- * path.
- */
+// Match a single nonempty segment. Effect validates its UUID after admission.
 export function findRoute(method: string, pathname: string): Route | undefined {
-  return routes.get(`${method} ${pathname}`);
+  const path = pathname.replace(
+    /^\/v1\/curricula\/[^/]+$/u,
+    "/v1/curricula/:id",
+  );
+  return routes.get(`${method} ${path}`);
 }

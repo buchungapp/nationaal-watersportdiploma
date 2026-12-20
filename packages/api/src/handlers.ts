@@ -10,6 +10,7 @@ import { Effect } from "effect";
 import { HttpApiBuilder, type OpenApi } from "effect/http-api";
 
 import { CoreBridge, type IssuedPage } from "./core-bridge.ts";
+import { apiError } from "./envelope.ts";
 import { RequestContext } from "./request-context.ts";
 import { TransportApi } from "./transport-api.ts";
 
@@ -77,6 +78,22 @@ export const partnerHandlers = HttpApiBuilder.group(
                     f: filterHash(query),
                   }),
           };
+        }),
+      )
+      .handle("getCurriculum", ({ params }) =>
+        Effect.gen(function* () {
+          const context = yield* RequestContext;
+          const core = yield* CoreBridge;
+          const result = yield* core.getCurriculum(params.id);
+          if (!result)
+            return yield* apiError(
+              {
+                code: "not_found",
+                message: "No published curriculum has this ID.",
+              },
+              context.requestId,
+            );
+          return result;
         }),
       )
       .handle("getConnection", () =>

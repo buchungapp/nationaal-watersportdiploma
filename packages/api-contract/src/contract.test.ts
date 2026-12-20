@@ -76,6 +76,7 @@ test("each operation lists its scope and the connection header", () => {
   assert.deepEqual(Object.keys(spec.paths).sort(), [
     "/v1/certificates",
     "/v1/connection",
+    "/v1/curricula/{id}",
     "/v1/openapi.json",
   ]);
   const listCertificates = getOperation(spec, "/v1/certificates");
@@ -87,7 +88,10 @@ test("each operation lists its scope and the connection header", () => {
   assert.deepEqual(getConnection.security, [{ oauth2: [] }]);
   assert.deepEqual(getDocument.security, []);
   assert.deepEqual(spec.security, []);
-  for (const operation of [listCertificates, getConnection]) {
+  const catalogue = [getOperation(spec, "/v1/curricula/{id}")];
+  for (const operation of catalogue)
+    assert.deepEqual(operation.security, [{ oauth2: [] }]);
+  for (const operation of [listCertificates, getConnection, ...catalogue]) {
     const header = operation.parameters.filter((p) => p.in === "header");
     assert.deepEqual(
       header.map((p) => [p.name, p.required]),
@@ -124,6 +128,22 @@ test("each operation lists its scope and the connection header", () => {
     /"#\/components\/(schemas|headers)\/([^"]+)"/g,
   ))
     assert.ok(components[kind]?.[name], `${kind}/${name}`);
+});
+
+test("only scoped operations advertise a missing-scope refusal", () => {
+  const spec = makeOpenApiDocument();
+  for (const path of Object.keys(spec.paths)) {
+    const operation = getOperation(spec, path);
+    if (!operation.security.length) continue;
+    const refusal = operation.responses[403];
+    assert.ok(refusal);
+    const response = JSON.stringify(refusal);
+    assert.match(response, /ConnectionInactiveEncoded/);
+    assert.equal(
+      response.includes("ForbiddenEncoded"),
+      path === "/v1/certificates",
+    );
+  }
 });
 
 test("responses document the request id, cache and limit headers", () => {
@@ -203,6 +223,7 @@ test("every endpoint behind the bearer carries a scope requirement", () => {
   }
   assert.deepEqual(required, {
     listCertificates: "certificates:read",
+    getCurriculum: null,
     getConnection: null,
   });
 });
@@ -332,6 +353,7 @@ const PartnerLive = HttpApiBuilder.group(NwdApi, "partner", (handlers) =>
         nextCursor: null,
       });
     })
+    .handle("getCurriculum", () => Effect.die("unused"))
     .handle("getConnection", () =>
       Effect.succeed({ ...connection, scopes: ["certificates:read" as const] }),
     ),

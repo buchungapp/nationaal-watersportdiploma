@@ -140,13 +140,13 @@ export const LocationSummary = Schema.Struct({
 
 export const Course = HandleAndTitle(
   "Course",
-  "The course of the certificate.",
+  "A course in the NWD diploma line.",
 );
 export const Discipline = HandleAndTitle(
   "Discipline",
   "The discipline of the course.",
 );
-export const GearType = HandleAndTitle("GearType", "The type of gear used.");
+export const GearType = HandleAndTitle("GearType", "A type of equipment.");
 export const CategoryType = HandleAndTitle(
   "CategoryType",
   "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water.",
@@ -175,7 +175,10 @@ export const Degree = Schema.Struct({
     description:
       "Orders the degrees of a course: a higher rank is a higher degree.",
   }),
-}).annotate({ identifier: "Degree", description: "The degree obtained." });
+}).annotate({
+  identifier: "Degree",
+  description: "The level within the course.",
+});
 
 const certificateFields = {
   id: Uuid,
@@ -186,7 +189,9 @@ const certificateFields = {
   location: LocationSummary,
   course: Course,
   discipline: Discipline,
-  gearType: GearType,
+  gearType: GearType.annotateKey({
+    description: "Equipment used for this certificate.",
+  }),
   degree: Degree,
   categories: Schema.Array(Category).annotate({
     description:
@@ -405,3 +410,39 @@ export const ConnectionHeaders = Schema.Struct({
     description: "The connection id the request acts for.",
   }),
 });
+
+export const ProgramSummary = Schema.Struct({
+  id: Uuid,
+  course: Course,
+  discipline: Discipline,
+  degree: Degree,
+  categories: Schema.Array(Category),
+  isConsumer: Schema.Boolean.annotate({
+    description: "Whether this programme belongs to the consumer diploma line.",
+  }),
+}).annotate({ identifier: "ProgramSummary" });
+
+export const Curriculum = Schema.Struct({
+  id: Uuid,
+  revision: Schema.String,
+  startedAt: Timestamp,
+  program: ProgramSummary,
+  gearTypes: Schema.Array(GearType).annotate({
+    description: "Equipment suitable for this curriculum.",
+  }),
+  modules: Schema.Array(
+    Schema.Struct({
+      id: Uuid,
+      title: NonEmptyString,
+      classification: Schema.Literals(["core", "elective"]),
+      competencies: Schema.Array(
+        Schema.Struct({
+          id: Uuid,
+          title: NonEmptyString,
+          type: Schema.Literals(["knowledge", "skill"]),
+          requirement: Schema.NullOr(Schema.String),
+        }),
+      ),
+    }),
+  ),
+}).annotate({ identifier: "Curriculum" });

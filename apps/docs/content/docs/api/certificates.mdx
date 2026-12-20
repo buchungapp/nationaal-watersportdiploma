@@ -146,6 +146,6 @@ A **handle** is a short, readable identifier, such as `zwaardboot-1-mans`. When 
 | --- | --- | --- |
 | `400` [`validation_failed`](/docs/api/errors#validation_failed) | A bad parameter, or a cursor used with other filters | Read `details`, fix the request. |
 | `403` [`forbidden`](/docs/api/errors#forbidden) | The connection does not have `certificates:read` | See [Which scopes apply](/docs/api/authenticate#which-scopes-apply). |
-| `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | The school disconnected your app | Stop calling for this connection. |
+| `403` [`connection_inactive`](/docs/api/errors#connection_inactive) | No active connection for this app and id | Check the id and stop calling for this connection. |
 
 All errors are listed on [Errors](/docs/api/errors).

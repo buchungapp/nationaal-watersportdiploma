@@ -18,7 +18,11 @@ import { scopeGateLayer } from "./scope-gate.ts";
 import { Envelope, TransportApi } from "./transport-api.ts";
 
 /** Request decoding failures are 400 with details; response encoding failures are defects. */
-const DECODED_PARTS = { Query: "query", Headers: "header" } as const;
+const DECODED_PARTS = {
+  Params: "path",
+  Query: "query",
+  Headers: "header",
+} as const;
 
 /** Renders any failure inside HttpApi as the envelope. */
 function render(error: unknown, context: RequestContext["Service"]): Response {
@@ -118,7 +122,11 @@ export function createHttpApi(core: Layer.Layer<CoreBridge>): HttpApiHandler {
   // Effect's own request logger is off: it would write each request's
   // address, query string included, to the console. The transport writes the
   // one log line per request.
-  const web = HttpRouter.toWebHandler(requestScoped, { disableLogger: true });
+  const web = HttpRouter.toWebHandler(requestScoped, {
+    disableLogger: true,
+    // A semicolon belongs to the path segment. Only ? starts the query.
+    routerConfig: { useSemicolonDelimiter: false },
+  });
   return {
     handle: (request, context) =>
       web.handler(request, Context.make(RequestContext, context)),

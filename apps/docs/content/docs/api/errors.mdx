@@ -3,6 +3,8 @@ title: Errors
 description: Every error the API returns, what causes it and what to do.
 ---
 
+Invalid URL encoding can cause the web server to reject a request before it reaches the API. In that case you may receive a response without a JSON error body.
+
 When a request fails, the API answers with an HTTP status of 400 or higher and a JSON body in one shape:
 
 {/* schema: ValidationFailed */}
@@ -38,6 +40,7 @@ You can send your own `X-Request-Id` header with a request: 1 to 128 letters, di
 
 Status `400`. The request is malformed:
 
+- a curriculum ID in the path is malformed (`path.id`)
 - a query parameter is unknown or has a bad value;
 - the cursor is malformed, or belongs to other filters;
 - the `NWD-Connection` header is missing or is not a UUID.
@@ -52,9 +55,9 @@ Request a new token and retry once. If a new token is refused too, check how you
 
 ### `connection_inactive` [#connection_inactive]
 
-Status `403`. The connection in `NWD-Connection` is unknown, belongs to another app, or the school disconnected it. The API does not say which, so that no app can find out which connection ids exist.
+Status `403`. The connection in `NWD-Connection` is unknown, belongs to another app, has been revoked or belongs to a deleted location. The API does not say which, so that no app can find out which connection ids exist.
 
-Check that you sent the right connection id for this school. If you did, the school disconnected your app: stop calling the API for this connection, and show in your app that the school is no longer connected. The school can connect again, which gives a new connection id. See [Connect a school](/docs/api/connect#connecting-again).
+Check that you sent the right connection id for this school. If the id is correct, stop calling the API for this connection and show that the school is no longer connected. If the school connects again after revocation, use the new connection id. See [Connect a school](/docs/api/connect#connecting-again).
 
 ### `forbidden` [#forbidden]
 
@@ -64,7 +67,7 @@ A request can use a scope only when the token, the connection and your app's app
 
 ### `not_found` [#not_found]
 
-Status `404`. There is no such operation at this address. Check the method, the path and the host: every operation starts with `https://api.nationaalwatersportdiploma.nl/v1`. The API also answers `not_found` to every request while NWD has switched it off.
+Status `404`. A curriculum ID may be unknown or unpublished. Otherwise there is no such operation at this address. Check the method, the path and the host: every operation starts with `https://api.nationaalwatersportdiploma.nl/v1`. The API also answers `not_found` to every request while NWD has switched it off.
 
 ### `rate_limited` [#rate_limited]
 
@@ -76,7 +79,7 @@ Status `500`. Something went wrong at NWD. Retry later, and wait longer after ea
 
 ### `service_unavailable` [#service_unavailable]
 
-Status `503`. A service the API depends on is unavailable: NWD's database could not be reached while the API needed it, to check your token or connection or to read certificates. Retry later, and wait longer after each failed attempt.
+Status `503`. A service the API depends on is unavailable: the API could not reach the database to check your token or connection, read certificates or look up catalogue data. Retry later, and wait longer after each failed attempt.
 
 ## When several errors apply
 
@@ -92,7 +95,8 @@ The API checks a request in this order and answers with the first error it finds
 | 6 | Connection | `connection_inactive` |
 | 7 | Rate limit of the connection | `rate_limited` |
 | 8 | Scope | `forbidden` |
-| 9 | Query | `validation_failed` |
+| 9 | Path parameters | `validation_failed` |
+| 10 | Query | `validation_failed` |
 
 At step 6, a request from an app that NWD suspended or removed gets `unauthorized` instead of `connection_inactive`, whatever the state of the connection.
 

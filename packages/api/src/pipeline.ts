@@ -303,6 +303,19 @@ export function createTransport(options: TransportOptions): Transport {
           respondToDefect,
         };
         response = await httpApi.handle(request, context);
+        // Effect rejects undecodable or overlong path parameters before
+        // the endpoint middleware runs. A real lookup miss already has an
+        // audit code and a JSON envelope from that middleware.
+        if (
+          route?.operation === "getCurriculum" &&
+          response.status === 404 &&
+          audit.code === undefined
+        ) {
+          refuse({
+            code: "validation_failed",
+            details: [{ path: "path.id", message: "Expected a UUID" }],
+          });
+        }
       }
     } catch (error) {
       if (error instanceof TransportFailure) {

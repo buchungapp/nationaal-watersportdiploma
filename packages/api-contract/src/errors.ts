@@ -10,7 +10,7 @@ import {
 export const ErrorDetail = Schema.Struct({
   path: Schema.String.annotate({
     description:
-      "Where the problem is, prefixed with the request part: query.limit, header.nwd-connection.",
+      "Where the problem is, prefixed with the request part: query.limit, path.id, header.nwd-connection.",
   }),
   message: Schema.String.check(Schema.isMaxLength(ERROR_DETAIL_MESSAGE_MAX)),
 }).annotate({
@@ -54,7 +54,7 @@ export class ValidationFailed extends Schema.Error<ValidationFailed>(
 )(envelope("validation_failed"), {
   httpApiStatus: 400,
   description:
-    "The request is malformed: a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
+    "The request is malformed: a malformed path ID, a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
 }) {}
 
 /** 401: no token, a bad token, a user's token, or a suspended or deleted app. */
@@ -67,16 +67,18 @@ export class Unauthorized extends Schema.Error<Unauthorized>("Unauthorized")(
   },
 ) {}
 
+export const connectionInactiveDescription =
+  "NWD-Connection does not identify an active connection for this app.";
+
 /**
- * 403: the connection is unknown, belongs to another app, or was
- * disconnected. One code for all three, so an app cannot probe for ids.
+ * 403: use one response for unknown, unrelated or revoked connections
+ * and deleted locations so callers cannot distinguish the reasons.
  */
 export class ConnectionInactive extends Schema.Error<ConnectionInactive>(
   "ConnectionInactive",
 )(envelope("connection_inactive"), {
   httpApiStatus: 403,
-  description:
-    "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
+  description: connectionInactiveDescription,
 }) {}
 
 /** 403: the connection lacks the scope the endpoint needs. */
@@ -88,10 +90,13 @@ export class Forbidden extends Schema.Error<Forbidden>("Forbidden")(
   },
 ) {}
 
-/** 404: no such route, the wrong host, or the API is switched off. */
+/** 404: unknown route, missing or unpublished resource, wrong host or disabled API. */
 export class NotFound extends Schema.Error<NotFound>("NotFound")(
   envelope("not_found"),
-  { httpApiStatus: 404, description: "There is no such operation." },
+  {
+    httpApiStatus: 404,
+    description: "The operation or requested resource was not found.",
+  },
 ) {}
 
 /** 429: a rate limit was reached. */
@@ -161,6 +166,7 @@ export const ERROR_PRECEDENCE = [
   { check: "connection", code: "connection_inactive" },
   { check: "per-connection rate limit", code: "rate_limited" },
   { check: "scope", code: "forbidden" },
+  { check: "path", code: "validation_failed" },
   { check: "query", code: "validation_failed" },
 ] as const satisfies ReadonlyArray<{
   readonly check: string;

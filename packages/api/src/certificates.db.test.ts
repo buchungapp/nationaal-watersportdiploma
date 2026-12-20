@@ -3,13 +3,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test, { after } from "node:test";
-
 import {
   CertificatePage,
   CertificateWithHolder,
+  Curriculum,
   filterHash,
 } from "@nawadi/api-contract";
-import { withTestTransaction } from "@nawadi/core";
+import { useQuery, withTestTransaction } from "@nawadi/core";
+import { schema as s } from "@nawadi/db";
+import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
@@ -123,4 +125,155 @@ test("a location never sees another location's certificates, page after page", (
       ((await refused.json()) as { error?: { code?: string } }).error?.code,
       "validation_failed",
     );
+  }));
+
+test("curriculum falls back to handles for blank titles and breaks weight ties by handle", () =>
+  withTestTransaction(async () => {
+    const { curriculum, course } = await seed();
+    const query = useQuery();
+    await query
+      .update(s.course)
+      .set({ title: " \t " })
+      .where(eq(s.course.id, course));
+    const retired = new Date().toISOString();
+    const modules = [
+      "zulu",
+      "alpha",
+      "middle",
+      "api-retired",
+      "api-unlinked",
+    ].map((handle) => ({
+      id: randomUUID(),
+      deletedAt: handle === "api-retired" ? retired : null,
+      weight: handle === "middle" ? 1 : 2,
+      title: " \t\u00a0 ",
+      handle,
+    }));
+    await query.insert(s.module).values(modules);
+    await query.insert(s.curriculumModule).values(
+      modules.map((m) => ({
+        moduleId: m.id,
+        curriculumId: curriculum,
+        deletedAt: m.handle === "api-unlinked" ? retired : null,
+      })),
+    );
+    const skills = [
+      "second",
+      "first",
+      "third",
+      "api-retired",
+      "api-unlinked",
+    ].map((handle) => ({
+      id: randomUUID(),
+      deletedAt: handle === "api-retired" ? retired : null,
+      weight: handle === "third" ? 1 : 2,
+      title: " \t\u00a0 ",
+      handle,
+      type: "skill" as const,
+    }));
+    await query.insert(s.competency).values(skills);
+    const occurrences = modules.flatMap((m) =>
+      skills.map((k) => ({
+        id: randomUUID(),
+        curriculumId: curriculum,
+        moduleId: m.id,
+        competencyId: k.id,
+        deletedAt: k.handle === "api-unlinked" ? retired : null,
+        isRequired: k.deletedAt === null && k.handle !== "api-unlinked",
+      })),
+    );
+    await query.insert(s.curriculumCompetency).values(occurrences);
+    const h = await createHarness({ core: coreBridgeLayer });
+    const response = await h.request(`/v1/curricula/${curriculum}`);
+    const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
+    assert.equal(body.program.course.title, "api-course");
+    assert.deepEqual(
+      body.modules.map((m) => m.title),
+      ["middle", "alpha", "zulu"],
+    );
+    for (const m of body.modules) {
+      // The same shared skills have distinct IDs in each module.
+      const expected = ["third", "first", "second"].map((handle) => {
+        const skill = skills.find((item) => item.handle === handle);
+        assert.ok(skill);
+        const occurrence = occurrences.find(
+          (row) => row.moduleId === m.id && row.competencyId === skill.id,
+        );
+        assert.ok(occurrence);
+        return {
+          id: occurrence.id,
+          title: skill.handle,
+          type: "skill",
+          requirement: null,
+        };
+      });
+      assert.equal(m.classification, "core");
+      assert.deepEqual(m.competencies, expected);
+    }
+  }));
+
+test("curriculum lookup validates after authentication and keeps superseded revisions", () =>
+  withTestTransaction(async () => {
+    const { curriculum, program } = await seed();
+    const query = useQuery();
+    const hidden = [null, "2999-01-01", "2024-01-01"].map((startedAt, i) => ({
+      id: randomUUID(),
+      startedAt,
+      programId: program,
+      revision: String(i),
+      deletedAt: i === 2 ? "2025-01-01" : null,
+    }));
+    await query
+      .insert(s.curriculum)
+      .values([
+        ...hidden,
+        { programId: program, revision: "latest", startedAt: "2025-02-01" },
+      ]);
+    const h = await createHarness({ core: coreBridgeLayer });
+    const path = "/v1/curricula/";
+    assert.equal((await h.request(`${path}bad/extra`)).status, 404);
+    // Effect's router defaults to a maximum parameter length of 100.
+    // The last two cases exercise the transport directly. A web server
+    // can reject malformed percent encoding before it reaches this layer.
+    for (const segment of [
+      "bad",
+      `${curriculum};`,
+      `${curriculum};x`,
+      "a".repeat(101),
+      "%",
+      "%FF",
+    ]) {
+      const url = path + segment;
+      for (const token of [null, "unknown-token"]) {
+        const denied = await h.request(url, { token });
+        assert.equal(denied.status, 401);
+        assert.equal((await denied.json()).error.code, "unauthorized");
+      }
+      assert.equal(
+        (await h.request(url, { connection: randomUUID() })).status,
+        403,
+      );
+      const bad = await h.request(url);
+      assert.equal(bad.status, 400, segment);
+      const { error } = await bad.json();
+      assert.equal(error.code, "validation_failed");
+      assert.equal(error.details[0].path, "path.id");
+      assert.ok(bad.headers.has("X-RateLimit-Limit"));
+    }
+    for (const id of [randomUUID(), ...hidden.map((row) => row.id)]) {
+      const response = await h.request(path + id);
+      assert.equal(response.status, 404, await response.clone().text());
+      assert.equal((await response.json()).error.code, "not_found");
+      assert.ok(response.headers.has("X-RateLimit-Limit"));
+    }
+    const unknown = await h.request(`${path}${curriculum}?typo=1`);
+    assert.equal(unknown.status, 400);
+    const { error } = await unknown.json();
+    assert.equal(error.code, "validation_failed");
+    assert.equal(error.details[0].path, "query.typo");
+    const response = await h.request(path + curriculum);
+    assert.equal(response.status, 200, await response.clone().text());
+    const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
+    assert.equal(body.program.id, program);
+    assert.equal(body.gearTypes[0]?.title, "Valk");
   }));
