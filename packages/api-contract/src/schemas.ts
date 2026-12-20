@@ -218,10 +218,7 @@ export const HolderWithDetails = Schema.Struct({
   description: "The certificate holder, with personal data.",
 });
 
-/**
- * A certificate with the holder's personal data and the certificate number,
- * as returned to a connection with `certificate_holders:read`.
- */
+/** Existing export file format, without API curriculum or module references. */
 export const ExportCertificate = Schema.Struct({
   ...certificateFields,
   holder: HolderWithDetails,
@@ -238,6 +235,7 @@ const awardFields = {
     description: "Modules on this certificate in curriculum display order.",
   }),
 };
+/** API response when the connection has both certificate scopes. */
 export const CertificateWithHolder = Schema.Struct({
   ...ExportCertificate.fields,
   ...awardFields,

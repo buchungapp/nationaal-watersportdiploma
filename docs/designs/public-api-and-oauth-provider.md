@@ -1779,7 +1779,8 @@ handle. Use the existing title fallback to handle. Keep missing requirements
 as null. The competency ID identifies this occurrence and its requirement.
 The same shared module can have different requirements and classifications
 across curricula. A module is core when every competency is required. Flag
-empty modules and mixed flags in the data check before release. Core means
+empty modules and mixed flags on published and scheduled revisions in
+the data check before release. Exclude drafts and deleted catalogue entries. Core means
 recommended, with no implied prerequisite.
 
 Match the declared single path segment before authentication. Preserve
