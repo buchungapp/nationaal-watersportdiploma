@@ -29,6 +29,9 @@ where cert.issued_at is not null and cert.deleted_at is null and (
 
 -- Check published and scheduled revisions for empty modules and mixed
 -- flags. Scheduled revisions become visible without another release.
+-- Curriculum.list can still offer linked competencies during issuance
+-- even when an underlying row was soft-deleted. Flag these links before
+-- they can produce an award that the catalogue cannot resolve.
 select cm.curriculum_id, cm.module_id
 from curriculum_module cm
 join curriculum r on r.id = cm.curriculum_id
@@ -37,11 +40,13 @@ join course c on c.id = p.course_id and c.deleted_at is null
 join discipline d on d.id = c.discipline_id and d.deleted_at is null
 join degree l on l.id = p.degree_id and l.deleted_at is null
 join module m on m.id = cm.module_id
-left join curriculum_competency cc on cc.curriculum_id = r.id and cc.module_id = m.id and cc.deleted_at is null
-left join competency k on k.id = cc.competency_id and k.deleted_at is null
+left join curriculum_competency cc on cc.curriculum_id = r.id and cc.module_id = m.id
+left join competency k on k.id = cc.competency_id
 where r.started_at is not null and r.deleted_at is null
-  and cm.deleted_at is null and m.deleted_at is null
+  and (cc.id is not null or (cm.deleted_at is null and m.deleted_at is null))
 group by cm.curriculum_id, cm.module_id
-having count(k.id) = 0 or count(distinct cc.is_required) filter (where k.id is not null) > 1;
+having count(k.id) = 0 or count(distinct cc.is_required) > 1
+  or bool_or(cm.deleted_at is not null or m.deleted_at is not null
+    or cc.deleted_at is not null or k.deleted_at is not null);
 
 commit;
