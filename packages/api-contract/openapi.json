@@ -825,7 +825,7 @@
             }
           },
           "403": {
-            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
+            "description": "NWD-Connection does not identify an active connection for this app.",
             "content": {
               "application/json": {
                 "schema": {
