@@ -38,7 +38,7 @@ test("every error class produces the envelope with its documented status", () =>
       error: {
         code,
         message: "Something is wrong.",
-        docUrl: `https://docs.nationaalwatersportdiploma.nl/docs/api/errors#${code}`,
+        docUrl: `https://developers.nationaalwatersportdiploma.nl/docs/api/errors#${code}`,
         requestId: "req_123",
       },
     };
@@ -49,7 +49,7 @@ test("every error class produces the envelope with its documented status", () =>
       body,
       name,
     );
-    // The code and the documentation address are fixed per class.
+    // The code is fixed per class.
     assert.throws(
       () =>
         Schema.decodeUnknownSync(ErrorClass as never)({
@@ -57,13 +57,15 @@ test("every error class produces the envelope with its documented status", () =>
         }),
       name,
     );
-    assert.throws(
-      () =>
-        Schema.decodeUnknownSync(ErrorClass as never)({
-          error: { ...body.error, docUrl: errorDocUrl("other") },
-        }),
-      name,
-    );
+    // The documentation address is not part of the contract: a client built
+    // against this schema keeps working when the documentation moves.
+    const moved: unknown = Schema.decodeUnknownSync(ErrorClass as never)({
+      error: {
+        ...body.error,
+        docUrl: `https://elsewhere.example/errors#${code}`,
+      },
+    });
+    assert.ok(moved instanceof ErrorClass, name);
   }
 });
 
@@ -83,7 +85,7 @@ test("details are bounded and carry a path and a message", () => {
       code: "validation_failed",
       message: "The query is invalid.",
       docUrl:
-        "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed",
+        "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed",
       requestId: "req_123",
       details: [{ path: "query.limit", message: "Expected at most 100" }],
     },

@@ -125,7 +125,7 @@ test("the light 404 matches the contract's envelope", async () => {
     code: "not_found",
     message: "There is no such operation.",
     docUrl:
-      "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#not_found",
+      "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#not_found",
     requestId: "req-1",
   });
 });

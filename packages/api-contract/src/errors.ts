@@ -32,7 +32,14 @@ const envelope = <Code extends string>(code: Code) => ({
     message: Schema.String.annotate({
       description: "For the developer; may change at any time. Act on code.",
     }),
-    docUrl: Schema.Literal(errorDocUrl(code)),
+    // A string, not a fixed value: the address may move without that being
+    // a breaking change. Stripe (`doc_url`) and GitHub (`documentation_url`)
+    // type theirs the same way.
+    docUrl: Schema.String.annotate({
+      description:
+        "The documentation of this code. For reading; the address may change.",
+      examples: [errorDocUrl(code)],
+    }),
     requestId: Schema.String.annotate({
       description:
         "The X-Request-Id of the response; quote it when asking for help.",

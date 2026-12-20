@@ -758,8 +758,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#internal_error"
                 ]
               },
               "requestId": {
@@ -813,8 +814,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#not_found"
                 ]
               },
               "requestId": {
@@ -852,8 +854,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized"
                 ]
               },
               "requestId": {
@@ -891,8 +894,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#service_unavailable"
                 ]
               },
               "requestId": {
@@ -930,8 +934,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited"
                 ]
               },
               "requestId": {
@@ -969,8 +974,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#forbidden"
                 ]
               },
               "requestId": {
@@ -1008,8 +1014,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive"
                 ]
               },
               "requestId": {
@@ -1047,8 +1054,9 @@
               },
               "docUrl": {
                 "type": "string",
-                "enum": [
-                  "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
+                "description": "The documentation of this code. For reading; the address may change.",
+                "examples": [
+                  "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed"
                 ]
               },
               "requestId": {

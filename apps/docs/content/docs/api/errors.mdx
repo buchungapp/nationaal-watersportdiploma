@@ -11,7 +11,7 @@ When a request fails, the API answers with an HTTP status of 400 or higher and a
   "error": {
     "code": "validation_failed",
     "message": "The query is not valid.",
-    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed",
+    "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#validation_failed",
     "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c",
     "details": [
       { "path": "query.limit", "message": "Expected a value between 1 and 100, got 500" }
@@ -24,7 +24,7 @@ When a request fails, the API answers with an HTTP status of 400 or higher and a
 | --- | --- |
 | `code` | What went wrong. Act on this. The codes are listed below. |
 | `message` | An explanation for you, the developer. It can change at any time: do not act on it or show it to your users. |
-| `docUrl` | The section of this page about the code. |
+| `docUrl` | The section of this page about the code. It is for you to read: the address can change, so do not compare it or act on it. |
 | `requestId` | The id of the request, the same as the `X-Request-Id` response header. Quote it when you ask NWD for help. |
 | `details` | Only with `validation_failed`: the problems with the request, at most 20. Each has a `path`, such as `query.limit` or `header.nwd-connection`, and a `message` of at most 200 characters. |
 
@@ -106,7 +106,7 @@ For example, a request with an expired token and a bad query parameter gets `una
   "error": {
     "code": "unauthorized",
     "message": "The access token has expired.",
-    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized",
+    "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#unauthorized",
     "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
   }
 }
@@ -118,7 +118,7 @@ For example, a request with an expired token and a bad query parameter gets `una
   "error": {
     "code": "connection_inactive",
     "message": "The connection is not active.",
-    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive",
+    "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#connection_inactive",
     "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
   }
 }
@@ -130,7 +130,7 @@ For example, a request with an expired token and a bad query parameter gets `una
   "error": {
     "code": "rate_limited",
     "message": "Too many requests for this connection.",
-    "docUrl": "https://docs.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited",
+    "docUrl": "https://developers.nationaalwatersportdiploma.nl/docs/api/errors#rate_limited",
     "requestId": "5f0c2a8e-3b1d-4e6f-9a7c-2d4b6e8f0a1c"
   }
 }
