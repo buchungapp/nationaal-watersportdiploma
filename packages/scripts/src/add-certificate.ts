@@ -5,6 +5,7 @@ import {
   Student,
   User,
   withDatabase,
+  withTransaction,
 } from "@nawadi/core";
 import "dotenv/config";
 import assert from "node:assert";
@@ -97,30 +98,32 @@ async function main() {
     },
   ]);
 
-  // Start student curriculum
-  const { id: studentCurriculumId } = await Student.Curriculum.start({
-    curriculumId: curriculum.id,
-    personId: person,
-    gearTypeId: gearType,
-  });
+  await withTransaction(async () => {
+    // Start student curriculum
+    const { id: studentCurriculumId } = await Student.Curriculum.start({
+      curriculumId: curriculum.id,
+      personId: person,
+      gearTypeId: gearType,
+    });
 
-  // Start certificate
-  const { id: certificateId } = await Student.Certificate.startCertificate({
-    locationId: location,
-    studentCurriculumId,
-  });
+    // Start certificate
+    const { id: certificateId } = await Student.Certificate.startCertificate({
+      locationId: location,
+      studentCurriculumId,
+    });
 
-  // Add completed competencies
-  await Student.Certificate.completeCompetency({
-    certificateId,
-    studentCurriculumId,
-    competencyId: modules.flat(),
-  });
+    // Add completed competencies
+    await Student.Certificate.completeCompetency({
+      certificateId,
+      studentCurriculumId,
+      competencyId: modules.flat(),
+    });
 
-  // Complete certificate
-  await Student.Certificate.completeCertificate({
-    certificateId,
-    visibleFrom: new Date().toISOString(),
+    // Complete certificate
+    await Student.Certificate.completeCertificate({
+      certificateId,
+      visibleFrom: new Date().toISOString(),
+    });
   });
 }
 

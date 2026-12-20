@@ -1926,8 +1926,13 @@ to fail if policies would filter the results. Hold production rollout until
 all three queries succeed and return no rows on the target data. They
 cover issued diplomas, editorial consistency and issuance risks. The last
 query distinguishes manual selection from pending cohort allocations,
-which retain the assigned revision after a replacement starts. Stage the consent text and routes together so
-the wording matches the deployed behaviour.
+which retain the assigned revision after a replacement starts.
+
+Pause diploma issuance and curriculum edits, including imports, and drain
+in-flight writes before the final check. Keep writes paused through cutover
+until all writers use the new award validation. If the check fails, abort
+the rollout and repeat the check after corrections. Stage the consent text
+and routes together so the wording matches the deployed behaviour.
 
 Apply migrations 0048 and 0049 by hand before the certificate fields go
 live. The module lookup joins on certificate ID alone to detect mismatched

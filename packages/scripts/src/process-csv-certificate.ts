@@ -6,6 +6,7 @@ import {
   User,
   withDatabase,
   withSupabaseClient,
+  withTransaction,
 } from "@nawadi/core";
 import { array } from "@nawadi/lib";
 import csv from "csvtojson";
@@ -164,30 +165,33 @@ async function main(filePath: string) {
         },
       ]);
 
-      // Start student curriculum
-      const { id: studentCurriculumId } = await Student.Curriculum.start({
-        curriculumId: curriculum.id,
-        personId: person.id,
-        gearTypeId: gearType.id,
-      });
+      await withTransaction(async () => {
+        // Start student curriculum
+        const { id: studentCurriculumId } = await Student.Curriculum.start({
+          curriculumId: curriculum.id,
+          personId: person.id,
+          gearTypeId: gearType.id,
+        });
 
-      // Start certificate
-      const { id: certificateId } = await Student.Certificate.startCertificate({
-        locationId: location,
-        studentCurriculumId,
-      });
+        // Start certificate
+        const { id: certificateId } =
+          await Student.Certificate.startCertificate({
+            locationId: location,
+            studentCurriculumId,
+          });
 
-      // Add completed competencies
-      await Student.Certificate.completeCompetency({
-        certificateId,
-        studentCurriculumId,
-        competencyId: modules.flat(),
-      });
+        // Add completed competencies
+        await Student.Certificate.completeCompetency({
+          certificateId,
+          studentCurriculumId,
+          competencyId: modules.flat(),
+        });
 
-      // Complete certificate
-      await Student.Certificate.completeCertificate({
-        certificateId,
-        visibleFrom: new Date().toISOString(),
+        // Complete certificate
+        await Student.Certificate.completeCertificate({
+          certificateId,
+          visibleFrom: new Date().toISOString(),
+        });
       });
     } catch (error) {
       erroredRows.push(row);
