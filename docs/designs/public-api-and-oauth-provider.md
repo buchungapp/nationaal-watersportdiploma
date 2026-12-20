@@ -917,8 +917,11 @@ row-level-security step, and M2 as well.
 - A redirect address is `https`, or plain `http` on exactly `localhost` or
   `127.0.0.1` (any port) for a partner's development setup. That holds in every
   environment: partners develop against production. Google and Microsoft Entra
-  make the same exception for web applications ("the redirect never leaves the
-  device"). `https` on a loopback host is refused, as the library refuses it for
+  make the same exception for web applications (Google: "For testing, you can
+  specify URIs that refer to the local machine, such as
+  `http://localhost:8080`"; Microsoft: "Redirect URIs must begin with the scheme
+  `https`, with exceptions for some localhost redirect URIs"). Stripe has no
+  such exception in live mode. `https` on a loopback host is refused, as the library refuses it for
   web clients. The rule is one function in core (`redirectUriProblem`), which
   the staff form uses to say what is wrong. Staff register a separate
   development app for a partner's localhost addresses, so a production app has
