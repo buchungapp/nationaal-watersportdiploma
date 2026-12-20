@@ -1214,9 +1214,9 @@ Depends on: B1 and #506 merged.
   read-only repeatable-read snapshot, the count of certificates left out by the
   visibility rule, the per-location summary and the file safeguards. It calls
   `listIssued` in a loop inside that snapshot.
-- The export script validates each item with the contract's full variant instead of
-  its own zod copy, so there is one definition of the resource. Its tests keep
-  passing.
+- The export script validates each item with `ExportCertificate` in the
+  contract. The API extends that file format with curriculum and module
+  references. The export continues to reject extra fields.
 - Database tests: paging returns every row exactly once across pages, including rows
   whose `issued_at` differ by one microsecond and rows that share one; the location
   filter; both window bounds; the three exclusion rules.
