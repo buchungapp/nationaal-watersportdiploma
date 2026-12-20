@@ -223,7 +223,11 @@ test("curriculum lookup validates after authentication and keeps superseded revi
       "%FF",
     ]) {
       const url = path + segment;
-      assert.equal((await h.request(url, { token: null })).status, 401);
+      for (const token of [null, "unknown-token"]) {
+        const denied = await h.request(url, { token });
+        assert.equal(denied.status, 401);
+        assert.equal((await denied.json()).error.code, "unauthorized");
+      }
       assert.equal(
         (await h.request(url, { connection: randomUUID() })).status,
         403,
