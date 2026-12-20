@@ -1173,14 +1173,14 @@ responses against the published schema.
 
 | Status | Code | When |
 | --- | --- | --- |
-| 400 | `validation_failed` | Bad query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
+| 400 | `validation_failed` | Bad path parameter or query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
 | 401 | `unauthorized` | No token, bad token, a user's token, a suspended or deleted app. With `WWW-Authenticate: Bearer`. The app is checked at the connection step, so a suspended app's request without `NWD-Connection` gets the 400 first |
 | 403 | `connection_inactive` | The connection is unknown, belongs to another app, or was disconnected. One code for all three, so an app cannot probe for ids |
 | 403 | `forbidden` | The connection lacks the scope the endpoint needs |
-| 404 | `not_found` | No such route, the wrong host, or the API is switched off |
+| 404 | `not_found` | Unknown route, missing or unpublished resource, wrong host or disabled API |
 | 429 | `rate_limited` | With `Retry-After` |
 | 500 | `internal_error` | Anything unmapped. The log gets the error class and stack, never a message that could contain data |
-| 503 | `service_unavailable` | The database cannot be reached (a connection-class error), while checking the token's keys, the connection or reading certificates |
+| 503 | `service_unavailable` | The database cannot be reached (a connection-class error), while checking the token's keys, the connection or reading API data |
 
 When several apply, the first in this order wins: switched off or wrong host (404),
 unknown route (404), token (401), per-app rate limit (429), connection header (400),
@@ -1192,7 +1192,7 @@ Every response carries `X-Request-Id` (the caller's, if it is 1 to 128 character
 `Cache-Control: private, no-store` except the OpenAPI document. No CORS headers: this
 API is called from servers, and a client secret must never be in a browser.
 
-**Cursor.** Opaque base64url of `{ v: 1, issuedAt, id, f }`, taken from the last row
+**Certificate cursor.** Opaque base64url of `{ v: 1, issuedAt, id, f }`, taken from the last row
 returned. `issuedAt` keeps all six fractional digits. `f` is a hash of the filters in
 a canonical form; a cursor used with other filters is a 400. The cursor is not
 signed. Changing it can only move the caller around inside results the connection is

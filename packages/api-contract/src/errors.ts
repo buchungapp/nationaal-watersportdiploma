@@ -90,7 +90,7 @@ export class Forbidden extends Schema.Error<Forbidden>("Forbidden")(
   },
 ) {}
 
-/** 404: no such route, the wrong host, or the API is switched off. */
+/** 404: unknown route, missing or unpublished resource, wrong host or disabled API. */
 export class NotFound extends Schema.Error<NotFound>("NotFound")(
   envelope("not_found"),
   {
