@@ -203,7 +203,14 @@ test("curriculum lookup validates after authentication and keeps superseded revi
     // Effect's router defaults to a maximum parameter length of 100.
     // The last two cases exercise the transport directly. A web server
     // can reject malformed percent encoding before it reaches this layer.
-    for (const segment of ["bad", "a".repeat(101), "%", "%FF"]) {
+    for (const segment of [
+      "bad",
+      `${curriculum};`,
+      `${curriculum};x`,
+      "a".repeat(101),
+      "%",
+      "%FF",
+    ]) {
       const url = path + segment;
       assert.equal((await h.request(url, { token: null })).status, 401);
       assert.equal(
