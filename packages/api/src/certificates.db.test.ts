@@ -155,16 +155,16 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       type: "skill" as const,
     }));
     await query.insert(s.competency).values(skills);
-    await query.insert(s.curriculumCompetency).values(
-      modules.flatMap((m) =>
-        skills.map((k) => ({
-          curriculumId: curriculum,
-          moduleId: m.id,
-          competencyId: k.id,
-          isRequired: true,
-        })),
-      ),
+    const occurrences = modules.flatMap((m) =>
+      skills.map((k) => ({
+        id: randomUUID(),
+        curriculumId: curriculum,
+        moduleId: m.id,
+        competencyId: k.id,
+        isRequired: true,
+      })),
     );
+    await query.insert(s.curriculumCompetency).values(occurrences);
     const h = await createHarness({ core: coreBridgeLayer });
     const response = await h.request(`/v1/curricula/${curriculum}`);
     const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
@@ -173,11 +173,20 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       body.modules.map((m) => m.title),
       ["alpha", "zulu"],
     );
-    for (const m of body.modules)
+    for (const m of body.modules) {
+      // The same shared skills have distinct IDs in each module.
+      const expected = [...skills].reverse().map((skill) => {
+        const occurrence = occurrences.find(
+          (row) => row.moduleId === m.id && row.competencyId === skill.id,
+        );
+        assert.ok(occurrence);
+        return { id: occurrence.id, title: skill.handle };
+      });
       assert.deepEqual(
-        m.competencies.map((k) => k.title),
-        ["first", "second"],
+        m.competencies.map(({ id, title }) => ({ id, title })),
+        expected,
       );
+    }
   }));
 
 test("curriculum lookup validates after authentication and keeps superseded revisions", () =>
