@@ -42,21 +42,19 @@ describe("describeAccess", () => {
 
 describe("describeGrant", () => {
   it("reports the school approval independently of the app's current access", () => {
-    const full = describeGrant([
-      SCOPE_CERTIFICATES_READ,
-      SCOPE_CERTIFICATE_HOLDERS_READ,
-    ]);
-    expect(full).toContain("De toestemming geldt voor de uitgegeven diploma's");
-    expect(full).toContain("met het diplomanummer en de naam en geboortedatum");
-    expect(full).not.toContain("De app kan");
-    expect(describeGrant([SCOPE_CERTIFICATES_READ])).not.toContain(
-      "met het diplomanummer en de naam en geboortedatum",
+    const diplomas =
+      "De toestemming geldt voor de uitgegeven diploma's van deze locatie, inclusief de behaalde modules op elk diploma";
+    expect(describeGrant([SCOPE_CERTIFICATES_READ])).toBe(diplomas);
+    expect(
+      describeGrant([SCOPE_CERTIFICATES_READ, SCOPE_CERTIFICATE_HOLDERS_READ]),
+    ).toBe(
+      `${diplomas}, met het diplomanummer en de naam en geboortedatum van de diplomahouder`,
     );
-    const holderOnly = describeGrant([SCOPE_CERTIFICATE_HOLDERS_READ]);
-    expect(holderOnly).toContain("het diplomanummer");
-    expect(holderOnly).toContain("Zonder toestemming voor diploma's");
-    expect(describeGrant([])).toContain("Geen toestemming");
-    for (const grant of [full, holderOnly, describeGrant([])])
-      expect(grant).not.toContain("diplomalijn");
+    expect(describeGrant([SCOPE_CERTIFICATE_HOLDERS_READ])).toBe(
+      "Alleen toestemming voor het diplomanummer en de naam en geboortedatum van de diplomahouder. Zonder toestemming voor diploma's zijn deze gegevens niet zichtbaar",
+    );
+    expect(describeGrant([])).toBe(
+      "Geen toestemming voor diploma's of gegevens van diplomahouders",
+    );
   });
 });
