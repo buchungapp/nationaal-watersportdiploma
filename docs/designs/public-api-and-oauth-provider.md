@@ -1002,11 +1002,10 @@ Depends on: C1 and A2. All screen text is Dutch.
 - Shows the app's name, the locations where the user is `location_admin` (a picker
   when there are several, none preselected), and what the app will be able to do,
   derived from the requested scopes.
-- Text, from #505: "[App] wil toegang tot [locatie]. [App] kan: uitgegeven diploma's
-  van deze locatie inzien, met naam en geboortedatum van de diplomahouder. [App] kan
-  niets wijzigen en ziet geen vorderingen. Je kunt dit altijd intrekken bij de
-  locatie-instellingen." The clause about name and date of birth appears only when
-  `certificate_holders:read` is requested.
+- Use the consent text in section 15.2. Show the diploma number, name and
+  date of birth only when both scopes are requested. Retain the assurances
+  from #505 that the app cannot change data or see progress and that the
+  school can revoke access in settings.
 - A user who is admin of no location sees that only a location admin can connect an
   app, and a button that returns to the app with `access_denied`.
 - The school approves all requested scopes or none. `api_connection.scopes` stores
