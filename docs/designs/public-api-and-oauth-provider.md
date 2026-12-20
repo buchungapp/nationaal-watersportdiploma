@@ -1393,10 +1393,10 @@ change feed is later work and would be a new endpoint, not a change to this one.
 - **A certificate `id` leads to completed modules, not to a name.** The public
   diploma page is addressed by the certificate id. Without the matching number and
   issue date it shows the course, the school and the completed modules, and no
-  name: not on the page, not in its metadata or link preview. An app receives `id`
-  with either scope, so with `certificates:read` alone it can see what a holder it
-  cannot name completed. With `certificate_holders:read` the app also has the
-  number and the issue date, which open the full page: that adds the place of birth
+  name: not on the page, not in its metadata or link preview. An app needs `certificates:read` to receive the certificate
+  ID and issue date. With that scope alone it can see completed modules
+  without the holder's name. With both scopes it also receives the number.
+  The number and issue date open the full page: that adds the place of birth
   and the PDF, neither of which the API returns. The Personal data guide says so;
   section 15 adds modules to the connect page. Place of birth stays outside the API.
   Hiding the modules as well would mean changing what the share link shows or
