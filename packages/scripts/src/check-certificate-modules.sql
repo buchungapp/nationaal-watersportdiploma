@@ -49,4 +49,21 @@ having count(k.id) = 0 or count(distinct cc.is_required) > 1
   or bool_or(cm.deleted_at is not null or m.deleted_at is not null
     or cc.deleted_at is not null or k.deleted_at is not null);
 
+-- Curriculum.list(onlyCurrentActive) chooses by start time alone. A deleted
+-- revision can still win a tie, or become the latest when its start arrives.
+-- Ignore revisions already superseded by a strictly later start.
+select r.id as curriculum_id, r.program_id
+from curriculum r
+join program p on p.id = r.program_id and p.deleted_at is null
+join course c on c.id = p.course_id and c.deleted_at is null
+join discipline d on d.id = c.discipline_id and d.deleted_at is null
+join degree l on l.id = p.degree_id and l.deleted_at is null
+where r.deleted_at is not null and r.started_at is not null
+  and not exists (
+    select 1 from curriculum newer
+    where newer.program_id = r.program_id
+      and newer.started_at > r.started_at
+      and newer.started_at <= statement_timestamp()
+  );
+
 commit;

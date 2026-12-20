@@ -1781,8 +1781,8 @@ The same shared module can have different requirements and classifications
 across curricula. A module is core when every competency is required. Flag
 empty modules and mixed flags on published and scheduled revisions in
 the data check before release. Exclude drafts and deleted programmes,
-courses, disciplines and degrees. Also check for soft-deleted module or
-competency links still selectable for issuance. Repeat the check when
+courses, disciplines and degrees. Also check for soft-deleted revisions, modules
+or competency links still selectable for issuance. Repeat the check when
 publishing or editing curricula. Core means
 recommended, with no implied prerequisite.
 
@@ -1916,7 +1916,7 @@ in D for the release operator. Run [the check](../../packages/scripts/src/check-
 standalone with error handling enabled (`psql -X -v ON_ERROR_STOP=1`).
 It uses [PostgreSQL's row security setting](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
 to fail if policies would filter the results. Hold production rollout until
-both queries succeed and return no rows on the target data. Stage the consent text and routes together so
+all three queries succeed and return no rows on the target data. Stage the consent text and routes together so
 the wording matches the deployed behaviour.
 
 Apply migrations 0048 and 0049 by hand before the certificate fields go
