@@ -16,7 +16,7 @@ export { SCOPE_CERTIFICATE_HOLDERS_READ, SCOPE_CERTIFICATES_READ };
 export const SCOPE_LABELS: Record<Scope, string> = {
   [SCOPE_CERTIFICATES_READ]: "Uitgegeven diploma's en behaalde modules inzien",
   [SCOPE_CERTIFICATE_HOLDERS_READ]:
-    "Diplomanummer, naam en geboortedatum van de diplomahouder inzien",
+    "Diplomanummer, naam en geboortedatum van de diplomahouder inzien (alleen met toegang tot diploma's)",
 };
 
 export function scopeLabel(scope: string) {
