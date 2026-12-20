@@ -9,7 +9,7 @@ import {
 /** Every scope an app can be granted, with the text partners see in OpenAPI. */
 export const SCOPES = {
   [SCOPE_CERTIFICATES_READ]:
-    "Read the issued certificates of the connected location.",
+    "Read the issued certificates of the connected location, including the modules on each certificate.",
   [SCOPE_CERTIFICATE_HOLDERS_READ]:
     "Also read the holder's first name, last name, date of birth and the certificate number.",
 } as const;

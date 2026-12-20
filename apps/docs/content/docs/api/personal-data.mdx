@@ -7,7 +7,7 @@ Most certificate holders are minors: children and teenagers who took a course at
 
 ## Ask for the holder scope only if you need it
 
-The scope `certificates:read` returns, for each certificate, its `id`, `issuedAt`, `title`, `location`, `course`, `discipline`, `gearType`, `degree` and `categories`, and for the holder only `holder.id`. It returns no name, no date of birth and no certificate number. That does not make it free of personal data: the certificate `id` opens a public page with the holder's first name, as described in [The certificate id opens a shareable page](#the-certificate-id-opens-a-shareable-page).
+The scope `certificates:read` returns, for each certificate, its `id`, `issuedAt`, `title`, `location`, `course`, `discipline`, `gearType`, `degree` and `categories`, and for the holder only `holder.id`. It returns no name, no date of birth and no certificate number. That does not make it free of personal data: the certificate `id` opens a shareable page showing the completed modules, as described in [The certificate id opens a shareable page](#the-certificate-id-opens-a-shareable-page).
 
 The scope `certificate_holders:read` adds:
 
@@ -21,7 +21,7 @@ The scope `certificate_holders:read` adds:
 
 Ask for `certificate_holders:read` only if your product needs these fields. Without it, `holder` has only its `id`, which is enough to group certificates by holder, with the limits described in [Staying in step](/docs/api/staying-in-step#holder-ids-can-change).
 
-The school sees what you ask for before it approves. When you ask for `certificate_holders:read`, the approval screen tells the administrator that your app will see the name and date of birth of each holder.
+The school sees what you ask for before it approves. When you ask for both scopes, the approval screen lists the certificate number and the holder’s name and date of birth. With only `certificate_holders:read`, your app cannot list certificates or see holder details.
 
 ## The certificate number opens the certificate
 
@@ -35,14 +35,14 @@ So treat `number` like the personal data it unlocks:
 
 ## The certificate id opens a shareable page
 
-The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the course, the school and the modules the holder completed. It does not show the holder's name or any other personal data, and neither does its link preview.
+The `id` of a certificate is also the address of a page on the NWD website that holders share with family and friends. Opened with the `id` alone, that page shows the course, the school and the modules the holder completed. The page and its link preview hide the holder’s name.
 
-Your app receives `id` with either scope. So even without `certificate_holders:read`, treat `id` as a link to what one person completed and where, even though it does not say who:
+Your app needs `certificates:read` to receive a certificate ID. So even without `certificate_holders:read`, treat `id` as a link to what one person completed and where, even though it does not say who:
 
 - Do not publish certificate ids or put them in addresses that others can read.
 - Do not hand them to third parties that have no need for them.
 
-With `certificate_holders:read` your app also receives the certificate number. The number and the issue date together open the full page: that is how a holder proves their certificate to someone else. Besides the data the API returns, the full page shows the holder's place of birth and offers the certificate as a PDF. Treat the number with the same care as the holder's name and date of birth.
+With both scopes your app also receives the certificate number. The number and the issue date together open the full page: that is how a holder proves their certificate to someone else. Besides the data the API returns, the full page shows the holder's place of birth and offers the certificate as a PDF. Treat the number with the same care as the holder's name and date of birth.
 
 ## Protect what you store
 

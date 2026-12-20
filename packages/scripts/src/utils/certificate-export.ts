@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { CertificateWithHolder } from "@nawadi/api-contract";
+import { ExportCertificate } from "@nawadi/api-contract";
 import { Certificate, useTransaction } from "@nawadi/core";
 import { schema as s, type Transaction } from "@nawadi/db";
 import {
@@ -265,7 +265,7 @@ export async function writeExportFile(
   }
 }
 
-const decodeCertificate = Schema.decodeUnknownExit(CertificateWithHolder, {
+const decodeCertificate = Schema.decodeUnknownExit(ExportCertificate, {
   onExcessProperty: "error",
 });
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
@@ -278,7 +278,7 @@ const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 export function validateCertificate(item: Certificate.IssuedCertificate) {
   const result = decodeCertificate(item);
   if (Exit.isSuccess(result)) return result.value;
-  const id = Schema.is(CertificateWithHolder.fields.id)(item.id)
+  const id = Schema.is(ExportCertificate.fields.id)(item.id)
     ? item.id
     : "(invalid UUID)";
   const issue = Exit.findErrorOption(result);

@@ -61,7 +61,7 @@ test("the document declares the oauth2 client credentials scheme", () => {
             "https://www.nationaalwatersportdiploma.nl/api/auth/oauth2/token",
           scopes: {
             "certificates:read":
-              "Read the issued certificates of the connected location.",
+              "Read the issued certificates of the connected location, including the modules on each certificate.",
             "certificate_holders:read":
               "Also read the holder's first name, last name, date of birth and the certificate number.",
           },

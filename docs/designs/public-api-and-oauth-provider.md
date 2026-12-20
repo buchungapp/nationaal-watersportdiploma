@@ -1002,11 +1002,12 @@ Depends on: C1 and A2. All screen text is Dutch.
 - Shows the app's name, the locations where the user is `location_admin` (a picker
   when there are several, none preselected), and what the app will be able to do,
   derived from the requested scopes.
-- Text, from #505: "[App] wil toegang tot [locatie]. [App] kan: uitgegeven diploma's
-  van deze locatie inzien, met naam en geboortedatum van de diplomahouder. [App] kan
-  niets wijzigen en ziet geen vorderingen. Je kunt dit altijd intrekken bij de
-  locatie-instellingen." The clause about name and date of birth appears only when
-  `certificate_holders:read` is requested.
+- Use the consent text in section 15.2. In the effective access summary, show the
+  diploma number, name and date of birth only when both scopes are requested.
+  On reconnect, the grant comparison also explains when a holder grant
+  depends on certificate access. Retain the assurances
+  from #505 that the app cannot change data or see progress and that the
+  school can revoke access in settings.
 - A user who is admin of no location sees that only a location admin can connect an
   app, and a button that returns to the app with `access_denied`.
 - The school approves all requested scopes or none. `api_connection.scopes` stores
@@ -1745,7 +1746,8 @@ adding fields leaves issue dates unchanged.
 Update the [shared access text](../../apps/web/src/lib/api-scope-labels.ts)
 on the connect and settings screens. Show the catalogue sentence for every
 connection. Use the diploma sentence only with the base scope and retain
-the existing name and birth date clause when both scopes apply.
+the name and birth date clause when both scopes apply. Mention the certificate
+number with those fields.
 
 - “Met deze koppeling kan de app de volledige NWD-diplomalijn bekijken,
   inclusief de eisomschrijvingen.”
