@@ -18,7 +18,11 @@ import { scopeGateLayer } from "./scope-gate.ts";
 import { Envelope, TransportApi } from "./transport-api.ts";
 
 /** Request decoding failures are 400 with details; response encoding failures are defects. */
-const DECODED_PARTS = { Query: "query", Headers: "header" } as const;
+const DECODED_PARTS = {
+  Params: "path",
+  Query: "query",
+  Headers: "header",
+} as const;
 
 /** Renders any failure inside HttpApi as the envelope. */
 function render(error: unknown, context: RequestContext["Service"]): Response {

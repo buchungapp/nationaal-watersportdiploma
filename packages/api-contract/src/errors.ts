@@ -10,7 +10,7 @@ import {
 export const ErrorDetail = Schema.Struct({
   path: Schema.String.annotate({
     description:
-      "Where the problem is, prefixed with the request part: query.limit, header.nwd-connection.",
+      "Where the problem is, prefixed with the request part: query.limit, path.id, header.nwd-connection.",
   }),
   message: Schema.String.check(Schema.isMaxLength(ERROR_DETAIL_MESSAGE_MAX)),
 }).annotate({
@@ -54,7 +54,7 @@ export class ValidationFailed extends Schema.Error<ValidationFailed>(
 )(envelope("validation_failed"), {
   httpApiStatus: 400,
   description:
-    "The request is malformed: a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
+    "The request is malformed: a malformed path ID, a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
 }) {}
 
 /** 401: no token, a bad token, a user's token, or a suspended or deleted app. */
@@ -91,7 +91,10 @@ export class Forbidden extends Schema.Error<Forbidden>("Forbidden")(
 /** 404: no such route, the wrong host, or the API is switched off. */
 export class NotFound extends Schema.Error<NotFound>("NotFound")(
   envelope("not_found"),
-  { httpApiStatus: 404, description: "There is no such operation." },
+  {
+    httpApiStatus: 404,
+    description: "The operation or requested resource was not found.",
+  },
 ) {}
 
 /** 429: a rate limit was reached. */

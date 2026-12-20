@@ -405,3 +405,37 @@ export const ConnectionHeaders = Schema.Struct({
     description: "The connection id the request acts for.",
   }),
 });
+
+export const ProgramSummary = Schema.Struct({
+  id: Uuid,
+  course: Course,
+  discipline: Discipline,
+  degree: Degree,
+  categories: Schema.Array(Category),
+  isConsumer: Schema.Boolean.annotate({
+    description: "Whether this programme belongs to the consumer diploma line.",
+  }),
+}).annotate({ identifier: "ProgramSummary" });
+
+export const Curriculum = Schema.Struct({
+  id: Uuid,
+  revision: Schema.String,
+  startedAt: Timestamp,
+  program: ProgramSummary,
+  gearTypes: Schema.Array(GearType),
+  modules: Schema.Array(
+    Schema.Struct({
+      id: Uuid,
+      title: NonEmptyString,
+      classification: Schema.Literals(["core", "elective"]),
+      competencies: Schema.Array(
+        Schema.Struct({
+          id: Uuid,
+          title: NonEmptyString,
+          type: Schema.Literals(["knowledge", "skill"]),
+          requirement: Schema.NullOr(Schema.String),
+        }),
+      ),
+    }),
+  ),
+}).annotate({ identifier: "Curriculum" });

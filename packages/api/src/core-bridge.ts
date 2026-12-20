@@ -1,5 +1,5 @@
 import type { ServiceUnavailable } from "@nawadi/api-contract";
-import { Certificate } from "@nawadi/core";
+import { Api, Certificate } from "@nawadi/core";
 import { context as otelContext } from "@opentelemetry/api";
 import { suppressTracing } from "@opentelemetry/core";
 import { Context, Effect, Layer } from "effect";
@@ -18,6 +18,13 @@ export type IssuedPage = Awaited<ReturnType<typeof Certificate.listIssued>>;
 export class CoreBridge extends Context.Service<
   CoreBridge,
   {
+    readonly getCurriculum: (
+      id: string,
+    ) => Effect.Effect<
+      Awaited<ReturnType<typeof Api.Catalogue.getCurriculum>>,
+      ServiceUnavailable,
+      RequestContext
+    >;
     readonly listIssued: (
       input: ListIssuedInput,
     ) => Effect.Effect<IssuedPage, ServiceUnavailable, RequestContext>;
@@ -114,6 +121,7 @@ export const runCore = <A>(
 export const coreBridgeLayer = Layer.succeed(
   CoreBridge,
   CoreBridge.of({
+    getCurriculum: (id) => runCore(() => Api.Catalogue.getCurriculum(id)),
     listIssued: (input) => runCore(() => Certificate.listIssued(input)),
   }),
 );

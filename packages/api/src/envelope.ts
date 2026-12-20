@@ -103,7 +103,7 @@ export function errorResponse(failure: Failure, requestId: string): Response {
  * and never logged.
  */
 export function schemaDetails(
-  part: "query" | "header",
+  part: "query" | "header" | "path",
   issue: SchemaIssue.Issue,
 ): ReadonlyArray<Detail> {
   return boundDetails(

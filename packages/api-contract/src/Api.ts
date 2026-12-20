@@ -20,7 +20,9 @@ import {
   CertificatePage,
   Connection,
   ConnectionHeaders,
+  Curriculum,
   ListCertificatesQuery,
+  Uuid,
 } from "./schemas.ts";
 import { requiresNoScope, requiresScope } from "./scopes.ts";
 import { AppBearer, ScopeGate } from "./security/AppBearer.ts";
@@ -55,6 +57,22 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
           summary: "List certificates",
           description:
             "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Holder data and the certificate number are present only with certificate_holders:read; without it they are absent, not null. Page with nextCursor and repeat the same filters.",
+        }),
+      ),
+    HttpApiEndpoint.get("getCurriculum", "/curricula/:id", {
+      params: { id: Uuid },
+      // An empty Effect struct accepts extra keys. No query value is valid here.
+      query: Schema.Record(Schema.String, Schema.Never),
+      headers: ConnectionHeaders,
+      success: Curriculum,
+      error: commonErrors,
+    })
+      .annotateMerge(requiresNoScope())
+      .annotateMerge(
+        OpenApi.annotations({
+          summary: "Get a curriculum",
+          description:
+            "Returns a published curriculum revision, including its modules, competencies and Dutch requirements. Superseded revisions remain available. Requires a live school connection.",
         }),
       ),
     HttpApiEndpoint.get("getConnection", "/connection", {

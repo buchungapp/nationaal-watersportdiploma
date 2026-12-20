@@ -55,9 +55,12 @@ export async function seedCertificates() {
     courseId: course,
     degreeId: degree,
   });
-  await query
-    .insert(s.curriculum)
-    .values({ id: curriculum, programId: program, revision: "api-revision" });
+  await query.insert(s.curriculum).values({
+    id: curriculum,
+    programId: program,
+    revision: "api-revision",
+    startedAt: "2025-01-01T00:00:00Z",
+  });
   await query
     .insert(s.gearType)
     .values({ id: gearType, handle: "api-gear", title: "Valk" });
@@ -98,7 +101,15 @@ export async function seedCertificates() {
     visibleFrom: sql`now()`,
   }));
   await query.insert(s.certificate).values(certificates);
-  return { locationA, locationB, certificates };
+  return {
+    locationA,
+    locationB,
+    certificates,
+    program,
+    curriculum,
+    studentCurriculum,
+    course,
+  };
 }
 
 /**

@@ -38,6 +38,7 @@ You can send your own `X-Request-Id` header with a request: 1 to 128 letters, di
 
 Status `400`. The request is malformed:
 
+- a curriculum ID in the path is malformed (`path.id`)
 - a query parameter is unknown or has a bad value;
 - the cursor is malformed, or belongs to other filters;
 - the `NWD-Connection` header is missing or is not a UUID.
@@ -64,7 +65,7 @@ A request can use a scope only when the token, the connection and your app's app
 
 ### `not_found` [#not_found]
 
-Status `404`. There is no such operation at this address. Check the method, the path and the host: every operation starts with `https://api.nationaalwatersportdiploma.nl/v1`. The API also answers `not_found` to every request while NWD has switched it off.
+Status `404`. A curriculum ID may be unknown or unpublished. Otherwise there is no such operation at this address. Check the method, the path and the host: every operation starts with `https://api.nationaalwatersportdiploma.nl/v1`. The API also answers `not_found` to every request while NWD has switched it off.
 
 ### `rate_limited` [#rate_limited]
 

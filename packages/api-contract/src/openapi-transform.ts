@@ -131,7 +131,7 @@ const RATE_LIMIT_HEADERS = [
 /**
  * A rate-limit header on an error. The connection's limit is counted once
  * the connection is found active, so an error after that carries the
- * headers and one before it does not. 401 and 404 always come before it.
+ * headers and one before it does not. A curriculum lookup can return 404 after admission.
  */
 const optionalRateLimitHeader = (
   name: (typeof RATE_LIMIT_HEADERS)[number],
@@ -141,7 +141,7 @@ const optionalRateLimitHeader = (
   required: false,
 });
 
-const headersFor = (status: string, secured: boolean) => {
+const headersFor = (status: string, secured: boolean, detail: boolean) => {
   // The public document may be cached, so it carries no request id.
   const names: Array<HeaderName> =
     !secured && status === "200"
@@ -154,7 +154,7 @@ const headersFor = (status: string, secured: boolean) => {
   );
   if (secured && status === "200")
     for (const name of RATE_LIMIT_HEADERS) headers[name] = headerRef(name);
-  else if (secured && status !== "401" && status !== "404")
+  else if (secured && status !== "401" && (status !== "404" || detail))
     for (const name of RATE_LIMIT_HEADERS)
       headers[name] = optionalRateLimitHeader(name);
   return headers;
@@ -207,7 +207,11 @@ export const transformOpenApi = (
       for (const [status, response] of Object.entries(operation.responses)) {
         response.headers = Object.assign(
           response.headers ?? {},
-          headersFor(status, secured),
+          headersFor(
+            status,
+            secured,
+            operation.operationId === "getCurriculum",
+          ),
         );
       }
     }
