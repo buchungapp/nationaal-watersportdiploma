@@ -33,6 +33,7 @@ export async function seedCertificates(query = useQuery()) {
   ]);
   await query.insert(s.person).values({
     id: person,
+    handle: "api-holder",
     firstName: "Sanne",
     lastNamePrefix: "van der",
     lastName: "Bergkamp",

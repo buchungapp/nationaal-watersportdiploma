@@ -66,4 +66,24 @@ where r.deleted_at is not null and r.started_at is not null
       and newer.started_at <= statement_timestamp()
   );
 
+-- Cohort issuance uses the allocated revision directly, even after a
+-- replacement starts. Check live student allocations without a diploma.
+select distinct r.id as curriculum_id, r.program_id
+from cohort_allocation a
+join cohort h on h.id = a.cohort_id and h.deleted_at is null
+join actor u on u.id = a.actor_id and u.type = 'student'
+join student_curriculum sc on sc.id = a.student_curriculum_id
+join curriculum r on r.id = sc.curriculum_id
+join program p on p.id = r.program_id
+join course c on c.id = p.course_id
+join discipline d on d.id = c.discipline_id
+join degree l on l.id = p.degree_id
+where a.deleted_at is null
+  and not exists (
+    select 1 from certificate cert
+    where cert.cohort_allocation_id = a.id and cert.deleted_at is null
+  )
+  and (r.started_at is null or r.started_at > statement_timestamp() or r.deleted_at is not null
+    or p.deleted_at is not null or c.deleted_at is not null or d.deleted_at is not null or l.deleted_at is not null);
+
 commit;

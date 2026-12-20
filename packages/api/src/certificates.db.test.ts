@@ -10,6 +10,7 @@ import {
   filterHash,
 } from "@nawadi/api-contract";
 import {
+  Certificate,
   useDatabase,
   useQuery,
   withDatabase,
@@ -420,6 +421,15 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
         [],
       ],
     );
+    for (const item of merged.items) {
+      const diploma = await Certificate.byId(item.id);
+      const individualModules = new Set(
+        diploma.completedCompetencies.map(
+          (row) => row.curriculum_competency.moduleId,
+        ),
+      );
+      assert.deepEqual(new Set(item.moduleIds), individualModules);
+    }
     const detail = Schema.decodeUnknownSync(Curriculum)(
       await (await h.request(`/v1/curricula/${curriculum}`)).json(),
     );
