@@ -1,0 +1,36 @@
+-- Read-only preflight for public API section 15. Resolve any rows before release.
+-- Report only catalogue and certificate IDs. Include future visibility so a
+-- scheduled diploma cannot introduce a broken reference after rollout.
+select distinct cert.id as certificate_id, r.id as curriculum_id
+from certificate cert
+join student_curriculum sc on sc.id = cert.student_curriculum_id
+join curriculum r on r.id = sc.curriculum_id
+join program p on p.id = r.program_id
+join course c on c.id = p.course_id
+join discipline d on d.id = c.discipline_id
+join degree l on l.id = p.degree_id
+left join student_completed_competency done on done.certificate_id = cert.id
+left join curriculum_competency cc on cc.id = done.curriculum_module_competency_id
+left join competency k on k.id = cc.competency_id
+left join curriculum_module cm on cm.curriculum_id = r.id and cm.module_id = cc.module_id
+left join module m on m.id = cm.module_id
+where cert.issued_at is not null and cert.deleted_at is null and (
+  r.started_at is null or r.started_at > statement_timestamp() or r.deleted_at is not null
+  or p.deleted_at is not null or c.deleted_at is not null or d.deleted_at is not null or l.deleted_at is not null
+  or (done.certificate_id is not null and (
+    done.student_curriculum_id <> sc.id or m.id is null or cc.curriculum_id <> r.id
+    or cc.deleted_at is not null or k.deleted_at is not null or cm.deleted_at is not null or m.deleted_at is not null
+  ))
+);
+
+-- Empty modules and mixed core/elective flags need editorial review.
+select cm.curriculum_id, cm.module_id
+from curriculum_module cm
+join curriculum r on r.id = cm.curriculum_id
+join module m on m.id = cm.module_id
+left join curriculum_competency cc on cc.curriculum_id = r.id and cc.module_id = m.id and cc.deleted_at is null
+left join competency k on k.id = cc.competency_id and k.deleted_at is null
+where r.started_at <= statement_timestamp() and r.deleted_at is null
+  and cm.deleted_at is null and m.deleted_at is null
+group by cm.curriculum_id, cm.module_id
+having count(k.id) = 0 or count(distinct cc.is_required) filter (where k.id is not null) > 1;

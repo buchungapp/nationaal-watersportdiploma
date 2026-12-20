@@ -27,3 +27,8 @@ Query parameters work the other way: the API refuses one it does not know. Send 
 ## The OpenAPI document
 
 The [reference](/docs/api/reference) is generated from the OpenAPI 3.1 document of the API. Download it from [`/openapi.json`](/openapi.json) on this site, or from `https://api.nationaalwatersportdiploma.nl/v1/openapi.json`, to generate a client or to compare versions.
+
+If you generated a validator from an earlier document with
+`additionalProperties: false`, regenerate it before importing the new
+certificate fields. The published response schemas allow future fields.
+The fields a scope grants are still required on the corresponding variant.

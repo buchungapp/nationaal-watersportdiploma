@@ -230,9 +230,18 @@ export const ExportCertificate = Schema.Struct({
   }),
 });
 
-export const CertificateWithHolder = Schema.Struct(
-  ExportCertificate.fields,
-).annotate({
+const awardFields = {
+  curriculumId: Uuid.annotateKey({
+    description: "The published revision used for this diploma.",
+  }),
+  moduleIds: Schema.Array(Uuid).annotate({
+    description: "Modules on this certificate in curriculum display order.",
+  }),
+};
+export const CertificateWithHolder = Schema.Struct({
+  ...ExportCertificate.fields,
+  ...awardFields,
+}).annotate({
   identifier: "CertificateWithHolder",
   description:
     "An issued certificate, with holder data and number (scope certificate_holders:read).",
@@ -245,6 +254,7 @@ export const CertificateWithHolder = Schema.Struct(
  */
 export const CertificateWithoutHolder = Schema.Struct({
   ...certificateFields,
+  ...awardFields,
   holder: HolderWithoutDetails,
 }).annotate({
   identifier: "CertificateWithoutHolder",

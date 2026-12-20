@@ -9,14 +9,19 @@ import {
   Curriculum,
   filterHash,
 } from "@nawadi/api-contract";
-import { useQuery, withTestTransaction } from "@nawadi/core";
+import {
+  useDatabase,
+  useQuery,
+  withDatabase,
+  withTestTransaction,
+} from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
 import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
 import type { ResolvedConnection } from "./ports.ts";
-import { seedCertificates as seed } from "./test-database.ts";
+import { seedCertificates as seed, testDatabaseUri } from "./test-database.ts";
 import {
   BOTH_SCOPES,
   createHarness,
@@ -38,6 +43,22 @@ function connection(
     connectedAt: "2026-04-01T08:00:00.000000Z",
   };
 }
+
+// Do not use withTestTransaction here. Its outer serializable transaction
+// would mask the isolation level used by a real request.
+test("a certificate page opens one read-only repeatable-read snapshot", async (t) => {
+  await withDatabase(await testDatabaseUri(), async () => {
+    const transaction = t.mock.method(useDatabase(), "transaction");
+    const harness = await createHarness({ core: coreBridgeLayer });
+    const response = await harness.request("/v1/certificates");
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(transaction.mock.callCount(), 1);
+    assert.deepEqual(transaction.mock.calls[0]?.arguments[1], {
+      isolationLevel: "repeatable read",
+      accessMode: "read only",
+    });
+  });
+});
 
 test("a location never sees another location's certificates, page after page", () =>
   withTestTransaction(async () => {
@@ -276,4 +297,88 @@ test("curriculum lookup validates after authentication and keeps superseded revi
     const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
     assert.equal(body.program.id, program);
     assert.equal(body.gearTypes[0]?.title, "Valk");
+  }));
+
+test("individual diplomas keep distinct awards including merge duplicates", () =>
+  withTestTransaction(async () => {
+    const { curriculum, studentCurriculum, certificates, locationA } =
+      await seed();
+    const query = useQuery();
+    const modules = ["Basis", "Handeling", "Wedstrijdzeilen"].map(
+      (handle, weight) => ({ id: randomUUID(), weight, handle }),
+    );
+    await query.insert(s.module).values(modules);
+    await query
+      .insert(s.curriculumModule)
+      .values(
+        modules.map((m) => ({ moduleId: m.id, curriculumId: curriculum })),
+      );
+    const skills = [0, 0, 1, 2].map((index, weight) => ({
+      id: randomUUID(),
+      handle: `skill-${weight}`,
+      weight,
+      type: "skill" as const,
+      module: modules[index],
+    }));
+    await query
+      .insert(s.competency)
+      .values(skills.map(({ module: _, ...skill }) => skill));
+    const links = skills.map((skill, i) => ({
+      id: randomUUID(),
+      curriculumId: curriculum,
+      moduleId: skill.module?.id ?? "",
+      competencyId: skill.id,
+      isRequired: i !== 3,
+      requirement: i === 0 ? null : "Kan zelfstandig varen.",
+    }));
+    await query.insert(s.curriculumCompetency).values(links);
+    await query.insert(s.studentCompletedCompetency).values(
+      links.map((link, i) => ({
+        studentCurriculumId: studentCurriculum,
+        competencyId: link.id,
+        certificateId: certificates[i === 3 ? 1 : 0]?.id ?? "",
+        isMergeConflictDuplicate: i === 3,
+      })),
+    );
+    const h = await createHarness({
+      core: coreBridgeLayer,
+      ports: {
+        resolveConnection: async ({ connectionId }) => ({
+          status: "active",
+          connection: connection(connectionId, {
+            id: locationA,
+            handle: "school",
+          }),
+        }),
+      },
+    });
+    for (const token of ["app-a", "app-a-narrow"]) {
+      const response = await h.request("/v1/certificates", { token });
+      assert.equal(response.status, 200, await response.clone().text());
+      const { items } = Schema.decodeUnknownSync(CertificatePage)(
+        await response.json(),
+      );
+      assert.deepEqual(
+        items.map((item) => item.moduleIds),
+        [modules.slice(0, 2).map((m) => m.id), [modules[2]?.id], []],
+      );
+      assert.ok(items.every((item) => item.curriculumId === curriculum));
+    }
+    const detail = Schema.decodeUnknownSync(Curriculum)(
+      await (await h.request(`/v1/curricula/${curriculum}`)).json(),
+    );
+    assert.deepEqual(
+      detail.modules.map((m) => m.classification),
+      ["core", "core", "elective"],
+    );
+    assert.equal(detail.modules[0]?.competencies[0]?.requirement, null);
+    assert.equal(
+      detail.modules[2]?.competencies[0]?.requirement,
+      "Kan zelfstandig varen.",
+    );
+    await query
+      .update(s.curriculum)
+      .set({ startedAt: null })
+      .where(eq(s.curriculum.id, curriculum));
+    assert.equal((await h.request("/v1/certificates")).status, 500);
   }));

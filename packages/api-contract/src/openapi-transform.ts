@@ -163,6 +163,52 @@ const headersFor = (status: string, secured: boolean, detail: boolean) => {
 
 const methods = ["get", "put", "post", "delete", "patch"] as const;
 
+// V1 clients must tolerate added response fields. Only walk published
+// response schemas, leaving query validation and the strict export alone.
+function openResponses(spec: OpenApi.OpenAPISpec) {
+  const seen = new Set<object>();
+  function visit(value: unknown): void {
+    if (!value || typeof value !== "object" || seen.has(value)) return;
+    seen.add(value);
+    if (
+      "$ref" in value &&
+      typeof value.$ref === "string" &&
+      value.$ref.startsWith("#/components/schemas/")
+    ) {
+      visit(
+        spec.components.schemas[
+          value.$ref.slice("#/components/schemas/".length)
+        ],
+      );
+    }
+    if (
+      "additionalProperties" in value &&
+      value.additionalProperties === false
+    ) {
+      Reflect.deleteProperty(value, "additionalProperties");
+    }
+    for (const child of Object.values(value)) visit(child);
+  }
+  for (const path of Object.values(spec.paths)) {
+    for (const method of methods) visit(path[method]?.responses);
+  }
+  // These are known, scope-gated fields. A malformed full certificate
+  // must not validate as a lean one just because other fields are allowed.
+  for (const [name, keys] of [
+    ["CertificateWithoutHolder", ["number"]],
+    [
+      "HolderWithoutDetails",
+      ["firstName", "lastNamePrefix", "lastName", "dateOfBirth"],
+    ],
+  ] as const) {
+    const schema = spec.components.schemas[name];
+    if (schema)
+      Object.assign(schema, {
+        not: { anyOf: keys.map((key) => ({ required: [key] })) },
+      });
+  }
+}
+
 /**
  * Turns the generated document into the published one. Kept to what the
  * generator cannot express: the oauth2 scheme, the canonical header name, the
@@ -251,5 +297,6 @@ export const transformOpenApi = (
       );
     if (!referenced) delete components.schemas[name];
   }
+  openResponses(spec);
   return spec as unknown as Record<string, unknown>;
 };
