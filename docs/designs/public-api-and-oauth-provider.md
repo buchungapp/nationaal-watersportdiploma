@@ -912,9 +912,19 @@ row-level-security step, and M2 as well.
   connection write and the library's consent write in one transaction.
 - Every client is created with: a generated id, confidential, grants
   `authorization_code` and `client_credentials`, PKCE required, consent never
-  skipped, exact `https` redirect addresses (`http://localhost` is accepted outside
-  production only), `scopes` and `clientCredentialsScopes` equal to the app's
-  ceiling, and a link to the API resource.
+  skipped, exact redirect addresses, `scopes` and `clientCredentialsScopes` equal
+  to the app's ceiling, and a link to the API resource.
+- A redirect address is `https`, or plain `http` on exactly `localhost` or
+  `127.0.0.1` (any port) for a partner's development setup. That holds in every
+  environment: partners develop against production. Google and Microsoft Entra
+  make the same exception for web applications ("the redirect never leaves the
+  device"). `https` on a loopback host is refused, as the library refuses it for
+  web clients. The rule is one function in core (`redirectUriProblem`), which
+  the staff form uses to say what is wrong. Staff register a separate
+  development app for a partner's localhost addresses, so a production app has
+  `https` addresses only. Decided on 20 December 2026; before that
+  `http://localhost` was accepted outside production only, which helped no
+  partner.
 - Metadata route in `apps/web`: RFC 8414 at
   `/.well-known/oauth-authorization-server/api/auth`, served through the plugin's
   helper, with the entries for what is not offered removed; see 10.3. OpenID
@@ -1398,10 +1408,15 @@ change feed is later work and would be a new endpoint, not a change to this one.
   redirects and the proxy before `beforeFiles` rewrites, so on the `api.` host a
   legacy redirect path answers with that redirect and `/secretariaat/…` with the
   login redirect, instead of the API's 404. No data is involved.
-- **A deployment alias can answer as the provider.** Any host that reaches the web
-  app serves the OAuth endpoints while the tokens and the metadata name the
-  canonical issuer. Whether Vercel's deployment addresses reach production with
-  the provider on is still to check; the fix is a host check at the handler.
+- **Another address of the web app could answer as the provider.** Any host
+  that reaches the web app serves the OAuth endpoints, while the tokens and the
+  metadata name the canonical issuer. Checked on 20 December 2026 with the
+  provider on: Vercel's per-deployment addresses sit behind its login, and the
+  project's own `vercel.app` address did serve the key set and the token
+  endpoint. That address now redirects to `www` in the project's domain
+  settings; no host check was added to the handler. The hourly cron is not
+  affected: it arrives on the deployment's own address. An address added to the
+  project later that is not a redirect would answer as the provider again.
 - **Soft-deleted persons are not filtered** from certificates, as in #506 and the
   existing list.
 - **Request log lines are not yet kept for 180 days.** They go to the function
@@ -1524,6 +1539,19 @@ Files that several packages touch, and who goes first:
 | Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; the alerts below |
 | Before the first partner | The decisions in section 13; the partner terms below, accepted by the partner; a log drain that keeps request log lines for 180 days (decision 25); the privacy statement |
 | After | Close #450 and #458 |
+
+**Switched on, 20 December 2026.** `api.nationaalwatersportdiploma.nl` points at
+the web project and `api.nwd.nl` redirects to it; both switches are set in
+Production only; the docs are at `developers.nationaalwatersportdiploma.nl`. A
+round trip in production with a test app passed: a client credentials token and
+the documented refusals at the token endpoint; the API's refusals without a
+token, without a connection and with an unknown one; connecting a school, the
+code exchange and a refused replay; `/v1/connection`; `/v1/certificates` with
+paging and with each set of scopes; a disconnect, refused from the next request;
+and a suspended app, refused at the token endpoint and at the authorize
+endpoint. Not exercised in production: a token issued before a suspension, which
+the flow test covers. The test app was left suspended. Still open from the
+table: the alerts, and removing the Mintlify GitHub app.
 
 Emergency stops, in order of reach: suspend one app on the staff page; disconnect one
 connection in settings; unset `API_V1_ENABLED`; unset `OAUTH_PROVIDER_ENABLED`. The

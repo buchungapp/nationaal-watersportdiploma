@@ -17,10 +17,15 @@ vi.mock("next/server", async (importOriginal) => ({
   after: vi.fn(),
 }));
 vi.mock("@nawadi/core", async (importOriginal) => {
-  // The shared action client's error handling, as it is.
-  const { isDatabaseError, errorLogFields } =
+  // The shared action client's error handling and the rule for redirect
+  // addresses, as they are.
+  const { isDatabaseError, errorLogFields, Api } =
     await importOriginal<typeof import("@nawadi/core")>();
-  return { isDatabaseError, errorLogFields };
+  return {
+    isDatabaseError,
+    errorLogFields,
+    Api: { redirectUriProblem: Api.redirectUriProblem },
+  };
 });
 vi.mock("~/lib/staff-access", () => ({
   requireSystemAdmin: mocks.requireSystemAdmin,
@@ -70,6 +75,56 @@ describe("createApiAppAction", () => {
       },
     });
     expect(mocks.createApiApp).not.toHaveBeenCalled();
+  });
+
+  it("says to use http when a localhost address has https", async () => {
+    const result = await createApiAppAction({
+      ...INPUT,
+      redirectUris: "https://localhost:3000/callback",
+    });
+
+    expect(result?.validationErrors?.redirectUris).toEqual({
+      0: {
+        _errors: [
+          "Gebruik http:// voor localhost: https://localhost wordt niet geaccepteerd.",
+        ],
+      },
+    });
+    expect(mocks.createApiApp).not.toHaveBeenCalled();
+  });
+
+  it("refuses http on any other host, and names the exception", async () => {
+    const result = await createApiAppAction({
+      ...INPUT,
+      redirectUris: "http://planner.example/callback",
+    });
+
+    expect(result?.validationErrors?.redirectUris).toEqual({
+      0: {
+        _errors: [
+          "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
+        ],
+      },
+    });
+    expect(mocks.createApiApp).not.toHaveBeenCalled();
+  });
+
+  it("accepts http on localhost and 127.0.0.1 for development", async () => {
+    const result = await createApiAppAction({
+      ...INPUT,
+      redirectUris:
+        "http://localhost:3000/callback\nhttp://127.0.0.1:3000/callback",
+    });
+
+    expect(result?.validationErrors).toBeUndefined();
+    expect(mocks.createApiApp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        redirectUris: [
+          "http://localhost:3000/callback",
+          "http://127.0.0.1:3000/callback",
+        ],
+      }),
+    );
   });
 
   it("passes addresses with other parameters on to core", async () => {

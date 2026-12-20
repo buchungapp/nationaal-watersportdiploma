@@ -35,7 +35,7 @@ function fail(error: unknown, message: string): never {
 // (`Api.redirectUriProblem`, the rule `App.create` and `App.update` apply).
 const REDIRECT_URI_MESSAGES: Record<Api.RedirectUriProblem, string> = {
   invalid:
-    "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
+    "Vul een volledig adres in dat met https:// begint, zonder # en zonder gebruikersnaam of wachtwoord.",
   not_https:
     "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
   https_loopback:
