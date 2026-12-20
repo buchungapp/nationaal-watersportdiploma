@@ -109,9 +109,10 @@ export default function ConnectionsSection({
         Koppelingen
       </Subheading>
       <Text>
-        Hier zie je waarvoor deze locatie toestemming heeft gegeven. NWD kan de
-        toegang van een app beperken of tijdelijk uitschakelen. Een app mag geen
-        gegevens wijzigen.
+        Met een actieve koppeling kan een app de volledige NWD-diplomalijn
+        bekijken, inclusief de eisomschrijvingen. Hieronder zie je per app
+        waarvoor deze locatie toestemming heeft gegeven. NWD kan de toegang
+        beperken of tijdelijk uitschakelen. Een app mag geen gegevens wijzigen.
       </Text>
 
       {connections.length === 0 ? (

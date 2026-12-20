@@ -44,14 +44,16 @@ describe("describeGrant", () => {
       SCOPE_CERTIFICATES_READ,
       SCOPE_CERTIFICATE_HOLDERS_READ,
     ]);
-    expect(full).toContain("De locatie gaf toestemming");
+    expect(full).toContain("De toestemming geldt voor de uitgegeven diploma's");
     expect(full).toContain("met naam en geboortedatum");
     expect(full).not.toContain("De app kan");
     expect(describeGrant([SCOPE_CERTIFICATES_READ])).not.toContain(
       "met naam en geboortedatum",
     );
-    expect(describeGrant([SCOPE_CERTIFICATE_HOLDERS_READ])).toContain(
-      "geldt niet voor diploma's",
-    );
+    const holderOnly = describeGrant([SCOPE_CERTIFICATE_HOLDERS_READ]);
+    expect(holderOnly).toContain("Zonder toestemming voor diploma's");
+    expect(describeGrant([])).toContain("Geen toestemming");
+    for (const grant of [full, holderOnly, describeGrant([])])
+      expect(grant).not.toContain("diplomalijn");
   });
 });

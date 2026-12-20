@@ -44,10 +44,11 @@ export function describeAccess(scopes: readonly string[]) {
 
 // Settings knows the school's grant, which can exceed the app's current permissions.
 export function describeGrant(scopes: readonly string[]) {
-  const grant = `De locatie gaf toestemming voor inzage in ${catalogue}, inclusief de eisomschrijvingen`;
-  return scopes.includes(SCOPE_CERTIFICATES_READ)
-    ? `${grant}. De toestemming geldt ook voor ${certificates}, ${modules(scopes)}`
-    : `${grant}. De toestemming geldt niet voor diploma's of gegevens van diplomahouders`;
+  if (scopes.includes(SCOPE_CERTIFICATES_READ))
+    return `De toestemming geldt voor ${certificates}, ${modules(scopes)}`;
+  if (scopes.includes(SCOPE_CERTIFICATE_HOLDERS_READ))
+    return "Alleen toestemming voor naam en geboortedatum van diplomahouders. Zonder toestemming voor diploma's zijn deze gegevens niet zichtbaar";
+  return "Geen toestemming voor diploma's of gegevens van diplomahouders";
 }
 
 /** What approving `requested` would add to and remove from `current`. */
