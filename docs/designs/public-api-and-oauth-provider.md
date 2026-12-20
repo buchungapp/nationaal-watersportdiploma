@@ -656,24 +656,22 @@ account, so none is expected; confirm before step 3 that
      resolving them is part of preparing M2 (below).
 6. Watch login success and mail delivery for a day.
 
-**Setting the lock timeout.** How depends on the connection. On Supabase's direct
-connection (`db.<project>.supabase.co`), `PGOPTIONS='-c lock_timeout=5s'` in the
-environment of the migration command works. Through Supabase's connection pooler
-(`*.pooler.supabase.com`) it does not: the pooler drops startup options without
-an error, on port 6543 and on port 5432 alike, and the migration then runs without
-a timeout. Through the pooler, use session mode (port 5432) and set it on the
-session, `SET lock_timeout = '5s'`, before the migrator starts on that same
-connection. Either way, read it back first: `SHOW lock_timeout` must answer `5s`
-on the connection that will run the migration. The rehearsal used the direct
-connection; the cutover went through the pooler.
+**Setting the lock timeout.** Give the migration command the option:
+`pnpm execute-migration --pg-uri … --lock-timeout 5s`. It sets the timeout on the
+connection that runs the migration, reads it back there before it starts, and
+stops if the answer is not 5 seconds. Run it with `--dry-run` first: that does the
+same check, says how many migrations the database has recorded, and applies
+nothing.
 
-`pnpm execute-migration` cannot do the pooler variant: it opens its own
-connection and neither sets nor checks the timeout, so a `SET` in another session
-does nothing for it. The cutover and M2 were applied with a small script outside
-the repository that sets the timeout when the migrator's connection opens and
-reads it back before the migrator starts. Giving the command itself that option
-is a follow-up; until then, do not apply a migration through the pooler with the
-plain command.
+The option exists because of Supabase's connection pooler
+(`*.pooler.supabase.com`). On the direct connection (`db.<project>.supabase.co`),
+`PGOPTIONS='-c lock_timeout=5s'` in the environment works as well. Through the
+pooler it does not: the pooler drops startup options without an error, on port
+6543 and on port 5432 alike, and a migration then runs without a timeout. Through
+the pooler, use session mode (port 5432): transaction mode (port 6543) cannot
+keep a session setting, and the command refuses to migrate there. The rehearsal
+used the direct connection; the cutover and M2 went through the pooler in session
+mode, with a script that did what the option does now.
 
 **Done on 19 December 2026.** Pre-flight: all four queries 0, no account without
 a creation time. Step 2 at 21:11 UTC in two runs, 0040 and 0041 and then 0042 to
@@ -767,6 +765,11 @@ After M2 the old build can no longer run: an account it creates has no
 `better_auth.user` row, so its `public."user"` row is refused. Applying M2 is
 therefore the end of the rollback above. Apply it when a rollback is no longer
 wanted, not before.
+
+**Done on 20 December 2026.** The query again returned no rows, and no account
+had been made on the new login yet. 0046 and 0047 at 09:13 UTC in one run of
+under a second, with the timeout set on the session; the foreign key is in place
+and validated. The rollback above is closed since then.
 
 To mention in the announcement: one forced logout, a different sender address, and a
 code that is valid for 5 minutes. How long Supabase codes are valid in production
