@@ -923,7 +923,7 @@ test("the real ports only while the OAuth provider is on", () => {
 });
 
 test(
-  "holder-only tokens can read the catalogue until the school disconnects",
+  "holder-only tokens and school grants can read the catalogue until disconnection",
   withProvider(async (provider) => {
     const token = await issueToken(provider.app, {
       resource: AUDIENCE,
@@ -947,12 +947,29 @@ test(
       await (await request(detail, provider.connectionB)).json(),
       revision,
     );
+    // Now restrict the school grant alone and use the original full token.
+    const grant = await Api.Connection.approve({
+      appId: provider.app.id,
+      locationId: provider.locationA,
+      scopes: [SCOPE_CERTIFICATE_HOLDERS_READ],
+      userId: provider.admin.id,
+      displayName: provider.admin.name,
+    });
+    const withGrant = (path: string) =>
+      provider.harness.request(path, {
+        token: provider.token,
+        connection: grant.id,
+      });
+    await expectError(await withGrant(CERTIFICATES), 403, "forbidden");
+    assert.deepEqual(await (await withGrant(list)).json(), programs);
+    assert.deepEqual(await (await withGrant(detail)).json(), revision);
     await Api.Connection.revoke({
-      id: provider.connectionA,
+      id: grant.id,
       locationId: provider.locationA,
       userId: provider.admin.id,
     });
     for (const path of [list, detail]) {
+      await expectError(await withGrant(path), 403, "connection_inactive");
       await expectError(await request(path), 403, "connection_inactive");
       assert.equal((await request(path, provider.connectionB)).status, 200);
     }

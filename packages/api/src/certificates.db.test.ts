@@ -447,6 +447,7 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       ...race,
       id: randomUUID(),
       curriculumId: revision,
+      requirement: "Kan een wedstrijd zelfstandig voorbereiden.",
       isRequired: true,
     });
     const options = Schema.decodeUnknownSync(ProgramPage)(
@@ -461,6 +462,10 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
     );
     assert.equal(higherDetail.modules[0]?.id, race.moduleId);
     assert.equal(higherDetail.modules[0]?.classification, "core");
+    assert.equal(
+      higherDetail.modules[0]?.competencies[0]?.requirement,
+      "Kan een wedstrijd zelfstandig voorbereiden.",
+    );
     for (const token of ["app-a", "app-a-narrow"]) {
       const response = await h.request("/v1/certificates", { token });
       assert.equal(response.status, 200, await response.clone().text());
