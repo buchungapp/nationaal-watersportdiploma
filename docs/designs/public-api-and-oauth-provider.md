@@ -667,6 +667,14 @@ connection. Either way, read it back first: `SHOW lock_timeout` must answer `5s`
 on the connection that will run the migration. The rehearsal used the direct
 connection; the cutover went through the pooler.
 
+`pnpm execute-migration` cannot do the pooler variant: it opens its own
+connection and neither sets nor checks the timeout, so a `SET` in another session
+does nothing for it. The cutover and M2 were applied with a small script outside
+the repository that sets the timeout when the migrator's connection opens and
+reads it back before the migrator starts. Giving the command itself that option
+is a follow-up; until then, do not apply a migration through the pooler with the
+plain command.
+
 **Done on 19 December 2026.** Pre-flight: all four queries 0, no account without
 a creation time. Step 2 at 21:11 UTC in two runs, 0040 and 0041 and then 0042 to
 0045, each under a second, with the timeout set on the session; 19,814 accounts
