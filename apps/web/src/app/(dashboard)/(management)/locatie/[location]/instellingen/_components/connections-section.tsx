@@ -21,7 +21,7 @@ import {
 import { Divider } from "~/app/(dashboard)/_components/divider";
 import { Subheading } from "~/app/(dashboard)/_components/heading";
 import { Text } from "~/app/(dashboard)/_components/text";
-import { scopeLabel } from "~/lib/api-scope-labels";
+import { describeAccess } from "~/lib/api-scope-labels";
 import dayjs from "~/lib/dayjs";
 
 export type LocationConnection = {
@@ -140,11 +140,7 @@ export default function ConnectionsSection({
             <DescriptionList className="mt-4">
               <DescriptionTerm>Toegang</DescriptionTerm>
               <DescriptionDetails>
-                <ul>
-                  {connection.scopes.map((scope) => (
-                    <li key={scope}>{scopeLabel(scope)}</li>
-                  ))}
-                </ul>
+                De app kan {describeAccess(connection.scopes)}.
               </DescriptionDetails>
               <DescriptionTerm>Gekoppeld door</DescriptionTerm>
               <DescriptionDetails>

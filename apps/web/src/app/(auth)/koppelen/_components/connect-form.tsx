@@ -174,7 +174,7 @@ export function ConnectForm({
           .
         </p>
         <p>
-          {appName} kan: {describeAccess(scopes)}.
+          {appName} kan {describeAccess(scopes)}.
         </p>
         <p>{appName} kan niets wijzigen en ziet geen vorderingen.</p>
         <p>Je kunt dit altijd intrekken bij de locatie-instellingen.</p>

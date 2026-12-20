@@ -215,16 +215,19 @@ export const HolderWithDetails = Schema.Struct({
 
 /**
  * A certificate with the holder's personal data and the certificate number,
- * as returned to a connection with `certificate_holders:read`. This is the
- * full variant: the certificate export validates against it.
+ * as returned to a connection with `certificate_holders:read`.
  */
-export const CertificateWithHolder = Schema.Struct({
+export const ExportCertificate = Schema.Struct({
   ...certificateFields,
   holder: HolderWithDetails,
   number: Schema.String.check(Schema.isBetweenLength(10, 10)).annotate({
     description: "The 10-character certificate number.",
   }),
-}).annotate({
+});
+
+export const CertificateWithHolder = Schema.Struct(
+  ExportCertificate.fields,
+).annotate({
   identifier: "CertificateWithHolder",
   description:
     "An issued certificate, with holder data and number (scope certificate_holders:read).",

@@ -103,8 +103,13 @@ test("validation reports the certificate id and field path only", () => {
   );
   // Nothing outside the resource is written.
   assert.throws(
-    () => validateCertificate({ ...item, extra: "private value" } as never),
-    { message: `Certificate ${item.id} failed validation at extra.` },
+    () =>
+      validateCertificate({
+        ...item,
+        curriculumId: item.id,
+        moduleIds: [],
+      } as never),
+    { message: `Certificate ${item.id} failed validation at curriculumId.` },
   );
 });
 
