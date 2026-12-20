@@ -330,17 +330,17 @@ export interface CertificateFilters {
  * nothing.
  */
 export const filterHash = (filters: CertificateFilters): string => {
-  const canonical = JSON.stringify([
-    filters.issuedAfter ?? "",
-    filters.issuedBefore ?? "",
-  ]);
+  return hashFilters([filters.issuedAfter ?? "", filters.issuedBefore ?? ""]);
+};
+function hashFilters(values: string[]) {
+  const canonical = JSON.stringify(values);
   let hash = 0xcbf29ce484222325n;
   for (const byte of new TextEncoder().encode(canonical)) {
     hash ^= BigInt(byte);
     hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
   }
   return hash.toString(16).padStart(16, "0");
-};
+}
 
 /** Encodes a cursor payload into the opaque string. */
 export const encodeCursor = Schema.encodeSync(Cursor);
@@ -454,3 +454,58 @@ export const Curriculum = Schema.Struct({
     }),
   ),
 }).annotate({ identifier: "Curriculum" });
+
+const ProgramCursorPayload = Schema.Struct({
+  v: Schema.Literal(CURSOR_VERSION),
+  courseId: Uuid,
+  // The database stores degree rank as a PostgreSQL smallint.
+  rank: Schema.Int.check(Schema.isBetween({ minimum: -32768, maximum: 32767 })),
+  id: Uuid,
+  f: Schema.String,
+});
+const ProgramCursor = Schema.String.check(
+  Schema.isMaxLength(CURSOR_MAX_LENGTH),
+  Schema.isPattern(/^[A-Za-z0-9_-]+$/u),
+).pipe(
+  Schema.decodeTo(
+    Schema.StringFromBase64Url.pipe(
+      Schema.decodeTo(Schema.fromJsonString(ProgramCursorPayload)),
+    ),
+  ),
+);
+export const encodeProgramCursor = Schema.encodeSync(ProgramCursor);
+export const programFilterHash = (course?: string) =>
+  hashFilters(["programs", course ?? ""]);
+export const ListProgramsQuery = Schema.Struct({
+  limit: ListCertificatesQuery.fields.limit,
+  cursor: Schema.optionalKey(ProgramCursor),
+  course: Schema.optionalKey(
+    NonEmptyString.check(
+      // PostgreSQL text cannot represent a NUL character.
+      Schema.makeFilter(
+        (value: string) =>
+          !value.includes("\0") || "A course handle cannot contain NUL",
+      ),
+    ).annotateKey({
+      description:
+        "Exact course handle without NUL characters, for example kielboot-jeugd.",
+    }),
+  ),
+}).check(
+  Schema.makeFilter(
+    (query) =>
+      query.cursor === undefined ||
+      query.cursor.f === programFilterHash(query.course) || {
+        path: ["cursor"],
+        issue: "The cursor belongs to other filters",
+      },
+  ),
+);
+export const ProgramPage = Schema.Struct({
+  items: Schema.Array(
+    Schema.Struct({ ...ProgramSummary.fields, curriculumId: Uuid }).annotate({
+      identifier: "Program",
+    }),
+  ),
+  nextCursor: Schema.NullOr(Schema.String),
+}).annotate({ identifier: "ProgramPage" });

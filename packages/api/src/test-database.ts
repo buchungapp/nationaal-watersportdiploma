@@ -111,7 +111,9 @@ export async function seedCertificates(query = useQuery()) {
     program,
     curriculum,
     studentCurriculum,
+    degree,
     course,
+    discipline,
   };
 }
 

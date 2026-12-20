@@ -101,32 +101,38 @@ export async function withModules<T extends { id: string }>(
     moduleIds: string[];
     valid: boolean;
   }>(sql`
-  select cert.id,r.id as "curriculumId",coalesce(awards.ids,'{}') as "moduleIds",coalesce(awards.valid,true) as valid
-  from ${catalogue}
-  join student_curriculum sc on sc.curriculum_id=r.id
-  join certificate cert on cert.student_curriculum_id=sc.id
-  cross join lateral (
-    select array_agg(distinct_modules.id order by weight,handle) as ids,bool_and(ok) as valid
-    from (
-      select m.id,m.weight,m.handle,bool_and(
-        done.student_curriculum_id=sc.id and cc.curriculum_id=r.id
-        and cm.curriculum_id is not null and cm.deleted_at is null and m.deleted_at is null
-        and cc.deleted_at is null and k.deleted_at is null
-      ) as ok
-      from student_completed_competency done
-      join curriculum_competency cc on cc.id=done.curriculum_module_competency_id
-      join competency k on k.id=cc.competency_id
-      join module m on m.id=cc.module_id
-      left join curriculum_module cm on cm.module_id=m.id and cm.curriculum_id=r.id
-      where done.certificate_id=cert.id
-      group by m.id
-    ) distinct_modules
-  ) awards
-  where ${published} and cert.id in (${sql.join(
-    items.map((item) => sql`${item.id}`),
-    sql`,`,
-  )})
- `);
+    with page as (
+      select cert.id, sc.id as enrolment, r.id as revision
+      from ${catalogue}
+      join student_curriculum sc on sc.curriculum_id = r.id
+      join certificate cert on cert.student_curriculum_id = sc.id
+      where ${published} and cert.id in (${sql.join(
+        items.map((item) => sql`${item.id}`),
+        sql`,`,
+      )})
+    ), awards as (
+      select page.id as certificate_id, m.id, m.weight, m.handle,
+        bool_and(
+          done.student_curriculum_id = page.enrolment and cc.curriculum_id = page.revision
+          and cm.curriculum_id is not null and cm.deleted_at is null and m.deleted_at is null
+          and cc.deleted_at is null and k.deleted_at is null
+        ) as valid
+      from page
+      -- Join by certificate alone so a mismatched enrolment fails validation.
+      join student_completed_competency done on done.certificate_id = page.id
+      join curriculum_competency cc on cc.id = done.curriculum_module_competency_id
+      join competency k on k.id = cc.competency_id
+      join module m on m.id = cc.module_id
+      left join curriculum_module cm on cm.module_id = m.id and cm.curriculum_id = page.revision
+      group by page.id, m.id
+    )
+    select page.id, page.revision as "curriculumId",
+      coalesce(array_agg(awards.id order by awards.weight, awards.handle)
+        filter (where awards.id is not null), '{}') as "moduleIds",
+      coalesce(bool_and(awards.valid), true) as valid
+    from page left join awards on awards.certificate_id = page.id
+    group by page.id, page.revision
+  `);
   const byId = new Map(result.rows.map((row) => [row.id, row]));
   return items.map((item) => {
     const refs = byId.get(item.id);
@@ -138,4 +144,43 @@ export async function withModules<T extends { id: string }>(
       moduleIds: refs.moduleIds,
     };
   });
+}
+
+export async function listPrograms({
+  course,
+  limit,
+  cursor,
+}: {
+  course?: string | undefined;
+  limit: number;
+  cursor?: { courseId: string; rank: number; id: string } | undefined;
+}) {
+  // The keyset uses only programme properties, so filtering before picking
+  // a revision cannot change which revision wins for a programme.
+  const result = await useQuery().execute<{
+    courseId: string;
+    item: Program & { curriculumId: string };
+  }>(sql`
+  select distinct on (c.id,l.rang,p.id) c.id as "courseId",
+    ${program} || jsonb_build_object('curriculumId',r.id) as item
+  from ${catalogue}
+  where ${published}
+    ${course === undefined ? sql.empty() : sql`and c.handle=${course}`}
+    ${cursor === undefined ? sql.empty() : sql`and (c.id,l.rang,p.id)>(${cursor.courseId},${cursor.rank}::integer,${cursor.id})`}
+  order by c.id,l.rang,p.id,r.started_at desc,r.id desc
+  limit ${limit + 1}
+ `);
+  const rows = result.rows.slice(0, limit);
+  const last = rows.at(-1);
+  return {
+    items: rows.map((row) => row.item),
+    nextAfter:
+      result.rows.length > limit && last
+        ? {
+            courseId: last.courseId,
+            rank: last.item.degree.rank,
+            id: last.item.id,
+          }
+        : null,
+  };
 }

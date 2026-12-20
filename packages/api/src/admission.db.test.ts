@@ -9,6 +9,8 @@ import {
   AUDIENCE,
   CertificatePage,
   Connection as ConnectionSchema,
+  Curriculum,
+  ProgramPage,
   SCOPE_CERTIFICATE_HOLDERS_READ,
   SCOPE_CERTIFICATES_READ,
 } from "@nawadi/api-contract";
@@ -919,3 +921,40 @@ test("the real ports only while the OAuth provider is on", () => {
   assert.equal(admissionPorts({ OAUTH_PROVIDER_ENABLED: "0" }), refusingPorts);
   assert.equal(admissionPorts({}), refusingPorts);
 });
+
+test(
+  "holder-only tokens can read the catalogue until the school disconnects",
+  withProvider(async (provider) => {
+    const token = await issueToken(provider.app, {
+      resource: AUDIENCE,
+      scope: SCOPE_CERTIFICATE_HOLDERS_READ,
+    });
+    const request = (path: string, connection = provider.connectionA) =>
+      provider.harness.request(path, { token, connection });
+    await expectError(await request(CERTIFICATES), 403, "forbidden");
+    const list = "/v1/programs?course=api-course";
+    const programs = Schema.decodeUnknownSync(ProgramPage)(
+      await (await request(list)).json(),
+    );
+    const program = programs.items[0];
+    assert.ok(program);
+    const detail = `/v1/curricula/${program.curriculumId}`;
+    const revision = Schema.decodeUnknownSync(Curriculum)(
+      await (await request(detail)).json(),
+    );
+    assert.equal(revision.program.id, program.id);
+    assert.deepEqual(
+      await (await request(detail, provider.connectionB)).json(),
+      revision,
+    );
+    await Api.Connection.revoke({
+      id: provider.connectionA,
+      locationId: provider.locationA,
+      userId: provider.admin.id,
+    });
+    for (const path of [list, detail]) {
+      await expectError(await request(path), 403, "connection_inactive");
+      assert.equal((await request(path, provider.connectionB)).status, 200);
+    }
+  }),
+);

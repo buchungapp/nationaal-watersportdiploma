@@ -5,6 +5,7 @@
     "connect",
     "authenticate",
     "certificates",
+    "programmes",
     "staying-in-step",
     "pagination",
     "errors",

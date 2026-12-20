@@ -22,6 +22,8 @@ import {
   ConnectionHeaders,
   Curriculum,
   ListCertificatesQuery,
+  ListProgramsQuery,
+  ProgramPage,
   Uuid,
 } from "./schemas.ts";
 import { requiresNoScope, requiresScope } from "./scopes.ts";
@@ -75,6 +77,20 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
             "Returns a published curriculum revision, including its modules, competencies and Dutch requirements. Superseded revisions remain available. Requires a live school connection.",
         }),
       ),
+    HttpApiEndpoint.get("listPrograms", "/programs", {
+      query: ListProgramsQuery,
+      headers: ConnectionHeaders,
+      success: ProgramPage,
+      error: commonErrors,
+    })
+      .annotateMerge(requiresNoScope())
+      .annotateMerge(
+        OpenApi.annotations({
+          summary: "List programmes",
+          description:
+            "Lists each programme with its current published curriculum, grouped by course and ordered within the course by degree rank and programme ID. Requires a live school connection.",
+        }),
+      ),
     HttpApiEndpoint.get("getConnection", "/connection", {
       headers: ConnectionHeaders,
       success: Connection,
@@ -92,7 +108,7 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
   .middleware(ScopeGate)
   .middleware(AppBearer)
   .annotateMerge(
-    OpenApi.annotations({ title: "Certificates and connections" }),
+    OpenApi.annotations({ title: "Certificates, programmes and connections" }),
   ) {}
 
 /** The public OpenAPI document; no credential and no connection header. */
@@ -125,7 +141,7 @@ export class NwdApi extends HttpApi.make("nwd-api-v1")
       title: "Nationaal Watersportdiploma API",
       version: "1.0.0",
       description:
-        "Read the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header.",
+        "Read published curricula and the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header.",
       servers: [{ url: API_ORIGIN }],
       transform: transformOpenApi,
     }),

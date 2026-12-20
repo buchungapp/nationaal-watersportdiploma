@@ -1,0 +1,51 @@
+---
+title: Programmes and curricula
+description: Display an awarded module and explore the current NWD diploma line.
+---
+
+A programme pairs a course with a level. A curriculum describes one revision
+of that programme. Every live school connection gives your app access to
+the published NWD catalogue, including the Dutch requirements
+(*eisomschrijvingen*). Use your [access token](/docs/api/authenticate) and
+the school's `NWD-Connection` header for both operations. Registration alone
+does not give access. The catalogue is the same across schools.
+
+## Display a diploma
+
+1. Read the [certificates](/docs/api/certificates) the school issued.
+   You need `certificates:read`. You can display the modules without asking
+   for the holder's personal details.
+2. For each distinct `curriculumId`, [get the curriculum](/docs/api/reference/get-curriculum)
+   with `GET /v1/curricula/{id}`. Use its UUID. Several programmes can
+   share a revision label.
+3. For each diploma, keep only the modules listed in its `moduleIds`.
+   Match by ID within this revision. Display the module title, classification
+   and competencies in response order. Each competency includes a type
+   (`skill` or `knowledge`) and a Dutch `requirement`, which may be null.
+
+For example, one diploma for Kielboot Jeugd level 3 might award Basis and
+Handeling. A later one on the same boat might award Wedstrijdzeilen alone.
+Keep each diploma's own list. When a new curriculum takes effect, both
+diplomas still point to the earlier revision. Fetch it again on your next
+sync to pick up any text corrections.
+
+## Explore today's options
+
+[List programmes](/docs/api/reference/list-programs) with
+`GET /v1/programs?course=kielboot-jeugd`. Use the exact `course.handle`
+from a certificate or omit the filter for the complete catalogue.
+An unknown handle gives an empty page. Follow `nextCursor` until it is
+null, keeping the course filter unchanged. Use a separate cursor for
+certificates. Programmes are grouped by course and sorted within a course
+by `degree.rank`, then programme ID.
+
+For a consumer screen, keep programmes with `isConsumer` set to true.
+Look at the same level and the next available higher rank. Fetch each
+programme's current `curriculumId` to see suitable `gearTypes` and compare
+modules. For example, Wedstrijdzeilen is elective (*keuze*) at level 3
+and core (*kern*) at level 4. Read the classification from each curriculum.
+
+Core modules are recommended. Learners can move on without completing
+all of them. A school may offer only some of the options, and a learner
+may have earned modules elsewhere. Leave placement to the learner and
+instructor. A certificate list cannot establish progress on an ongoing course.
