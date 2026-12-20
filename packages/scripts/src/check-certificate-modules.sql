@@ -1,4 +1,8 @@
 -- Read-only preflight for public API section 15. Resolve any rows before release.
+-- Run standalone. Fail if a row policy would hide data from either check.
+begin transaction isolation level repeatable read read only;
+set local row_security = off;
+
 -- Report only catalogue and certificate IDs. Include future visibility so a
 -- scheduled diploma cannot introduce a broken reference after rollout.
 select distinct cert.id as certificate_id, r.id as curriculum_id
@@ -39,3 +43,5 @@ where r.started_at is not null and r.deleted_at is null
   and cm.deleted_at is null and m.deleted_at is null
 group by cm.curriculum_id, cm.module_id
 having count(k.id) = 0 or count(distinct cc.is_required) filter (where k.id is not null) > 1;
+
+commit;

@@ -359,7 +359,7 @@
             }
           }
         },
-        "description": "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Holder data and the certificate number are present only with certificate_holders:read; without it they are absent, not null. Page with nextCursor and repeat the same filters.",
+        "description": "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Every item includes the holder ID, curriculum ID and awarded module IDs. The holder name, date of birth and certificate number are included only with certificate_holders:read. Page with nextCursor and repeat the same filters.",
         "summary": "List certificates"
       }
     },
@@ -1673,7 +1673,7 @@
             "$ref": "#/components/schemas/CertificateWithoutHolder"
           }
         ],
-        "description": "An issued certificate. Whether the holder data and number are present depends on the connection's scopes."
+        "description": "An issued certificate. Whether the holder name, date of birth and certificate number are present depends on the connection's scopes."
       },
       "CertificateWithoutHolder": {
         "type": "object",
@@ -1753,7 +1753,7 @@
           "moduleIds",
           "holder"
         ],
-        "description": "An issued certificate, without holder data and number (no certificate_holders:read).",
+        "description": "An issued certificate with only the holder ID and no certificate number (no certificate_holders:read).",
         "not": {
           "anyOf": [
             {
@@ -1770,7 +1770,7 @@
           }
         },
         "required": ["id"],
-        "description": "The certificate holder, without personal data: the connection lacks certificate_holders:read.",
+        "description": "Only the holder ID is returned without certificate_holders:read.",
         "not": {
           "anyOf": [
             {

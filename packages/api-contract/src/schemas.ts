@@ -202,7 +202,7 @@ const certificateFields = {
 export const HolderWithoutDetails = Schema.Struct({ id: Uuid }).annotate({
   identifier: "HolderWithoutDetails",
   description:
-    "The certificate holder, without personal data: the connection lacks certificate_holders:read.",
+    "Only the holder ID is returned without certificate_holders:read.",
 });
 
 export const HolderWithDetails = Schema.Struct({
@@ -246,7 +246,7 @@ export const CertificateWithHolder = Schema.Struct({
 });
 
 /**
- * A certificate without the holder's personal data and without the number,
+ * A certificate with only the holder ID and no certificate number,
  * as returned to a connection without `certificate_holders:read`. Those
  * fields are absent, not null.
  */
@@ -257,7 +257,7 @@ export const CertificateWithoutHolder = Schema.Struct({
 }).annotate({
   identifier: "CertificateWithoutHolder",
   description:
-    "An issued certificate, without holder data and number (no certificate_holders:read).",
+    "An issued certificate with only the holder ID and no certificate number (no certificate_holders:read).",
 });
 
 /** Either variant. Every item on one page has the same variant. */
@@ -267,7 +267,7 @@ export const Certificate = Schema.Union([
 ]).annotate({
   identifier: "Certificate",
   description:
-    "An issued certificate. Whether the holder data and number are present depends on the connection's scopes.",
+    "An issued certificate. Whether the holder name, date of birth and certificate number are present depends on the connection's scopes.",
 });
 
 // ---------------------------------------------------------------------------

@@ -56,7 +56,7 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
         OpenApi.annotations({
           summary: "List certificates",
           description:
-            "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Holder data and the certificate number are present only with certificate_holders:read; without it they are absent, not null. Page with nextCursor and repeat the same filters.",
+            "Lists the issued, not withdrawn, already visible certificates of the connection's location, sorted by issuedAt ascending, then id. Every item includes the holder ID, curriculum ID and awarded module IDs. The holder name, date of birth and certificate number are included only with certificate_holders:read. Page with nextCursor and repeat the same filters.",
         }),
       ),
     HttpApiEndpoint.get("getCurriculum", "/curricula/:id", {

@@ -66,10 +66,9 @@ export interface IssuedCertificateKey {
 }
 
 /**
- * An issued certificate in the shape of the API resource, with the holder's
- * personal data and the number (the full variant of `Certificate` in
- * `@nawadi/api-contract`). Titles and names are trimmed and fall back to the
- * handle when none is stored, so they are never empty.
+ * The ExportCertificate shape includes holder details and the number.
+ * The API bridge adds curriculum and module references before applying
+ * the holder scope. Display titles and location names fall back to handles.
  */
 export interface IssuedCertificate {
   id: string;
@@ -154,7 +153,7 @@ function withTitle({
 
 /**
  * Applies the trimming and fallback rules to a row. Field order follows the
- * contract's `CertificateWithHolder`.
+ * contract's `ExportCertificate`.
  */
 export function toIssuedCertificate(
   row: IssuedCertificateRow,

@@ -372,7 +372,6 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
         studentCurriculumId: studentCurriculum,
         competencyId: link.id,
         certificateId: certificates[i === 3 ? 1 : 0]?.id ?? "",
-        isMergeConflictDuplicate: i === 3,
       })),
     );
     const h = await createHarness({
@@ -399,6 +398,28 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       );
       assert.ok(items.every((item) => item.curriculumId === curriculum));
     }
+    // A profile merge can retain the same competency on two diplomas.
+    // Handeling has a single competency, so losing either row loses the award.
+    const shared = links[2];
+    const second = certificates[1];
+    assert.ok(shared && second);
+    await query.insert(s.studentCompletedCompetency).values({
+      studentCurriculumId: studentCurriculum,
+      competencyId: shared.id,
+      certificateId: second.id,
+      isMergeConflictDuplicate: true,
+    });
+    const merged = Schema.decodeUnknownSync(CertificatePage)(
+      await (await h.request("/v1/certificates")).json(),
+    );
+    assert.deepEqual(
+      merged.items.map((item) => item.moduleIds),
+      [
+        modules.slice(0, 2).map((m) => m.id),
+        modules.slice(1).map((m) => m.id),
+        [],
+      ],
+    );
     const detail = Schema.decodeUnknownSync(Curriculum)(
       await (await h.request(`/v1/curricula/${curriculum}`)).json(),
     );

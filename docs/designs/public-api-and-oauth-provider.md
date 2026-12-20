@@ -1909,8 +1909,11 @@ intermediate revision builds.
 | E | Programme list, course filter, partner walkthrough and end-to-end tests | Run section 15.6 plus cursor mismatch, equal ranks, consumer boundary, empty course, last page and revision rollover |
 
 Use isolated test data for the stack. Include a read-only consistency check
-in D for the release operator. Hold production rollout until that check
-passes on the target data. Stage the consent text and routes together so
+in D for the release operator. Run [the check](../../packages/scripts/src/check-certificate-modules.sql)
+standalone with error handling enabled (`psql -X -v ON_ERROR_STOP=1`).
+It uses [PostgreSQL's row security setting](https://www.postgresql.org/docs/current/ddl-rowsecurity.html)
+to fail if policies would filter the results. Hold production rollout until
+both queries succeed and return no rows on the target data. Stage the consent text and routes together so
 the wording matches the deployed behaviour.
 
 Apply migrations 0048 and 0049 by hand before the certificate fields go
