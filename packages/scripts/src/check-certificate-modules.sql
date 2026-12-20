@@ -73,7 +73,7 @@ with candidates as (
   from cohort_allocation a
   join cohort h on h.id = a.cohort_id and h.deleted_at is null
   join actor u on u.id = a.actor_id and u.type = 'student'
-  join student_curriculum sc on sc.id = a.student_curriculum_id
+  join student_curriculum sc on sc.id = a.student_curriculum_id and sc.deleted_at is null
   where a.deleted_at is null
     and not exists (
       select 1 from certificate cert
