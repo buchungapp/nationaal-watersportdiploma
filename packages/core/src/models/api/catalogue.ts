@@ -37,9 +37,19 @@ const catalogue = sql`curriculum r join program p on p.id=r.program_id
   join course c on c.id=p.course_id join discipline d on d.id=c.discipline_id
   join degree l on l.id=p.degree_id`;
 
+// PostgreSQL trims spaces by default. Match String.trim() on certificates,
+// including ECMAScript whitespace and line terminators.
+const titleWhitespace =
+  " \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+
+function title(alias: string) {
+  const name = sql.identifier(alias);
+  return sql`coalesce(nullif(btrim(${name}.title,${titleWhitespace}),''),${name}.handle)`;
+}
+
 function summary(alias: string) {
   const name = sql.identifier(alias);
-  return sql`jsonb_build_object('handle',${name}.handle,'title',coalesce(nullif(trim(${name}.title),''),${name}.handle))`;
+  return sql`jsonb_build_object('handle',${name}.handle,'title',${title(alias)})`;
 }
 
 // Consumer levels end at rank four on the NWD consumer course page.
@@ -62,14 +72,14 @@ export async function getCurriculum(id: string) {
         from curriculum_gear_link gl join gear_type g on g.id=gl.gear_type_id
         where gl.curriculum_id=r.id and gl.deleted_at is null and g.deleted_at is null),'[]') as "gearTypes",
       coalesce((select jsonb_agg(jsonb_build_object(
-        'id',m.id,'title',coalesce(nullif(trim(m.title),''),m.handle),
+        'id',m.id,'title',${title("m")},
         'classification',case when skills.required is false then 'elective' else 'core' end,
         'competencies',coalesce(skills.items,'[]')) order by m.weight,m.handle)
         from curriculum_module cm join module m on m.id=cm.module_id
         cross join lateral (
           select bool_and(cc.is_required) as required,
             jsonb_agg(jsonb_build_object('id',cc.id,'type',k.type,'requirement',cc.requirement,
-              'title',coalesce(nullif(trim(k.title),''),k.handle)) order by k.weight,k.handle) as items
+              'title',${title("k")}) order by k.weight,k.handle) as items
           from curriculum_competency cc join competency k on k.id=cc.competency_id
           where cc.curriculum_id=r.id and cc.module_id=m.id and cc.deleted_at is null and k.deleted_at is null
         ) skills

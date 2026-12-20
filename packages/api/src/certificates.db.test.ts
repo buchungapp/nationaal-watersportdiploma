@@ -126,13 +126,18 @@ test("a location never sees another location's certificates, page after page", (
     );
   }));
 
-test("curriculum display order breaks equal weights by handle", () =>
+test("curriculum falls back to handles for blank titles and breaks weight ties by handle", () =>
   withTestTransaction(async () => {
-    const { curriculum } = await seed();
+    const { curriculum, course } = await seed();
     const query = useQuery();
+    await query
+      .update(s.course)
+      .set({ title: " \t " })
+      .where(eq(s.course.id, course));
     const modules = ["zulu", "alpha"].map((handle) => ({
       id: randomUUID(),
       weight: 1,
+      title: " \t\u00a0 ",
       handle,
     }));
     await query.insert(s.module).values(modules);
@@ -144,6 +149,7 @@ test("curriculum display order breaks equal weights by handle", () =>
     const skills = ["second", "first"].map((handle) => ({
       id: randomUUID(),
       weight: 1,
+      title: " \t\u00a0 ",
       handle,
       type: "skill" as const,
     }));
@@ -161,6 +167,7 @@ test("curriculum display order breaks equal weights by handle", () =>
     const h = await createHarness({ core: coreBridgeLayer });
     const response = await h.request(`/v1/curricula/${curriculum}`);
     const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
+    assert.equal(body.program.course.title, "api-course");
     assert.deepEqual(
       body.modules.map((m) => m.title),
       ["alpha", "zulu"],
