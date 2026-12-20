@@ -69,3 +69,9 @@ In order to run the migration in a production environment you first need to get 
 ```sh
 pnpm --filter @nawadi/db run execute-migration --pg-uri postgres://postgres:postgres@localhost:5432/postgres
 ```
+
+Add `--lock-timeout 5s` to set a lock timeout on the connection that runs the migration (accepted units: `ms`, `s`, `min`). A migration that cannot get its lock in time then stops instead of queueing behind traffic. The command checks that the timeout is active on that connection before migrating and stops if it is not; through a connection pooler this needs session mode. Add `--dry-run` to connect, check the lock timeout and print how many migrations the database has recorded, without applying anything.
+
+```sh
+pnpm --filter @nawadi/db run execute-migration --pg-uri postgres://postgres:postgres@localhost:5432/postgres --lock-timeout 5s --dry-run
+```
