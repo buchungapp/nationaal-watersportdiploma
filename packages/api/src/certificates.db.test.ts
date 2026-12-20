@@ -150,15 +150,13 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       handle,
     }));
     await query.insert(s.module).values(modules);
-    await query
-      .insert(s.curriculumModule)
-      .values(
-        modules.map((m) => ({
-          moduleId: m.id,
-          curriculumId: curriculum,
-          deletedAt: m.handle === "api-unlinked" ? retired : null,
-        })),
-      );
+    await query.insert(s.curriculumModule).values(
+      modules.map((m) => ({
+        moduleId: m.id,
+        curriculumId: curriculum,
+        deletedAt: m.handle === "api-unlinked" ? retired : null,
+      })),
+    );
     const skills = [
       "second",
       "first",
