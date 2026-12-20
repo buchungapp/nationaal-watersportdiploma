@@ -9,3 +9,4 @@ export {
   readConnectRequest,
 } from "./connect.ts";
 export * as Connection from "./connection.ts";
+export { type RedirectUriProblem, redirectUriProblem } from "./redirect-uri.ts";

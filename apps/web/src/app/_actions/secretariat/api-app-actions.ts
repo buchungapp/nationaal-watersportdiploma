@@ -1,5 +1,6 @@
 "use server";
 
+import { Api } from "@nawadi/core";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
@@ -30,36 +31,18 @@ function fail(error: unknown, message: string): never {
   throw new Error(message);
 }
 
-/**
- * The rules core applies to a redirect address (`App.create`), repeated here
- * because core does not export them, to give a precise message on the field.
- * First: https, or http://localhost outside production, without fragment or
- * credentials.
- */
-function isAllowedRedirectUri(value: string) {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return false;
-  }
-  if (url.hash || url.username || url.password) return false;
-  if (url.protocol === "https:") return true;
-  return (
-    url.protocol === "http:" &&
-    url.hostname === "localhost" &&
-    process.env.NODE_ENV !== "production"
-  );
-}
-
-/**
- * Second: no `error` parameter. The code is delivered as a query parameter
- * next to the address's own, and a redirect that carries `error` is a refusal
- * (RFC 6749 §4.1.2.1), so the app could never receive its code.
- */
-function hasErrorParameter(value: string) {
-  return URL.canParse(value) && new URL(value).searchParams.has("error");
-}
+// The field texts for core's reasons to refuse a redirect address
+// (`Api.redirectUriProblem`, the rule `App.create` and `App.update` apply).
+const REDIRECT_URI_MESSAGES: Record<Api.RedirectUriProblem, string> = {
+  invalid:
+    "Vul een volledig adres in dat met https:// begint, zonder # en zonder gebruikersnaam of wachtwoord.",
+  not_https:
+    "Elk adres moet met https:// beginnen. Alleen http://localhost en http://127.0.0.1 mogen zonder https.",
+  https_loopback:
+    "Gebruik http:// voor localhost: https://localhost wordt niet geaccepteerd.",
+  error_parameter:
+    "Een adres mag geen parameter error bevatten: daarmee meldt de koppelpagina een weigering.",
+};
 
 const scopeSchema = z.enum(["certificates:read", "certificate_holders:read"]);
 
@@ -78,16 +61,15 @@ const createApiAppSchema = z.object({
     .pipe(
       z
         .array(
-          z
-            .string()
-            .refine(
-              isAllowedRedirectUri,
-              "Elk adres moet met https:// beginnen (http://localhost mag alleen buiten productie).",
-            )
-            .refine(
-              (value) => !hasErrorParameter(value),
-              "Een adres mag geen parameter error bevatten: daarmee meldt de koppelpagina een weigering.",
-            ),
+          z.string().superRefine((value, ctx) => {
+            const problem = Api.redirectUriProblem(value);
+            if (problem) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: REDIRECT_URI_MESSAGES[problem],
+              });
+            }
+          }),
         )
         .min(1, "Vul minstens één redirect-adres in."),
     ),

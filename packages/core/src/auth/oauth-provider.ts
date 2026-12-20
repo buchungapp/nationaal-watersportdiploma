@@ -21,6 +21,7 @@ import { schema as s } from "@nawadi/db";
 import { APIError } from "better-auth/api";
 import { jwt } from "better-auth/plugins/jwt";
 
+import { isLocalDevelopmentRedirect } from "../models/api/redirect-uri.ts";
 import { isImpersonating, isSystemAdmin } from "./staff.ts";
 
 /** `OAUTH_PROVIDER_ENABLED=1` (or `true`), the values `API_V1_ENABLED` takes. */
@@ -384,10 +385,11 @@ function createOAuthProviderPlugins() {
         token: TOKEN_RATE_LIMIT,
         authorize: AUTHORIZE_RATE_LIMIT,
       },
-      // Exact https redirect addresses; http://localhost outside production
-      // only, for a partner's development setup.
-      allowInsecureRedirectUri: (url) =>
-        process.env.NODE_ENV !== "production" && url.hostname === "localhost",
+      // Exact https redirect addresses; plain http only on exactly localhost
+      // or 127.0.0.1, in every environment, for a partner's development setup
+      // against production (as Google's and Microsoft Entra's localhost
+      // exception for web apps). `redirectUriProblem` applies the same rule.
+      allowInsecureRedirectUri: isLocalDevelopmentRedirect,
       allowDynamicClientRegistration: false,
       allowUnauthenticatedClientRegistration: false,
       clientPrivileges: ({ headers, action, user }) =>

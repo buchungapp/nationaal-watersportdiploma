@@ -19,40 +19,34 @@ import {
   wrapCommand,
   wrapQuery,
 } from "../../utils/index.ts";
+import { type RedirectUriProblem, redirectUriProblem } from "./redirect-uri.ts";
 import { requireOAuthProvider, scopesSchema } from "./shared.ts";
+
+const REDIRECT_URI_MESSAGES: Record<RedirectUriProblem, string> = {
+  invalid:
+    "Redirect address must be an absolute URL without fragment or credentials",
+  not_https:
+    "Redirect address must be https (plain http only on localhost or 127.0.0.1)",
+  https_loopback: "Redirect address on localhost must use http, not https",
+  error_parameter: "Redirect address cannot carry an error parameter",
+};
 
 /**
  * A redirect address must match exactly at the authorize endpoint, so it is
- * stored as given: https, or http://localhost outside production for a
- * partner's development setup. No fragment and no credentials (RFC 6749
- * §3.1.2), and no `error` parameter.
+ * stored as given. The rule and its reasons are in ./redirect-uri.ts.
  */
 const redirectUriSchema = z
   .string()
   .trim()
-  .refine((value) => {
-    let url: URL;
-    try {
-      url = new URL(value);
-    } catch {
-      return false;
+  .superRefine((value, ctx) => {
+    const problem = redirectUriProblem(value);
+    if (problem) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: REDIRECT_URI_MESSAGES[problem],
+      });
     }
-    if (url.hash || url.username || url.password) return false;
-    if (url.protocol === "https:") return true;
-    return (
-      url.protocol === "http:" &&
-      url.hostname === "localhost" &&
-      process.env.NODE_ENV !== "production"
-    );
-  }, "Redirect address must be https (or http://localhost outside production)")
-  // The code is delivered as a query parameter next to the address's own,
-  // and a redirect that carries `error` is a refusal (RFC 6749 §4.1.2.1), so
-  // the connect page could never send the app its code.
-  .refine(
-    (value) =>
-      !URL.canParse(value) || !new URL(value).searchParams.has("error"),
-    "Redirect address cannot carry an error parameter",
-  );
+  });
 
 const appColumns = {
   id: s.apiApp.id,

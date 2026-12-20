@@ -67,7 +67,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <div className="flex flex-1 flex-col justify-center px-4 py-12 sm:px-6 lg:flex-none lg:px-20 xl:px-24">
                 {children}
               </div>
-              <div className="relative hidden w-0 flex-1 lg:block">
+              {/* The picture stays one screen high and in view while a long
+                  form (the school picker on the connect page) scrolls. */}
+              <div className="sticky top-0 hidden h-dvh w-0 flex-1 self-start lg:block">
                 <Image
                   className="absolute inset-0 h-full w-full object-cover"
                   priority

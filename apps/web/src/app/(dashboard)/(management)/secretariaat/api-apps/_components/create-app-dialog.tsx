@@ -168,7 +168,8 @@ export default function CreateAppDialog() {
                 <Label>Redirect-adressen</Label>
                 <Description>
                   Eén adres per regel, precies zoals de app het meestuurt.
-                  Alleen https.
+                  Alleen https; voor ontwikkeling mag ook http://localhost, met
+                  de poort.
                 </Description>
                 <Textarea
                   name="redirectUris"
