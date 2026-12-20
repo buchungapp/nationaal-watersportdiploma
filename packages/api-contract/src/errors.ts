@@ -68,11 +68,11 @@ export class Unauthorized extends Schema.Error<Unauthorized>("Unauthorized")(
 ) {}
 
 export const connectionInactiveDescription =
-  "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.";
+  "NWD-Connection does not identify an active connection for this app.";
 
 /**
- * 403: the connection is unknown, belongs to another app, or was
- * disconnected. One code for all three, so an app cannot probe for ids.
+ * 403: use one response for unknown, unrelated or revoked connections
+ * and deleted locations so callers cannot distinguish the reasons.
  */
 export class ConnectionInactive extends Schema.Error<ConnectionInactive>(
   "ConnectionInactive",

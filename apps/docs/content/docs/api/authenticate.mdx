@@ -103,7 +103,7 @@ curl https://api.nationaalwatersportdiploma.nl/v1/connection \
 }
 ```
 
-A request without `NWD-Connection`, or with a value that is not a UUID, is refused with [`validation_failed`](/docs/api/errors#validation_failed). A connection that is unknown, belongs to another app, or was disconnected is refused with [`connection_inactive`](/docs/api/errors#connection_inactive).
+A request without `NWD-Connection`, or with a value that is not a UUID, is refused with [`validation_failed`](/docs/api/errors#validation_failed). A valid UUID that does not identify an active connection for your app is refused with [`connection_inactive`](/docs/api/errors#connection_inactive).
 
 ## Which scopes apply
 

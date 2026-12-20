@@ -1175,7 +1175,7 @@ responses against the published schema.
 | --- | --- | --- |
 | 400 | `validation_failed` | Bad path parameter or query, bad or mismatched cursor, missing or malformed `NWD-Connection` |
 | 401 | `unauthorized` | No token, bad token, a user's token, a suspended or deleted app. With `WWW-Authenticate: Bearer`. The app is checked at the connection step, so a suspended app's request without `NWD-Connection` gets the 400 first |
-| 403 | `connection_inactive` | The connection is unknown, belongs to another app, or was disconnected. One code for all three, so an app cannot probe for ids |
+| 403 | `connection_inactive` | One code for unknown connections, connections belonging to another app, revocations and deleted locations |
 | 403 | `forbidden` | The connection lacks the scope the endpoint needs |
 | 404 | `not_found` | Unknown route, missing or unpublished resource, wrong host or disabled API |
 | 429 | `rate_limited` | With `Retry-After` |

@@ -55,9 +55,9 @@ Request a new token and retry once. If a new token is refused too, check how you
 
 ### `connection_inactive` [#connection_inactive]
 
-Status `403`. The connection in `NWD-Connection` is unknown, belongs to another app, or the school disconnected it. The API does not say which, so that no app can find out which connection ids exist.
+Status `403`. The connection in `NWD-Connection` is unknown, belongs to another app, has been revoked or belongs to a deleted location. The API does not say which, so that no app can find out which connection ids exist.
 
-Check that you sent the right connection id for this school. If you did, the school disconnected your app: stop calling the API for this connection, and show in your app that the school is no longer connected. The school can connect again, which gives a new connection id. See [Connect a school](/docs/api/connect#connecting-again).
+Check that you sent the right connection id for this school. If the id is correct, stop calling the API for this connection and show that the school is no longer connected. If the school connects again after revocation, use the new connection id. See [Connect a school](/docs/api/connect#connecting-again).
 
 ### `forbidden` [#forbidden]
 

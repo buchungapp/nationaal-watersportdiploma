@@ -2,6 +2,7 @@ import {
   API_ERRORS,
   type ApiError,
   ConnectionInactive,
+  connectionInactiveDescription,
   ERROR_DETAIL_MESSAGE_MAX,
   ERROR_DETAILS_MAX,
   ERROR_STATUS,
@@ -45,8 +46,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   validation_failed: "The request is malformed; details lists the problems.",
   unauthorized:
     "A valid access token from the client credentials grant is required.",
-  connection_inactive:
-    "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
+  connection_inactive: connectionInactiveDescription,
   forbidden: "The connection lacks the scope this operation requires.",
   not_found: "There is no such operation.",
   rate_limited:
