@@ -278,6 +278,8 @@ export async function createHarness(
     Layer.succeed(
       CoreBridge,
       CoreBridge.of({
+        listPrograms: () =>
+          runCore(async () => ({ items: [], nextAfter: null })),
         getCurriculum: () => runCore(async () => undefined),
         // The real classification, around a fake query.
         listIssued: (input) =>

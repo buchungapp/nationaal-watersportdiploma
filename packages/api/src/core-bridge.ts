@@ -29,6 +29,13 @@ export type IssuedPage = Awaited<ReturnType<typeof listIssued>>;
 export class CoreBridge extends Context.Service<
   CoreBridge,
   {
+    readonly listPrograms: (
+      input: Parameters<typeof Api.Catalogue.listPrograms>[0],
+    ) => Effect.Effect<
+      Awaited<ReturnType<typeof Api.Catalogue.listPrograms>>,
+      ServiceUnavailable,
+      RequestContext
+    >;
     readonly getCurriculum: (
       id: string,
     ) => Effect.Effect<
@@ -132,6 +139,7 @@ export const runCore = <A>(
 export const coreBridgeLayer = Layer.succeed(
   CoreBridge,
   CoreBridge.of({
+    listPrograms: (input) => runCore(() => Api.Catalogue.listPrograms(input)),
     getCurriculum: (id) => runCore(() => Api.Catalogue.getCurriculum(id)),
     listIssued: (input) => runCore(() => listIssued(input)),
   }),

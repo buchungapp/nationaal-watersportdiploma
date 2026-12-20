@@ -8,6 +8,7 @@ import {
   CertificateWithHolder,
   Curriculum,
   filterHash,
+  ProgramPage,
 } from "@nawadi/api-contract";
 import {
   Certificate,
@@ -17,16 +18,21 @@ import {
   withTestTransaction,
 } from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
-import { eq, TransactionRollbackError } from "drizzle-orm";
+import { eq, isNotNull, TransactionRollbackError } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
 import type { ResolvedConnection } from "./ports.ts";
-import { seedCertificates as seed, testDatabaseUri } from "./test-database.ts";
+import {
+  seedCertificates as seed,
+  seedDegree,
+  testDatabaseUri,
+} from "./test-database.ts";
 import {
   BOTH_SCOPES,
   createHarness,
   disposeHarnesses,
+  ids,
 } from "./test-harness.ts";
 
 after(disposeHarnesses);
@@ -337,8 +343,14 @@ test("curriculum lookup validates after authentication and keeps superseded revi
 
 test("individual diplomas keep distinct awards including merge duplicates", () =>
   withTestTransaction(async () => {
-    const { curriculum, studentCurriculum, certificates, locationA } =
-      await seed();
+    const {
+      curriculum,
+      studentCurriculum,
+      certificates,
+      locationA,
+      program,
+      course,
+    } = await seed(useQuery(), 3);
     const query = useQuery();
     // Display order differs from both insertion and alphabetical order.
     // The second diploma includes the tied pair after the profile merge.
@@ -401,6 +413,57 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
         }),
       },
     });
+    // A replacement revision and a higher level change discovery only.
+    const replacement = randomUUID();
+    await query.insert(s.curriculum).values({
+      id: replacement,
+      programId: program,
+      revision: "replacement",
+      startedAt: "2025-03-01",
+    });
+    const level = await seedDegree(4);
+    const higher = randomUUID();
+    const revision = randomUUID();
+    await query.insert(s.program).values({
+      id: higher,
+      courseId: course,
+      degreeId: level,
+      handle: "higher",
+    });
+    await query.insert(s.curriculum).values({
+      id: revision,
+      programId: higher,
+      revision: "replacement",
+      startedAt: "2025-03-01",
+    });
+    const race = links[3];
+    assert.ok(race);
+    await query
+      .insert(s.curriculumModule)
+      .values({ curriculumId: revision, moduleId: race.moduleId });
+    await query.insert(s.curriculumCompetency).values({
+      ...race,
+      id: randomUUID(),
+      curriculumId: revision,
+      requirement: "Kan een wedstrijd zelfstandig voorbereiden.",
+      isRequired: true,
+    });
+    const options = Schema.decodeUnknownSync(ProgramPage)(
+      await (await h.request("/v1/programs?course=api-course")).json(),
+    );
+    assert.deepEqual(
+      options.items.map((item) => item.curriculumId),
+      [replacement, revision],
+    );
+    const higherDetail = Schema.decodeUnknownSync(Curriculum)(
+      await (await h.request(`/v1/curricula/${revision}`)).json(),
+    );
+    assert.equal(higherDetail.modules[0]?.id, race.moduleId);
+    assert.equal(higherDetail.modules[0]?.classification, "core");
+    assert.equal(
+      higherDetail.modules[0]?.competencies[0]?.requirement,
+      "Kan een wedstrijd zelfstandig voorbereiden.",
+    );
     for (const token of ["app-a", "app-a-narrow"]) {
       const response = await h.request("/v1/certificates", { token });
       assert.equal(response.status, 200, await response.clone().text());
@@ -460,9 +523,166 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
       detail.modules[2]?.competencies[0]?.requirement,
       "Kan zelfstandig varen.",
     );
+    // A real empty diploma was returned above. Evidence belonging to a
+    // different enrolment on the same revision must never look empty.
+    const [original] = await query
+      .select()
+      .from(s.studentCurriculum)
+      .where(eq(s.studentCurriculum.id, studentCurriculum));
+    assert.ok(original);
+    const other = randomUUID();
+    const personId = randomUUID();
+    await query.insert(s.person).values({ id: personId, firstName: "Other" });
+    await query.insert(s.studentCurriculum).values({
+      id: other,
+      personId,
+      curriculumId: curriculum,
+      gearTypeId: original.gearTypeId,
+    });
+    const moveEvidence = (id: string) =>
+      query
+        .update(s.studentCompletedCompetency)
+        .set({ studentCurriculumId: id })
+        .where(eq(s.studentCompletedCompetency.competencyId, race.id));
+    await moveEvidence(other);
+    const broken = await h.request("/v1/certificates");
+    assert.equal(broken.status, 500);
+    assert.equal((await broken.json()).error.code, "internal_error");
+    assert.equal((await h.request("/v1/certificates?limit=1")).status, 200);
+    await moveEvidence(studentCurriculum);
     await query
       .update(s.curriculum)
       .set({ startedAt: null })
       .where(eq(s.curriculum.id, curriculum));
     assert.equal((await h.request("/v1/certificates")).status, 500);
+  }));
+
+test("programme discovery is connection gated, current and paged within a course", () =>
+  withTestTransaction(async () => {
+    const query = useQuery();
+    // In this rollback-only transaction, isolate the unfiltered walk from
+    // other published programmes so it always needs just five requests.
+    await query
+      .update(s.curriculum)
+      .set({ startedAt: null })
+      .where(isNotNull(s.curriculum.startedAt));
+    const { course, program, curriculum, degree, discipline } = await seed();
+    const otherCourse = randomUUID();
+    const otherProgram = randomUUID();
+    await query.insert(s.course).values({
+      id: otherCourse,
+      handle: "api-other-course",
+      disciplineId: discipline,
+    });
+    await query.insert(s.program).values({
+      id: otherProgram,
+      handle: "api-other-program",
+      courseId: otherCourse,
+      degreeId: degree,
+    });
+    await query.insert(s.curriculum).values({
+      programId: otherProgram,
+      revision: "1",
+      startedAt: "2025-01-01",
+    });
+    const revisions = ["2026-01-01", "2026-01-01", "2999-01-01", null].map(
+      (startedAt, i) => ({
+        id: randomUUID(),
+        startedAt,
+        revision: String(i),
+        programId: program,
+      }),
+    );
+    await query.insert(s.curriculum).values(revisions);
+    const current = revisions
+      .slice(0, 2)
+      .map((row) => row.id)
+      .sort()
+      .at(-1);
+    const expected: string[] = [program];
+    for (const rang of [4, 5]) {
+      const sameRank: string[] = [];
+      const degreeId = await seedDegree(rang);
+      for (const suffix of rang === 4 ? ["a", "b"] : ["a"]) {
+        const programId = randomUUID();
+        sameRank.push(programId);
+        await query.insert(s.program).values({
+          id: programId,
+          courseId: course,
+          degreeId,
+          handle: `program-${rang}-${suffix}`,
+        });
+        await query
+          .insert(s.curriculum)
+          .values({ programId, revision: "1", startedAt: "2025-01-01" });
+      }
+      expected.push(...sameRank.sort());
+    }
+    const h = await createHarness({ core: coreBridgeLayer });
+    const page = async (path: string, connectionId = ids.connectionNoScope) => {
+      const response = await h.request(path, { connection: connectionId });
+      assert.equal(response.status, 200, await response.clone().text());
+      return Schema.decodeUnknownSync(ProgramPage)(await response.json());
+    };
+    const url = "/v1/programs?course=api-course";
+    const first = await page(`${url}&limit=2`);
+    assert.equal(first.items[0]?.curriculumId, current);
+    assert.ok(first.nextCursor);
+    const next = await page(`${url}&limit=3&cursor=${first.nextCursor}`);
+    assert.equal(next.nextCursor, null);
+    const all = [...first.items, ...next.items];
+    assert.deepEqual(
+      all.map((item) => item.degree.rank),
+      [1, 4, 4, 5],
+    );
+    assert.deepEqual(
+      all.map((item) => item.isConsumer),
+      [true, true, true, false],
+    );
+    assert.deepEqual(
+      all.map((item) => item.id),
+      expected,
+    );
+    assert.deepEqual((await page(url, ids.connectionB)).items, all);
+
+    // One item per page forces a cursor across the course boundary.
+    if (otherCourse < course) expected.unshift(otherProgram);
+    else expected.push(otherProgram);
+    let cursor: string | null = null;
+    for (const [index, id] of expected.entries()) {
+      const result = await page(
+        `/v1/programs?limit=1${cursor ? `&cursor=${cursor}` : ""}`,
+      );
+      assert.equal(result.items.length, 1);
+      assert.equal(result.items[0]?.id, id);
+      cursor = result.nextCursor;
+      if (index < expected.length - 1) assert.ok(cursor);
+    }
+    assert.equal(cursor, null);
+
+    const malformed = await h.request("/v1/programs?course=a%00b");
+    assert.equal(malformed.status, 400);
+    const { error } = await malformed.json();
+    assert.equal(error.code, "validation_failed");
+    assert.equal(error.details[0].path, "query.course");
+    assert.deepEqual((await page("/v1/programs?course=API-course")).items, []);
+    for (const path of [
+      "/v1/programs?course=",
+      "/v1/programs?cursor=bad",
+      `/v1/programs?cursor=${first.nextCursor}`,
+      `/v1/certificates?cursor=${first.nextCursor}`,
+    ]) {
+      assert.equal((await h.request(path)).status, 400, path);
+    }
+    for (const path of ["/v1/programs", `/v1/curricula/${curriculum}`]) {
+      assert.equal(
+        (await h.request(path, { connection: ids.connectionNoScope })).status,
+        200,
+      );
+      assert.equal(
+        (await h.request(path, { connection: ids.connectionRevoked })).status,
+        403,
+      );
+      assert.equal((await h.request(path, { connection: null })).status, 400);
+    }
   }));

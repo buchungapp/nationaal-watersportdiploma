@@ -3,12 +3,12 @@
   "info": {
     "title": "Nationaal Watersportdiploma API",
     "version": "1.0.0",
-    "description": "Read the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header."
+    "description": "Read published curricula and the certificates a location issued, on behalf of a location that connected your app. Every request except the one for this document carries an access token from the client credentials grant and names the connection in the NWD-Connection header."
   },
   "paths": {
     "/v1/certificates": {
       "get": {
-        "tags": ["Certificates and connections"],
+        "tags": ["Certificates, programmes and connections"],
         "operationId": "listCertificates",
         "parameters": [
           {
@@ -365,7 +365,7 @@
     },
     "/v1/curricula/{id}": {
       "get": {
-        "tags": ["Certificates and connections"],
+        "tags": ["Certificates, programmes and connections"],
         "operationId": "getCurriculum",
         "parameters": [
           {
@@ -676,9 +676,327 @@
         "summary": "Get a curriculum"
       }
     },
+    "/v1/programs": {
+      "get": {
+        "tags": ["Certificates, programmes and connections"],
+        "operationId": "listPrograms",
+        "parameters": [
+          {
+            "name": "NWD-Connection",
+            "in": "header",
+            "schema": {
+              "$ref": "#/components/schemas/Uuid"
+            },
+            "required": true,
+            "description": "The connection the request acts for: the connection id the app received when the location connected."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "required": false,
+            "description": "Items per page, 1 to 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "required": false,
+            "description": "Use nextCursor from the preceding programme page with the same course filter."
+          },
+          {
+            "name": "course",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "allOf": [
+                {
+                  "description": "Exact course handle without NUL characters, for example kielboot-jeugd."
+                }
+              ]
+            },
+            "required": false
+          }
+        ],
+        "security": [
+          {
+            "oauth2": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ProgramPage",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgramPage"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "$ref": "#/components/headers/X-RateLimit-Limit"
+              },
+              "X-RateLimit-Remaining": {
+                "$ref": "#/components/headers/X-RateLimit-Remaining"
+              },
+              "X-RateLimit-Reset": {
+                "$ref": "#/components/headers/X-RateLimit-Reset"
+              }
+            }
+          },
+          "400": {
+            "description": "The request is malformed: a malformed path ID, a bad query parameter, a bad cursor or one used with other filters, or a missing or malformed NWD-Connection header. details lists the problems.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationFailedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, an invalid or expired token, a token not issued with client credentials, or a suspended or removed app. The response carries WWW-Authenticate: Bearer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "WWW-Authenticate": {
+                "$ref": "#/components/headers/WWW-Authenticate"
+              }
+            }
+          },
+          "403": {
+            "description": "NWD-Connection does not identify an active connection for this app.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionInactiveEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "404": {
+            "description": "The operation or requested resource was not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests for this app or connection. Retry after the number of seconds in Retry-After.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimitedEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "An unexpected error. Quote requestId when reporting it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalErrorEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A service the API depends on is unavailable. Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableEncoded"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "$ref": "#/components/headers/X-Request-Id"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "X-RateLimit-Limit": {
+                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Remaining": {
+                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "X-RateLimit-Reset": {
+                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
+                "required": false,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "description": "Lists each programme with its current published curriculum, grouped by course and ordered within the course by degree rank and programme ID. Requires a live school connection.",
+        "summary": "List programmes"
+      }
+    },
     "/v1/connection": {
       "get": {
-        "tags": ["Certificates and connections"],
+        "tags": ["Certificates, programmes and connections"],
         "operationId": "getConnection",
         "parameters": [
           {
@@ -1416,6 +1734,159 @@
         "format": "uuid",
         "description": "A UUID in its canonical text form."
       },
+      "ProgramPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Program"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["items", "nextCursor"]
+      },
+      "Program": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/Uuid"
+          },
+          "course": {
+            "$ref": "#/components/schemas/Course"
+          },
+          "discipline": {
+            "$ref": "#/components/schemas/Discipline"
+          },
+          "degree": {
+            "$ref": "#/components/schemas/Degree"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Category"
+            }
+          },
+          "isConsumer": {
+            "type": "boolean",
+            "description": "Whether this programme belongs to the consumer diploma line."
+          },
+          "curriculumId": {
+            "$ref": "#/components/schemas/Uuid"
+          }
+        },
+        "required": [
+          "id",
+          "course",
+          "discipline",
+          "degree",
+          "categories",
+          "isConsumer",
+          "curriculumId"
+        ]
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The kind of category; null when the category has no kind."
+          },
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["type", "handle", "title"],
+        "description": "A category the course belongs to, such as the age category Jeugd or the sailing water Zee."
+      },
+      "CategoryType": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "description": "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water."
+      },
+      "Degree": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          },
+          "rank": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Orders the degrees of a course: a higher rank is a higher degree."
+          }
+        },
+        "required": ["handle", "title", "rank"],
+        "description": "The level within the course."
+      },
+      "Discipline": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "description": "The discipline of the course."
+      },
+      "Course": {
+        "type": "object",
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The stored title, or the handle when none is stored."
+          }
+        },
+        "required": ["handle", "title"],
+        "description": "A course in the NWD diploma line."
+      },
       "Curriculum": {
         "type": "object",
         "properties": {
@@ -1547,98 +2018,6 @@
           "categories",
           "isConsumer"
         ]
-      },
-      "Category": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CategoryType"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The kind of category; null when the category has no kind."
-          },
-          "handle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The stored title, or the handle when none is stored."
-          }
-        },
-        "required": ["type", "handle", "title"],
-        "description": "A category the course belongs to, such as the age category Jeugd or the sailing water Zee."
-      },
-      "CategoryType": {
-        "type": "object",
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The stored title, or the handle when none is stored."
-          }
-        },
-        "required": ["handle", "title"],
-        "description": "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water."
-      },
-      "Degree": {
-        "type": "object",
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The stored title, or the handle when none is stored."
-          },
-          "rank": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991,
-            "description": "Orders the degrees of a course: a higher rank is a higher degree."
-          }
-        },
-        "required": ["handle", "title", "rank"],
-        "description": "The level within the course."
-      },
-      "Discipline": {
-        "type": "object",
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The stored title, or the handle when none is stored."
-          }
-        },
-        "required": ["handle", "title"],
-        "description": "The discipline of the course."
-      },
-      "Course": {
-        "type": "object",
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The stored title, or the handle when none is stored."
-          }
-        },
-        "required": ["handle", "title"],
-        "description": "A course in the NWD diploma line."
       },
       "CertificatePage": {
         "type": "object",
@@ -2012,7 +2391,7 @@
   "security": [],
   "tags": [
     {
-      "name": "Certificates and connections"
+      "name": "Certificates, programmes and connections"
     },
     {
       "name": "Document"

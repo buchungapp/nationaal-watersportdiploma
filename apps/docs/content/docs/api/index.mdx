@@ -5,10 +5,10 @@ description: Read the certificates a school issued, on behalf of a school that c
 
 The Nationaal Watersportdiploma (NWD) is the Dutch national diploma scheme for water sports such as sailing and windsurfing. Water sports schools that are affiliated with NWD issue NWD certificates (diplomas) to their students. In the API, a school is called a **location**.
 
-The NWD API lets your app read the certificates that a location issued. It is built for apps that schools already use, such as booking platforms: when a student finishes a course, your app can show the certificate without anyone typing it in.
+The NWD API lets your app read the certificates that a location issued. Every active connection also gives access to [programmes and curricula](/docs/api/programmes). It is built for apps that schools already use, such as booking platforms: when a student finishes a course, your app can show the certificate without anyone typing it in.
 
 <Callout title="Access is by arrangement">
-  There is no self-service registration and no test environment: every request reads real certificates. Contact NWD before you build against the API.
+  There is no self-service registration and no test environment: all requests use live data. Contact NWD before you build against the API.
 </Callout>
 
 ## How it works
@@ -35,7 +35,7 @@ Contact the NWD secretariat through the [contact page](https://www.nationaalwate
 
 | Scope | Lets your app read |
 | --- | --- |
-| `certificates:read` | The certificates the location issued, without the holder's personal data. |
+| `certificates:read` | The certificates the location issued, including awarded modules and the holder ID. It omits names, dates of birth and certificate numbers. |
 | `certificate_holders:read` | Also the holder's first name, last name, date of birth and the certificate number. |
 
 The scopes NWD approves are the most your app can ask a school for. Ask for `certificate_holders:read` only if your product needs it: most holders are minors. See [Personal data](/docs/api/personal-data).

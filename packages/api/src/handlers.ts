@@ -2,8 +2,10 @@ import {
   CURSOR_VERSION,
   CurrentPrincipal,
   encodeCursor,
+  encodeProgramCursor,
   filterHash,
   makeOpenApiDocument,
+  programFilterHash,
   SCOPE_CERTIFICATE_HOLDERS_READ,
 } from "@nawadi/api-contract";
 import { Effect } from "effect";
@@ -94,6 +96,25 @@ export const partnerHandlers = HttpApiBuilder.group(
               context.requestId,
             );
           return result;
+        }),
+      )
+      .handle("listPrograms", ({ query }) =>
+        Effect.gen(function* () {
+          const context = yield* RequestContext;
+          const core = yield* CoreBridge;
+          const page = yield* core.listPrograms(query);
+          context.audit.itemCount = page.items.length;
+          return {
+            items: page.items,
+            nextCursor:
+              page.nextAfter === null
+                ? null
+                : encodeProgramCursor({
+                    v: CURSOR_VERSION,
+                    ...page.nextAfter,
+                    f: programFilterHash(query.course),
+                  }),
+          };
         }),
       )
       .handle("getConnection", () =>

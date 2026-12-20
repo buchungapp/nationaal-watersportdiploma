@@ -247,7 +247,11 @@ export const transformOpenApi = (
             ? queryParameters[parameter.name]
             : undefined;
         if (query !== undefined) {
-          parameter.description = query.description;
+          parameter.description =
+            parameter.name === "cursor" &&
+            operation.operationId === "listPrograms"
+              ? "Use nextCursor from the preceding programme page with the same course filter."
+              : query.description;
           parameter.schema = query.schema as never;
         }
       }
