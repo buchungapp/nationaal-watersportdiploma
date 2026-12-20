@@ -1817,6 +1817,12 @@ competencies were assessed that day. A genuinely empty diploma returns
 lookup over its IDs. Keep completion joins out of
 the base pagination and the existing export shape.
 
+At issuance, check submitted competencies against the enrolment, published
+revision and live module and competency links inside the issuing transaction.
+The release check cannot account for forms left open across catalogue edits,
+changes to a school's offerings or awards withdrawn and reissued later.
+Reject a stale selection as a whole. A superseded published revision remains valid.
+
 Before rollout, check visible certificates for unpublished or deleted
 revisions, links outside the revision and missing module definitions.
 Resolve these before release. Never silently omit a

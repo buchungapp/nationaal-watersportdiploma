@@ -1,5 +1,5 @@
 import { schema as s } from "@nawadi/db";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { useQuery } from "../../contexts/index.ts";
 import {
@@ -59,6 +59,8 @@ export const completeCompetency = wrapCommand(
         .where(
           and(
             eq(s.certificate.id, input.certificateId),
+            eq(s.certificate.studentCurriculumId, input.studentCurriculumId),
+            isNull(s.certificate.deletedAt),
             isNull(s.certificate.issuedAt),
           ),
         );
@@ -75,7 +77,9 @@ export const completeCompetency = wrapCommand(
         ),
       );
 
-      // Check if all competencies belong to the student's curriculum
+      // The form may predate a catalogue edit or a withdrawal. Check the
+      // submitted revision and its links here, including when issuing a replacement.
+      // A newer revision does not invalidate an older published one.
       const validCompetencies = await query
         .select({ competencyId: s.curriculumCompetency.id })
         .from(s.curriculumCompetency)
@@ -86,10 +90,40 @@ export const completeCompetency = wrapCommand(
             s.studentCurriculum.curriculumId,
           ),
         )
+        .innerJoin(
+          s.curriculum,
+          eq(s.curriculum.id, s.studentCurriculum.curriculumId),
+        )
+        .innerJoin(s.program, eq(s.program.id, s.curriculum.programId))
+        .innerJoin(s.course, eq(s.course.id, s.program.courseId))
+        .innerJoin(s.discipline, eq(s.discipline.id, s.course.disciplineId))
+        .innerJoin(s.degree, eq(s.degree.id, s.program.degreeId))
+        .innerJoin(
+          s.curriculumModule,
+          and(
+            eq(s.curriculumModule.curriculumId, s.curriculum.id),
+            eq(s.curriculumModule.moduleId, s.curriculumCompetency.moduleId),
+          ),
+        )
+        .innerJoin(s.module, eq(s.module.id, s.curriculumModule.moduleId))
+        .innerJoin(
+          s.competency,
+          eq(s.competency.id, s.curriculumCompetency.competencyId),
+        )
         .where(
           and(
             eq(s.studentCurriculum.id, input.studentCurriculumId),
             inArray(s.curriculumCompetency.id, competencies),
+            lte(s.curriculum.startedAt, sql`statement_timestamp()`),
+            isNull(s.curriculum.deletedAt),
+            isNull(s.program.deletedAt),
+            isNull(s.course.deletedAt),
+            isNull(s.discipline.deletedAt),
+            isNull(s.degree.deletedAt),
+            isNull(s.curriculumModule.deletedAt),
+            isNull(s.module.deletedAt),
+            isNull(s.curriculumCompetency.deletedAt),
+            isNull(s.competency.deletedAt),
           ),
         );
 
@@ -102,7 +136,7 @@ export const completeCompetency = wrapCommand(
 
       if (invalidCompetencies.length > 0) {
         throw new Error(
-          `Competencies [${invalidCompetencies.join(", ")}] do not belong to the student's curriculum`,
+          "One or more competencies are unavailable in the student's published curriculum",
         );
       }
 
