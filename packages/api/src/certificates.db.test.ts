@@ -340,10 +340,19 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
     const { curriculum, studentCurriculum, certificates, locationA } =
       await seed();
     const query = useQuery();
-    const modules = ["Basis", "Handeling", "Wedstrijdzeilen"].map(
-      (handle, weight) => ({ id: randomUUID(), weight, handle }),
-    );
-    await query.insert(s.module).values(modules);
+    // Display order differs from both insertion and alphabetical order.
+    // The second diploma includes the tied pair after the profile merge.
+    const modules = [
+      { id: randomUUID(), title: "Basis", handle: "zeilen", weight: 1 },
+      { id: randomUUID(), title: "Handeling", handle: "handeling", weight: 2 },
+      {
+        id: randomUUID(),
+        title: "Wedstrijdzeilen",
+        handle: "wedstrijd",
+        weight: 2,
+      },
+    ];
+    await query.insert(s.module).values([...modules].reverse());
     await query
       .insert(s.curriculumModule)
       .values(
@@ -432,6 +441,10 @@ test("individual diplomas keep distinct awards including merge duplicates", () =
     }
     const detail = Schema.decodeUnknownSync(Curriculum)(
       await (await h.request(`/v1/curricula/${curriculum}`)).json(),
+    );
+    assert.deepEqual(
+      detail.modules.map((m) => m.id),
+      modules.map((m) => m.id),
     );
     assert.deepEqual(
       detail.modules.map((m) => m.classification),
