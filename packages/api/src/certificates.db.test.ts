@@ -135,8 +135,16 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
       .update(s.course)
       .set({ title: " \t " })
       .where(eq(s.course.id, course));
-    const modules = ["zulu", "alpha", "middle"].map((handle) => ({
+    const retired = new Date().toISOString();
+    const modules = [
+      "zulu",
+      "alpha",
+      "middle",
+      "api-retired",
+      "api-unlinked",
+    ].map((handle) => ({
       id: randomUUID(),
+      deletedAt: handle === "api-retired" ? retired : null,
       weight: handle === "middle" ? 1 : 2,
       title: " \t\u00a0 ",
       handle,
@@ -145,10 +153,21 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
     await query
       .insert(s.curriculumModule)
       .values(
-        modules.map((m) => ({ moduleId: m.id, curriculumId: curriculum })),
+        modules.map((m) => ({
+          moduleId: m.id,
+          curriculumId: curriculum,
+          deletedAt: m.handle === "api-unlinked" ? retired : null,
+        })),
       );
-    const skills = ["second", "first", "third"].map((handle) => ({
+    const skills = [
+      "second",
+      "first",
+      "third",
+      "api-retired",
+      "api-unlinked",
+    ].map((handle) => ({
       id: randomUUID(),
+      deletedAt: handle === "api-retired" ? retired : null,
       weight: handle === "third" ? 1 : 2,
       title: " \t\u00a0 ",
       handle,
@@ -161,7 +180,8 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
         curriculumId: curriculum,
         moduleId: m.id,
         competencyId: k.id,
-        isRequired: true,
+        deletedAt: k.handle === "api-unlinked" ? retired : null,
+        isRequired: k.deletedAt === null && k.handle !== "api-unlinked",
       })),
     );
     await query.insert(s.curriculumCompetency).values(occurrences);
@@ -182,12 +202,15 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
           (row) => row.moduleId === m.id && row.competencyId === skill.id,
         );
         assert.ok(occurrence);
-        return { id: occurrence.id, title: skill.handle };
+        return {
+          id: occurrence.id,
+          title: skill.handle,
+          type: "skill",
+          requirement: null,
+        };
       });
-      assert.deepEqual(
-        m.competencies.map(({ id, title }) => ({ id, title })),
-        expected,
-      );
+      assert.equal(m.classification, "core");
+      assert.deepEqual(m.competencies, expected);
     }
   }));
 
