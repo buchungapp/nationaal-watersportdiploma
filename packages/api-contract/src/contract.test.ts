@@ -66,15 +66,13 @@ test("response objects allow future fields while lean certificates exclude prote
       name,
     );
   }
-  assert.partialDeepStrictEqual(schemas.CertificateWithoutHolder, {
-    not: { anyOf: [{ required: ["number"] }] },
+  assert.deepStrictEqual(schemas.CertificateWithoutHolder?.not, {
+    anyOf: [{ required: ["number"] }],
   });
-  assert.partialDeepStrictEqual(schemas.HolderWithoutDetails, {
-    not: {
-      anyOf: ["firstName", "lastNamePrefix", "lastName", "dateOfBirth"].map(
-        (key) => ({ required: [key] }),
-      ),
-    },
+  assert.deepStrictEqual(schemas.HolderWithoutDetails?.not, {
+    anyOf: ["firstName", "lastNamePrefix", "lastName", "dateOfBirth"].map(
+      (key) => ({ required: [key] }),
+    ),
   });
 });
 
