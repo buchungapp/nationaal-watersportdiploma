@@ -1454,7 +1454,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/GearType"
-            }
+            },
+            "description": "Equipment suitable for this curriculum."
           },
           "modules": {
             "type": "array",
@@ -1533,7 +1534,7 @@
         },
         "required": ["handle", "title"],
         "additionalProperties": false,
-        "description": "The type of gear used."
+        "description": "A type of equipment."
       },
       "ProgramSummary": {
         "type": "object",
@@ -1634,7 +1635,7 @@
         },
         "required": ["handle", "title", "rank"],
         "additionalProperties": false,
-        "description": "The degree obtained."
+        "description": "The level within the course."
       },
       "Discipline": {
         "type": "object",
@@ -1666,7 +1667,7 @@
         },
         "required": ["handle", "title"],
         "additionalProperties": false,
-        "description": "The course of the certificate."
+        "description": "A course in the NWD diploma line."
       },
       "CertificatePage": {
         "type": "object",
@@ -1728,7 +1729,14 @@
             "$ref": "#/components/schemas/Discipline"
           },
           "gearType": {
-            "$ref": "#/components/schemas/GearType"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearType"
+              },
+              {
+                "description": "Equipment used for this certificate."
+              }
+            ]
           },
           "degree": {
             "$ref": "#/components/schemas/Degree"
@@ -1794,7 +1802,14 @@
             "$ref": "#/components/schemas/Discipline"
           },
           "gearType": {
-            "$ref": "#/components/schemas/GearType"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GearType"
+              },
+              {
+                "description": "Equipment used for this certificate."
+              }
+            ]
           },
           "degree": {
             "$ref": "#/components/schemas/Degree"

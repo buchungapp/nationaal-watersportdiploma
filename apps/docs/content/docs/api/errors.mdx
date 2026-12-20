@@ -79,7 +79,7 @@ Status `500`. Something went wrong at NWD. Retry later, and wait longer after ea
 
 ### `service_unavailable` [#service_unavailable]
 
-Status `503`. A service the API depends on is unavailable: NWD's database could not be reached while the API needed it, to check your token or connection or to read certificates. Retry later, and wait longer after each failed attempt.
+Status `503`. A service the API depends on is unavailable: the API could not reach the database to check your token or connection, read certificates or look up catalogue data. Retry later, and wait longer after each failed attempt.
 
 ## When several errors apply
 

@@ -140,13 +140,13 @@ export const LocationSummary = Schema.Struct({
 
 export const Course = HandleAndTitle(
   "Course",
-  "The course of the certificate.",
+  "A course in the NWD diploma line.",
 );
 export const Discipline = HandleAndTitle(
   "Discipline",
   "The discipline of the course.",
 );
-export const GearType = HandleAndTitle("GearType", "The type of gear used.");
+export const GearType = HandleAndTitle("GearType", "A type of equipment.");
 export const CategoryType = HandleAndTitle(
   "CategoryType",
   "The kind of category, for example the age category (handle leeftijdscategorie) or the sailing water.",
@@ -175,7 +175,10 @@ export const Degree = Schema.Struct({
     description:
       "Orders the degrees of a course: a higher rank is a higher degree.",
   }),
-}).annotate({ identifier: "Degree", description: "The degree obtained." });
+}).annotate({
+  identifier: "Degree",
+  description: "The level within the course.",
+});
 
 const certificateFields = {
   id: Uuid,
@@ -186,7 +189,9 @@ const certificateFields = {
   location: LocationSummary,
   course: Course,
   discipline: Discipline,
-  gearType: GearType,
+  gearType: GearType.annotateKey({
+    description: "Equipment used for this certificate.",
+  }),
   degree: Degree,
   categories: Schema.Array(Category).annotate({
     description:
@@ -422,7 +427,9 @@ export const Curriculum = Schema.Struct({
   revision: Schema.String,
   startedAt: Timestamp,
   program: ProgramSummary,
-  gearTypes: Schema.Array(GearType),
+  gearTypes: Schema.Array(GearType).annotate({
+    description: "Equipment suitable for this curriculum.",
+  }),
   modules: Schema.Array(
     Schema.Struct({
       id: Uuid,
