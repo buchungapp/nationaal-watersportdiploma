@@ -356,7 +356,9 @@ Acceptance
 ### A2. Switch: the login runs on Better Auth
 
 Depends on: A1 merged **and M1 applied in production**. Merging this pull request is
-the cutover if merges deploy automatically. Do not merge before the runbook in A3
+the cutover if merges deploy automatically. On this project they do not: Vercel
+builds the production deployment and leaves it staged, and promoting it is the
+cutover (A3, step 3). Do not merge before the runbook in A3
 says so.
 
 - `app/api/auth/[...all]/route.ts`: `toNextJsHandler`.
@@ -514,8 +516,7 @@ account, so none is expected; confirm before step 3 that
    environment variables and `AUTH_EMAIL_REPLY_TO` set in Vercel (decision 26 has
    the two addresses).
 2. Apply M1 in production. The old build keeps working. Run it with a lock
-   timeout, `PGOPTIONS='-c lock_timeout=5s'` in the environment of the migration
-   command: 0040 drops a foreign key on `public.user`, and 0041 enables row-level
+   timeout of five seconds (how to set it follows this list): 0040 drops a foreign key on `public.user`, and 0041 enables row-level
    security on every table in `public` that does not have it yet. Each takes a
    short exclusive lock, and the migrator holds all locks until the run commits.
    Without a timeout, one long-running query on such a table makes the migration
@@ -527,7 +528,9 @@ account, so none is expected; confirm before step 3 that
    live in step 3 then contains C1, whose staff pages read its tables, and the
    check for an empty account in step 5 reads them as well. The old build keeps
    working with all of them applied: the rehearsal ran its rollback that way.
-3. Merge and deploy A2. From this moment every user is logged out once and logs in
+3. Merge A2 and promote its production deployment. Vercel does not assign the
+   production domain by itself on this project: the merge builds a deployment and
+   leaves it staged. From the promotion on, every user is logged out once and logs in
    with a code from the new sender. No Supabase session survives, and none is needed.
 4. Run the sync statement (`packages/db/scripts/sync-better-auth-users.sql`) once
    more, for the last time. It picks up accounts the old build created between
@@ -653,6 +656,32 @@ account, so none is expected; confirm before step 3 that
      resolving them is part of preparing M2 (below).
 6. Watch login success and mail delivery for a day.
 
+**Setting the lock timeout.** How depends on the connection. On Supabase's direct
+connection (`db.<project>.supabase.co`), `PGOPTIONS='-c lock_timeout=5s'` in the
+environment of the migration command works. Through Supabase's connection pooler
+(`*.pooler.supabase.com`) it does not: the pooler drops startup options without
+an error, on port 6543 and on port 5432 alike, and the migration then runs without
+a timeout. Through the pooler, use session mode (port 5432) and set it on the
+session, `SET lock_timeout = '5s'`, before the migrator starts on that same
+connection. Either way, read it back first: `SHOW lock_timeout` must answer `5s`
+on the connection that will run the migration. The rehearsal used the direct
+connection; the cutover went through the pooler.
+
+`pnpm execute-migration` cannot do the pooler variant: it opens its own
+connection and neither sets nor checks the timeout, so a `SET` in another session
+does nothing for it. The cutover and M2 were applied with a small script outside
+the repository that sets the timeout when the migrator's connection opens and
+reads it back before the migrator starts. Giving the command itself that option
+is a follow-up; until then, do not apply a migration through the pooler with the
+plain command.
+
+**Done on 19 December 2026.** Pre-flight: all four queries 0, no account without
+a creation time. Step 2 at 21:11 UTC in two runs, 0040 and 0041 and then 0042 to
+0045, each under a second, with the timeout set on the session; 19,814 accounts
+copied. The stack merged as one package, and the deployment was promoted at about
+21:23 UTC. Step 4 right after: no account had been created and no address changed
+on the old login since step 2. Step 5: no rows.
+
 **Rollback**, possible until the contracting migration. Prepare Supabase Auth
 first and bring the old build back after that. The old login creates an account
 for any address it does not know, so someone it does not know yet who logs in on
@@ -709,9 +738,12 @@ user row. The rehearsal ran the steps in the earlier order, old build first; the
 order above closes the gap that left.
 
 **Contracting migration M2**, a separate small pull request, merged once the cutover
-has settled. It does not run the sync statement (step 4). It first checks that
-every `public.user.auth_user_id` exists in `better_auth.user` and stops with the
-ids it finds otherwise:
+has settled. Migration 0046 adds `user_auth_user_id_fk` again, now pointing at
+`better_auth.user`; 0047 is the usual row-level-security step and changes nothing.
+It does not run the sync statement (step 4). 0046 first checks that every
+`public.user.auth_user_id` exists in `better_auth.user`, and stops with the number
+of rows and up to 50 of their ids otherwise. The same check as a query, to run
+beforehand:
 
 ```sql
 SELECT pu.auth_user_id FROM "user" pu
@@ -722,11 +754,19 @@ WHERE ba.id IS NULL;
 The foreign key would refuse those rows anyway; the check says which they are.
 Among them are the rows step 5 lists as `deleted` and `no_address`, and the row
 of account A in an `address_taken` case whose B was not empty, when A has a
-`public."user"` row. Resolving them
-comes before M2, as its own reviewed change, and is not specified here. Then M2
-adds
-`user_auth_user_id_fk` pointing at `better_auth.user`. After M2 the old build can
-no longer run.
+`public."user"` row. Resolving them comes before M2, as its own reviewed change,
+and is not specified here. On 19 December 2026, after the cutover, the query
+returned no rows.
+
+Apply it like the other migrations: by hand, before the build that contains it is
+promoted, with the lock timeout set as described above. Adding the foreign key
+takes a lock on `public.user` and on `better_auth.user` that blocks writes to
+both while it checks every row; with some 20,000 rows that is short.
+
+After M2 the old build can no longer run: an account it creates has no
+`better_auth.user` row, so its `public."user"` row is refused. Applying M2 is
+therefore the end of the rollback above. Apply it when a rollback is no longer
+wanted, not before.
 
 To mention in the announcement: one forced logout, a different sender address, and a
 code that is valid for 5 minutes. How long Supabase codes are valid in production
@@ -784,7 +824,7 @@ The migration also creates Better Auth's provider tables in `better_auth`: `jwks
 `oauth_access_token`, `oauth_refresh_token`, `oauth_client_assertion`.
 
 **Lock timeout.** Apply C1's migrations in production with the same lock timeout as
-M1 in the A3 cutover (`PGOPTIONS='-c lock_timeout=5s'`, same reason): they add
+M1 in the A3 cutover (five seconds, set as described there, same reason): they add
 foreign keys that reference `public.user` and `public.location`, each of which
 takes a lock that blocks writes to the referenced table, and their row-level-security
 step runs `ENABLE ROW LEVEL SECURITY` on every table in `public` that does not have
@@ -1476,7 +1516,7 @@ Files that several packages touch, and who goes first:
 | --- | --- |
 | Before B2 | Merge #506 |
 | Before A2 merges | Account and verified sender domain at the mail provider; the five auth variables and `AUTH_EMAIL_REPLY_TO` in Vercel; pre-flight queries; rehearsal on a copy of production; M1 applied in production, together with the migrations of C1 and E1 when the packages land as one merge (cutover step 2) |
-| A2 | Choose the cutover hour; announce the logout; merge |
+| A2 | Choose the cutover hour; announce the logout; merge, then promote the deployment in Vercel |
 | Before D1 ships | Vercel project for `apps/docs`, the docs domain, remove the Mintlify GitHub app |
 | Before B and C are switched on | DNS for the `api.` host; `API_V1_ENABLED` and `OAUTH_PROVIDER_ENABLED` in Production only, never in Preview; the alerts below |
 | Before the first partner | The decisions in section 13; the partner terms below, accepted by the partner; a log drain that keeps request log lines for 180 days (decision 25); the privacy statement |

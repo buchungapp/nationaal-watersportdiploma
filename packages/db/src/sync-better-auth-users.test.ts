@@ -80,6 +80,13 @@ async function withRollback(job: (client: pg.Client) => Promise<void>) {
   await client.connect();
   try {
     await client.query("BEGIN");
+    // These tests cover the cutover, which ran before M2: user rows without
+    // a login account were possible then. The constraint is dropped inside
+    // the transaction and comes back with the rollback; its own tests are in
+    // user-auth-user-id-fk.test.ts.
+    await client.query(
+      `ALTER TABLE "user" DROP CONSTRAINT "user_auth_user_id_fk"`,
+    );
     await job(client);
   } finally {
     await client.query("ROLLBACK");
