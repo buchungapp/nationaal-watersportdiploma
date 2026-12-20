@@ -44,7 +44,7 @@ const titleWhitespace =
 
 function title(alias: string) {
   const name = sql.identifier(alias);
-  return sql`coalesce(nullif(btrim(${name}.title,${titleWhitespace}),''),${name}.handle)`;
+  return sql`coalesce(nullif(trim(both ${titleWhitespace} from ${name}.title),''),${name}.handle)`;
 }
 
 function summary(alias: string) {

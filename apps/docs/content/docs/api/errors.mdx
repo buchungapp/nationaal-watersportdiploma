@@ -3,6 +3,8 @@ title: Errors
 description: Every error the API returns, what causes it and what to do.
 ---
 
+Invalid URL encoding can cause the web server to reject a request before it reaches the API. In that case you may receive a response without a JSON error body.
+
 When a request fails, the API answers with an HTTP status of 400 or higher and a JSON body in one shape:
 
 {/* schema: ValidationFailed */}
@@ -93,7 +95,8 @@ The API checks a request in this order and answers with the first error it finds
 | 6 | Connection | `connection_inactive` |
 | 7 | Rate limit of the connection | `rate_limited` |
 | 8 | Scope | `forbidden` |
-| 9 | Query | `validation_failed` |
+| 9 | Path parameters | `validation_failed` |
+| 10 | Query | `validation_failed` |
 
 At step 6, a request from an app that NWD suspended or removed gets `unauthorized` instead of `connection_inactive`, whatever the state of the connection.
 

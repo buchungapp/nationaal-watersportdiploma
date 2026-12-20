@@ -127,6 +127,22 @@ test("each operation lists its scope and the connection header", () => {
     assert.ok(components[kind]?.[name], `${kind}/${name}`);
 });
 
+test("only scoped operations advertise a missing-scope refusal", () => {
+  const spec = makeOpenApiDocument();
+  for (const path of Object.keys(spec.paths)) {
+    const operation = getOperation(spec, path);
+    if (!operation.security.length) continue;
+    const refusal = operation.responses[403];
+    assert.ok(refusal);
+    const response = JSON.stringify(refusal);
+    assert.match(response, /ConnectionInactiveEncoded/);
+    assert.equal(
+      response.includes("ForbiddenEncoded"),
+      path === "/v1/certificates",
+    );
+  }
+});
+
 test("responses document the request id, cache and limit headers", () => {
   const spec = makeOpenApiDocument();
   const responses = getOperation(spec, "/v1/certificates").responses;

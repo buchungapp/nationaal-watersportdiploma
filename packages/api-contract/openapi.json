@@ -483,18 +483,11 @@
             }
           },
           "403": {
-            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected. | The connection lacks the scope this operation requires.",
+            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ConnectionInactiveEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ForbiddenEncoded"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/ConnectionInactiveEncoded"
                 }
               }
             },
@@ -504,30 +497,6 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
-              },
-              "X-RateLimit-Limit": {
-                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "X-RateLimit-Remaining": {
-                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "X-RateLimit-Reset": {
-                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
               }
             }
           },
@@ -819,18 +788,11 @@
             }
           },
           "403": {
-            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected. | The connection lacks the scope this operation requires.",
+            "description": "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ConnectionInactiveEncoded"
-                    },
-                    {
-                      "$ref": "#/components/schemas/ForbiddenEncoded"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/ConnectionInactiveEncoded"
                 }
               }
             },
@@ -840,30 +802,6 @@
               },
               "Cache-Control": {
                 "$ref": "#/components/headers/Cache-Control"
-              },
-              "X-RateLimit-Limit": {
-                "description": "Requests allowed per minute on this connection. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "X-RateLimit-Remaining": {
-                "description": "Requests left in the current window on this connection. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
-              },
-              "X-RateLimit-Reset": {
-                "description": "Seconds until the current window ends. Present when the connection was found active before the request was refused.",
-                "required": false,
-                "schema": {
-                  "type": "integer",
-                  "minimum": 0
-                }
               }
             }
           },

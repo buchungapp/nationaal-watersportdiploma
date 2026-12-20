@@ -117,6 +117,7 @@ test("the precedence list follows section 7", () => {
       "rate_limited",
       "forbidden",
       "validation_failed",
+      "validation_failed",
     ],
   );
 });

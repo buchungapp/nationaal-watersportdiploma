@@ -420,7 +420,7 @@ test("every error code of the contract is produced by some request above", () =>
 });
 
 // ---------------------------------------------------------------------------
-// Precedence: each adjacent pair of ERROR_PRECEDENCE
+// Precedence: checks that can apply together on a route
 
 test("the precedence list is the one the transport follows", () => {
   assert.deepEqual(
@@ -434,6 +434,7 @@ test("the precedence list is the one the transport follows", () => {
       "connection_inactive",
       "rate_limited",
       "forbidden",
+      "validation_failed",
       "validation_failed",
     ],
   );
@@ -520,6 +521,16 @@ test("precedence: the per-connection rate limit before the scope", async () => {
     429,
     "rate_limited",
   );
+});
+
+test("precedence: path validation before query validation", async () => {
+  const harness = await createHarness();
+  const error = await expectError(
+    await harness.request("/v1/curricula/bad?typo=1"),
+    400,
+    "validation_failed",
+  );
+  assert.equal(error.details?.[0]?.path, "path.id");
 });
 
 test("precedence: the scope gate answers 403 before the query is decoded", async () => {

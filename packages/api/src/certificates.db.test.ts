@@ -11,6 +11,7 @@ import {
 } from "@nawadi/api-contract";
 import { useQuery, withTestTransaction } from "@nawadi/core";
 import { schema as s } from "@nawadi/db";
+import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 
 import { coreBridgeLayer } from "./core-bridge.ts";
@@ -200,6 +201,8 @@ test("curriculum lookup validates after authentication and keeps superseded revi
     const path = "/v1/curricula/";
     assert.equal((await h.request(`${path}bad/extra`)).status, 404);
     // Effect's router defaults to a maximum parameter length of 100.
+    // The last two cases exercise the transport directly. A web server
+    // can reject malformed percent encoding before it reaches this layer.
     for (const segment of ["bad", "a".repeat(101), "%", "%FF"]) {
       const url = path + segment;
       assert.equal((await h.request(url, { token: null })).status, 401);

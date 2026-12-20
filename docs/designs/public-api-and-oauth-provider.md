@@ -1185,7 +1185,7 @@ responses against the published schema.
 When several apply, the first in this order wins: switched off or wrong host (404),
 unknown route (404), token (401), per-app rate limit (429), connection header (400),
 connection (403, or 401 for a suspended or deleted app), per-connection rate limit
-(429), scope (403), query (400).
+(429), scope (403), path parameters (400), query (400).
 
 Every response carries `X-Request-Id` (the caller's, if it is 1 to 128 characters of
 `[\w.-]`, otherwise a new uuid), `X-Content-Type-Options: nosniff`, and
@@ -1784,7 +1784,9 @@ recommended, with no implied prerequisite.
 
 Match the declared single path segment before authentication. Preserve
 unknown-route 404s for extra segments and unsupported methods. Validate the
-UUID after admission, at the same stage as query validation. A malformed
+UUID after admission and before query validation. This order applies to
+well-encoded URLs. Routing can reject invalid percent encoding before
+the request reaches the API. A malformed
 ID gets 400 `validation_failed` with detail path `path.id`. An unknown, deleted, draft
 or future ID gets the same 404 `not_found` after admission. Include the
 usual rate headers on admitted errors. Log the operation name. Test an

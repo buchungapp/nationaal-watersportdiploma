@@ -12,6 +12,7 @@ import {
   REQUEST_ID_HEADER,
   TOKEN_URL,
 } from "./constants.ts";
+import { connectionInactiveDescription } from "./errors.ts";
 import { SCOPES, SECURITY_SCHEME } from "./scopes.ts";
 
 /**
@@ -205,11 +206,28 @@ export const transformOpenApi = (
         }
       }
       for (const [status, response] of Object.entries(operation.responses)) {
+        // The group middleware declares Forbidden even for endpoints that
+        // require only an active connection. Their only 403 precedes counting.
+        const inactiveOnly =
+          status === "403" &&
+          operation.security.some(
+            (entry) => entry[SECURITY_SCHEME]?.length === 0,
+          );
+        if (inactiveOnly) {
+          response.description = connectionInactiveDescription;
+          response.content = {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ConnectionInactiveEncoded",
+              },
+            },
+          };
+        }
         response.headers = Object.assign(
           response.headers ?? {},
           headersFor(
             status,
-            secured,
+            secured && !inactiveOnly,
             operation.operationId === "getCurriculum",
           ),
         );

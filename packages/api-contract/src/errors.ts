@@ -67,6 +67,9 @@ export class Unauthorized extends Schema.Error<Unauthorized>("Unauthorized")(
   },
 ) {}
 
+export const connectionInactiveDescription =
+  "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.";
+
 /**
  * 403: the connection is unknown, belongs to another app, or was
  * disconnected. One code for all three, so an app cannot probe for ids.
@@ -75,8 +78,7 @@ export class ConnectionInactive extends Schema.Error<ConnectionInactive>(
   "ConnectionInactive",
 )(envelope("connection_inactive"), {
   httpApiStatus: 403,
-  description:
-    "The connection named in NWD-Connection is unknown, belongs to another app, or was disconnected.",
+  description: connectionInactiveDescription,
 }) {}
 
 /** 403: the connection lacks the scope the endpoint needs. */
@@ -164,6 +166,7 @@ export const ERROR_PRECEDENCE = [
   { check: "connection", code: "connection_inactive" },
   { check: "per-connection rate limit", code: "rate_limited" },
   { check: "scope", code: "forbidden" },
+  { check: "path", code: "validation_failed" },
   { check: "query", code: "validation_failed" },
 ] as const satisfies ReadonlyArray<{
   readonly check: string;
