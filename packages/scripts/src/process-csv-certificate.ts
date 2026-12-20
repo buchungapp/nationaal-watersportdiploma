@@ -93,37 +93,6 @@ async function main(filePath: string) {
     try {
       console.info(`Processing ${row.Voornaam} ${row.Achternaam}`);
 
-      // biome-ignore lint/suspicious/noImplicitAnyLet: intentional
-      let user;
-
-      if (row["E-mailadres"]) {
-        user = await User.getOrCreateFromEmail({
-          email: row["E-mailadres"],
-          displayName: row.Voornaam,
-        });
-      }
-
-      const person = await User.Person.getOrCreate({
-        userId: user?.id,
-        firstName: row.Voornaam,
-        lastName: row.Achternaam,
-        lastNamePrefix: row.Tussenvoegsels,
-        dateOfBirth: row.Geboortedatum.toISOString(),
-        birthCity: row.Geboorteplaats,
-        birthCountry: "nl",
-      });
-
-      await User.Person.createLocationLink({
-        personId: person.id,
-        locationId: location,
-      });
-
-      await User.Actor.upsert({
-        locationId: location,
-        type: "student",
-        personId: person.id,
-      });
-
       const program = array.findItem({
         items: allPrograms,
         predicate: (program) => program.handle === row.programma,
@@ -166,6 +135,34 @@ async function main(filePath: string) {
       ]);
 
       await withTransaction(async () => {
+        const user = row["E-mailadres"]
+          ? await User.getOrCreateFromEmail({
+              email: row["E-mailadres"],
+              displayName: row.Voornaam,
+            })
+          : undefined;
+
+        const person = await User.Person.getOrCreate({
+          userId: user?.id,
+          firstName: row.Voornaam,
+          lastName: row.Achternaam,
+          lastNamePrefix: row.Tussenvoegsels,
+          dateOfBirth: row.Geboortedatum.toISOString(),
+          birthCity: row.Geboorteplaats,
+          birthCountry: "nl",
+        });
+
+        await User.Person.createLocationLink({
+          personId: person.id,
+          locationId: location,
+        });
+
+        await User.Actor.upsert({
+          locationId: location,
+          type: "student",
+          personId: person.id,
+        });
+
         // Start student curriculum
         const { id: studentCurriculumId } = await Student.Curriculum.start({
           curriculumId: curriculum.id,
