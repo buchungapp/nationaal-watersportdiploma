@@ -1133,6 +1133,8 @@ Depends on: nothing.
 | `course`, `discipline`, `gearType` | `{ handle: string, title: string }` | |
 | `degree` | `{ handle: string, title: string, rank: integer }` | |
 | `categories` | list of `{ type: { handle: string, title: string } or null, handle: string, title: string }` | |
+| `curriculumId` | uuid (section 15) | |
+| `moduleIds` | ordered list of distinct UUIDs (section 15) | |
 | `holder.id` | uuid | |
 | `holder.firstName` | string | Yes |
 | `holder.lastNamePrefix`, `holder.lastName` | non-empty string or `null` | Yes |
@@ -1147,8 +1149,8 @@ Depends on: nothing.
   handle; categories without a type last.
 - Without `certificate_holders:read` on the connection, the four holder fields and
   `number` are **absent**, not null: `holder` is `{ id }`.
-- The schema has two variants, with and without holder data. The export in #506 is
-  the full variant.
+- The schema has two variants, with and without holder data. The export in #506 keeps
+  the original full variant without the section 15 additions.
 
 **`GET /v1/connection`**, no scope beyond a live connection
 
@@ -1396,7 +1398,7 @@ change feed is later work and would be a new endpoint, not a change to this one.
   cannot name completed. With `certificate_holders:read` the app also has the
   number and the issue date, which open the full page: that adds the place of birth
   and the PDF, neither of which the API returns. The Personal data guide says so;
-  the sentence on the connect page does not mention modules or place of birth.
+  section 15 adds modules to the connect page. Place of birth stays outside the API.
   Hiding the modules as well would mean changing what the share link shows or
   giving the API its own certificate ids; neither is part of v1.
 - **An approval can be submitted again.** The signed connect request stays valid
@@ -1664,6 +1666,9 @@ None of these blocks building. Each has a default that the code uses.
 
 ## 14. Kept open for later
 
+The [public API roadmap](public-api-roadmap.md) covers certificate contents,
+the programme catalogue and the distinction between achievements and progress.
+
 - **Log in with NWD.** Add `openid`, `email`, `profile` to the provider's scopes and
   serve OpenID discovery. `postLogin.shouldRedirect` then also returns false for
   requests that ask for no API scope. The subject is the account id and is the same
@@ -1679,3 +1684,227 @@ None of these blocks building. Each has a default that the code uses.
 - **A change feed** for certificates, if re-reading the window stops being enough.
 
 <!-- cspell:ignore Mintlify -->
+
+## 15. Certificate contents and the programme catalogue
+
+Design for review, 20 December 2026. This extends section 7. The
+[roadmap](public-api-roadmap.md) explains the learning model and later work.
+NWD approves access to all Dutch *eisomschrijvingen* in published curricula for
+approved partners. The website keeps its existing access rules.
+
+### 15.1 What a partner can show
+
+[1EdTech Open Badges](https://www.imsglobal.org/spec/ob/v3p0) separates an
+achievement definition from an individual award. [Square line items](https://developer.squareup.com/reference/square/objects/OrderLineItem)
+refer to a catalogue version that clients can [retrieve later](https://developer.squareup.com/reference/square/catalog-api/retrieve-catalog-object).
+Use the same distinction here. Follow Google's [Get](https://google.aip.dev/131)
+and [List](https://google.aip.dev/132) conventions for discovery and lookup,
+with the existing v1 JSON and pagination conventions.
+
+| Partner question | Operation | Authoritative value |
+| --- | --- | --- |
+| Which modules are on this diploma? | `GET /v1/certificates` | Each certificate's own `curriculumId` and `moduleIds` |
+| What did those modules mean at that level? | `GET /v1/curricula/{id}` | The referenced revision, even after replacement |
+| What can someone learn today? | `GET /v1/programs?course=kielboot-jeugd` | Current curriculum for each programme in the course |
+
+Resolve each distinct curriculum once per sync. A separate request costs a
+round trip per distinct revision and avoids repeating Dutch text on every
+certificate. Consider embedding only if those lookups become a measured
+bottleneck. A revision identifies the content used for issuance. Corrections
+to shared titles or text may appear on subsequent reads. A verbatim historical
+record would require storing snapshots at issuance.
+
+### 15.2 Access and consent
+
+**Decided.** Every catalogue read requires an app token and a live
+`NWD-Connection` belonging to the app. Registration alone must never unlock
+the catalogue, including after self-service registration becomes possible.
+Use the same admission policy as `GET /v1/connection`, with no additional
+scope. A valid connection unlocks the complete published NWD catalogue,
+regardless of local offerings. Revoking the last connection ends catalogue
+access. Revocation cannot recall copies already downloaded.
+
+Keep the existing admission order, logging, rate limits and private, no-store
+responses. Use effective scopes after intersecting app, token and school
+permissions. A holder-only connection can read the catalogue, even though
+it cannot list certificates. Include this case in consent and API tests.
+
+| Effective scopes | Certificate list | Catalogue with a live connection |
+| --- | --- | --- |
+| Missing `certificates:read` | 403 | Full |
+| `certificates:read` | Includes curriculum ID, module IDs and holder ID | Full |
+| Both existing scopes | Also includes holder details and certificate number | Full |
+
+The modules form part of the issued diploma and are already visible via
+its share link (section 10). Include them on both certificate variants.
+This gives existing grants structured bulk access without a new permission,
+migration or renewed consent. Matching-only integrations also receive the
+IDs. They can discard them. Backfill by repeating the initial sync because
+adding fields leaves issue dates unchanged.
+
+Update the [shared access text](../../apps/web/src/lib/api-scope-labels.ts)
+on the connect and settings screens. Show the catalogue sentence for every
+connection. Use the diploma sentence only with the base scope and retain
+the existing name and birth date clause when both scopes apply.
+
+- “Met deze koppeling kan de app de volledige NWD-diplomalijn bekijken,
+  inclusief de eisomschrijvingen.”
+- “De app kan de uitgegeven diploma's van deze locatie inzien, inclusief
+  de behaalde modules op elk diploma.”
+- With only the holder scope, say “De app kan geen diploma's of gegevens
+  van diplomahouders inzien.” Remove the old claim of no data access.
+
+### 15.3 Curriculum detail
+
+`GET /v1/curricula/{id}` returns one object directly. UUIDs are NWD IDs.
+A published curriculum has a non-null `startedAt` at or before database
+statement time and is not soft-deleted. Exclude deleted catalogue entries
+and links. Supersession alone never hides an older curriculum. A revision
+label is opaque and unique only within its programme.
+
+| Field | Wire value |
+| --- | --- |
+| `id`, `revision`, `startedAt` | Curriculum UUID, string label, v1 UTC timestamp |
+| `program` | Programme summary from section 15.5, without `curriculumId` |
+| `gearTypes` | Array of existing gear summaries for this revision, ordered by handle |
+| `modules` | Array of modules in display order |
+| Module | `id` (shared module UUID), `title`, `classification` (`core` or `elective`), `competencies` |
+| Competency | `id` (curriculum competency UUID), `title`, `type` (`knowledge` or `skill`), `requirement` (Dutch string or null) |
+
+Match the [curriculum model](../../packages/core/src/models/curriculum/curriculum.ts).
+Order modules and their competencies by ascending weight, breaking ties by
+handle. Use the existing title fallback to handle. Keep missing requirements
+as null. The competency ID identifies this occurrence and its requirement.
+The same shared module can have different requirements and classifications
+across curricula. A module is core when every competency is required. Flag
+empty modules and mixed flags in the data check before release. Core means
+recommended, with no implied prerequisite.
+
+Match the declared single path segment before authentication. Preserve
+unknown-route 404s for extra segments and unsupported methods. Validate the
+UUID after admission, at the same stage as query validation. A malformed
+ID gets 400 `validation_failed` with detail path `path.id`. An unknown, deleted, draft
+or future ID gets the same 404 `not_found` after admission. Include the
+usual rate headers on admitted errors. Log the operation name. Test an
+invalid token plus malformed ID (401), an inactive connection plus malformed
+ID (403) and a valid request for a superseded revision (200).
+
+### 15.4 Certificate contents
+
+Keep existing filters, cursor encoding, visibility, withdrawal and school
+boundaries. Read the curriculum from the certificate's student curriculum.
+Match the [online diploma](../../apps/web/src/app/(certificate)/diploma/[id]/_components/template.tsx)
+and [certificate lookup](../../packages/core/src/models/certificate/certificate.ts).
+Select distinct modules through completed competencies linked to **both**
+that certificate and that student curriculum, within that revision. Return
+UUIDs in curriculum display order. Preserve links on the original diploma
+through a profile merge. Never union by holder, course or boat.
+
+[Issuance](../../apps/web/src/lib/nwd.ts) can record only newly proven
+competencies. One linked competency suffices to display the module. Its
+definition explains the full module. Partners cannot infer which individual
+competencies were assessed that day. A genuinely empty diploma returns
+`moduleIds: []`. Use one bounded query for the page or a batched
+lookup over its IDs. Keep completion joins out of
+the base pagination and the existing export shape.
+
+Before rollout, check visible certificates for unpublished or deleted
+revisions, links outside the revision and missing module definitions.
+Resolve these before release. Never silently omit a
+certificate, substitute today's revision or disclose a draft. If a broken
+reference appears at runtime, fail the affected page with the existing generic
+500 and log the invariant failure. Unaffected pages remain available.
+
+### 15.5 Programme discovery
+
+`GET /v1/programs` returns `{ items, nextCursor }`. Each item contains a
+programme summary plus `curriculumId`. The summary contains `id` (programme
+UUID), `course`, `discipline`, `categories`, `degree` and `isConsumer`.
+Reuse certificate shapes, category ordering and degree rank. Use the
+programme ID as the key. The database does not guarantee a unique course
+and degree pair.
+
+Include every programme with a published curriculum. Select the greatest
+`(startedAt, id)` per programme among published revisions, resolving equal
+start times deterministically. Keep the current ID out of the historical
+detail response. Use the [consumer page's rule](../../apps/web/src/app/(public)/diplomalijn/consument/disciplines/[discipline]/[course]/page.tsx)
+for `isConsumer` (rank up to 4, the end of the consumer line). Keep this
+rule on the server so partners need no knowledge of instructor ranks.
+
+Optional `course` is an exact, case-sensitive, non-empty course handle.
+An unknown handle yields an empty page. Reuse section 7's page limits.
+Order by course UUID, degree rank, then programme UUID, ascending. Carry
+that tuple in an opaque cursor bound to this operation and course filter.
+Reject malformed, cross-operation or mismatched cursors with 400. Allow a
+changed limit. Like certificates, pages reflect live reads. Refresh the
+list on each sync to pick up revision changes.
+
+For a consumer screen, show other options in the same programme and the
+next higher available consumer rank in the course. Check suitable gear on
+the target revision. At the end of the line there may be no higher consumer
+level. A catalogue cannot establish a school's offering, individual
+eligibility or remaining modules. Keep these decisions out of v1.
+
+### 15.6 Worked acceptance case
+
+Use synthetic IDs and the same holder, school, boat and Kielboot Jeugd
+level 3 curriculum for both diplomas. These are selected fields from the
+certificate page, with the older diploma first.
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "curriculumId": "00000000-0000-4000-8000-000000000010",
+      "moduleIds": [
+        "00000000-0000-4000-8000-000000000021",
+        "00000000-0000-4000-8000-000000000022"
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "curriculumId": "00000000-0000-4000-8000-000000000010",
+      "moduleIds": ["00000000-0000-4000-8000-000000000023"]
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+1. Fetch curriculum ending in `010` once. Match modules by UUID. The first
+   diploma shows Basis and Handeling. The second shows Wedstrijdzeilen
+   alone, even if part of its evidence predates the second diploma.
+2. Publish a new level 3 revision ending in `011`. The programme list now
+   points there. Both diplomas still resolve against `010`. A scheduled
+   future revision must leave all three reads unchanged.
+3. In the [consumer module overview](https://www.nationaalwatersportdiploma.nl/diplomalijn/consument/disciplines/kielboot/kielboot-jeugd),
+   Wedstrijdzeilen is elective at level 3 and core at level 4. Resolve
+   the same module ID in each curriculum and render the respective
+   classification and requirements. Do not mark level 4 as earned.
+4. Repeat with the holder scope removed. Both diplomas still render.
+   Connect a different school. Its catalogue matches and its certificate
+   list excludes both awards. Disconnect it and verify both catalogue
+   operations reject its former connection.
+
+### 15.7 Delivery and release
+
+These letters describe the new [GitHub stack](https://docs.github.com/en/pull-requests/reference/stacked-prs-cli-commands).
+They are independent of the original tracks in section 1. Each PR targets
+its predecessor, beginning with A against main. Keep contract, handler,
+generated OpenAPI and tests for each operation in the same PR so every
+intermediate revision builds.
+
+| PR | Deliverable | Evidence before moving on |
+| --- | --- | --- |
+| A | Roadmap and section 15 | Review the worked case, access matrix and failure behaviour |
+| B | School consent, scope descriptions and export compatibility fixtures | Both scopes, base alone and holder alone render accurately. Existing export still validates with its strict original schema |
+| C | Curriculum lookup, shared publication rule, path handling and error docs | Test admission order, detail shape, historical reads, deleted records, unavailable IDs, null text, ties and rate headers |
+| D | Required certificate references and partner backfill guide | Compare with individual diplomas after a merge, test duplicates, empty awards, school isolation, visibility, withdrawals, both variants and unchanged export |
+| E | Programme list, course filter, partner walkthrough and end-to-end tests | Run section 15.6 plus cursor mismatch, equal ranks, consumer boundary, empty course, last page and revision rollover |
+
+Use isolated test data for the stack. Include a read-only consistency check
+in D for the release operator. Hold production rollout until that check
+passes on the target data. Stage the consent text and routes together so
+the wording matches the deployed behaviour. No database migration or
+production promotion is part of this stack.
