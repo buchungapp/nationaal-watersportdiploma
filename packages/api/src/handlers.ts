@@ -98,6 +98,15 @@ export const partnerHandlers = HttpApiBuilder.group(
           return result;
         }),
       )
+      .handle("listCurricula", ({ query }) =>
+        Effect.gen(function* () {
+          const context = yield* RequestContext;
+          const core = yield* CoreBridge;
+          const items = yield* core.listCurricula(query.ids.split(","));
+          context.audit.itemCount = items.length;
+          return { items, nextCursor: null };
+        }),
+      )
       .handle("listPrograms", ({ query }) =>
         Effect.gen(function* () {
           const context = yield* RequestContext;

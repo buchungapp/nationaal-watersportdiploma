@@ -21,7 +21,9 @@ import {
   Connection,
   ConnectionHeaders,
   Curriculum,
+  CurriculumBatch,
   ListCertificatesQuery,
+  ListCurriculaQuery,
   ListProgramsQuery,
   ProgramPage,
   Uuid,
@@ -75,6 +77,20 @@ export class PartnerGroup extends HttpApiGroup.make("partner", {
           summary: "Get a curriculum",
           description:
             "Returns a published curriculum revision, including its modules, competencies and Dutch requirements. Superseded revisions remain available. Requires a live school connection.",
+        }),
+      ),
+    HttpApiEndpoint.get("listCurricula", "/curricula", {
+      query: ListCurriculaQuery,
+      headers: ConnectionHeaders,
+      success: CurriculumBatch,
+      error: commonErrors,
+    })
+      .annotateMerge(requiresNoScope())
+      .annotateMerge(
+        OpenApi.annotations({
+          summary: "List curricula by ID",
+          description:
+            "Returns published curriculum revisions. Unknown and unpublished IDs are omitted. Each revision appears once. Match the returned items by ID. The order of items is unspecified. Requires a live school connection. When ids is supplied, nextCursor is always null.",
         }),
       ),
     HttpApiEndpoint.get("listPrograms", "/programs", {

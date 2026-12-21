@@ -163,8 +163,8 @@ All errors are listed on [Errors](/docs/api/errors).
 
 ## Display the modules
 
-Fetch `GET /v1/curricula/{curriculumId}` once per distinct revision during a sync,
-using the same token and connection. Select the entries in `modules` whose
+[Read the distinct curricula in batches](/docs/api/programmes#display-a-diploma)
+during a sync, using the same token and connection. Select the entries in `modules` whose
 `id` appears in this certificate's `moduleIds`. An empty list means no modules
 are recorded on this diploma. Keep the gear type from the certificate.
 The competencies explain the module as a whole. Some may have been assessed

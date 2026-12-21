@@ -12,7 +12,7 @@ The API limits the number of requests per minute in two ways:
 
 Both count in fixed windows of one minute: the count starts again at the start of each window. A request counts against both limits.
 
-60 requests a minute is up to 6,000 certificates a minute at 100 per page. A busy school issues about a thousand in a season, so a full re-read of one school takes about ten requests.
+60 requests a minute is up to 6,000 certificates a minute at 100 per page. A season with about 1,000 certificates and 64 distinct curricula takes 13 requests to re-read: 10 certificate pages at 100 per page, two curriculum batches of up to 50 IDs, and one connection read.
 
 ## Headers
 
@@ -52,6 +52,7 @@ If NWD's counters are briefly unavailable, the API keeps answering and counts le
 
 - Keep one access token for its whole lifetime instead of requesting one per call. See [Authenticate](/docs/api/authenticate#keep-the-token-until-it-expires).
 - Use `limit=100` when you read many certificates: fewer requests for the same data.
+- [Read curricula in batches](/docs/api/programmes#display-a-diploma), and read each distinct `curriculumId` only once per sync across all schools. The catalogue is the same for every school.
 - Spread scheduled work for many schools over time, instead of starting all of them at the same second.
 - Do not retry a refused request in a tight loop: a refused request can count against the limits too.
 

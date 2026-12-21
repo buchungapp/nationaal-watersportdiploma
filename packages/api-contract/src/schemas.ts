@@ -509,3 +509,34 @@ export const ProgramPage = Schema.Struct({
   ),
   nextCursor: Schema.NullOr(Schema.String),
 }).annotate({ identifier: "ProgramPage" });
+
+// Half the list page limit of 100 leaves room below Vercel's 4.5 MB
+// function response limit. The largest of 64 curricula sampled for one
+// school was 21 KB, so 50 at that size would be about 1.05 MB. This sample
+// is not a catalogue-wide bound.
+// https://vercel.com/docs/functions/limitations#response-body-size
+const MAX_CURRICULUM_IDS = 50;
+const isUuid = Schema.is(Uuid);
+
+export const ListCurriculaQuery = Schema.Struct({
+  ids: Schema.String.check(
+    Schema.isMaxLength(MAX_CURRICULUM_IDS * 37 - 1),
+    Schema.isPattern(
+      /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?:,[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})*$/u,
+    ),
+    Schema.makeFilter((value: string) => {
+      const ids = value.split(",");
+      return (
+        (ids.length <= MAX_CURRICULUM_IDS && ids.every(isUuid)) ||
+        `Expected 1 to ${MAX_CURRICULUM_IDS} comma-separated UUIDs`
+      );
+    }),
+  ).annotateKey({
+    description: `Required comma-separated list of 1 to ${MAX_CURRICULUM_IDS} curriculum UUIDs. Duplicates count towards the limit.`,
+  }),
+});
+
+export const CurriculumBatch = Schema.Struct({
+  items: Schema.Array(Curriculum),
+  nextCursor: Schema.NullOr(Schema.String),
+}).annotate({ identifier: "CurriculumBatch" });

@@ -1708,12 +1708,36 @@ with the existing v1 JSON and pagination conventions.
 | What did those modules mean at that level? | `GET /v1/curricula/{id}` | The referenced revision, even after replacement |
 | What can someone learn today? | `GET /v1/programs?course=kielboot-jeugd` | Current curriculum for each programme in the course |
 
-Resolve each distinct curriculum once per sync. A separate request costs a
-round trip per distinct revision and avoids repeating Dutch text on every
-certificate. Consider embedding only if those lookups become a measured
-bottleneck. A revision identifies the content used for issuance. Corrections
-to shared titles or text may appear on subsequent reads. A verbatim historical
-record would require storing snapshots at issuance.
+Resolve each distinct curriculum once per sync across all schools. A revision
+identifies the content used for issuance. Corrections to shared titles or text
+may appear on subsequent reads. A verbatim historical record would require
+storing snapshots at issuance.
+
+#### Read curricula in batches
+
+For one measured school season, 10 certificate pages, 64 individual
+curriculum reads and one connection read took 75 requests. With
+`GET /v1/curricula?ids=<uuid>,<uuid>,…`, two curriculum batches bring
+the total to 13. Batch reads avoid repeating Dutch text on every certificate.
+
+The collection filter omits unknown and unpublished IDs so clients can
+show the diplomas whose revisions are available. An all-or-nothing response
+as specified in [Google AIP-231](https://google.aip.dev/231) would prevent
+clients from using the matching revisions in the same response. Each
+available revision appears once. Match items by ID. Result order is unspecified.
+
+The cap is 50 submitted IDs, half the 100-item list page limit. The largest
+of the 64 sampled revisions was 21 KB. Fifty revisions at that size would
+be about 1.05 MB, around a quarter of the
+[Vercel Functions response limit](https://vercel.com/docs/functions/limitations#response-body-size)
+of 4.5 MB. This sample covers one school season. It does not establish a
+catalogue-wide maximum. Raising the cap preserves existing requests.
+Lowering it would break requests that already use larger batches.
+
+The `ids` parameter is required today and `nextCursor` is always null
+when it is supplied. The response schema allows a string cursor so we
+can later make `ids` optional and page an unfiltered collection while
+preserving the behavior of existing filtered requests.
 
 ### 15.2 Access and consent
 
