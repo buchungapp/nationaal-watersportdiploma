@@ -280,6 +280,7 @@ export async function createHarness(
       CoreBridge.of({
         listPrograms: () =>
           runCore(async () => ({ items: [], nextAfter: null })),
+        listCurricula: () => runCore(async () => []),
         getCurriculum: () => runCore(async () => undefined),
         // The real classification, around a fake query.
         listIssued: (input) =>

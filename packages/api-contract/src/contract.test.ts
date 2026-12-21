@@ -105,6 +105,7 @@ test("each operation lists its scope and the connection header", () => {
   assert.deepEqual(Object.keys(spec.paths).sort(), [
     "/v1/certificates",
     "/v1/connection",
+    "/v1/curricula",
     "/v1/curricula/{id}",
     "/v1/openapi.json",
     "/v1/programs",
@@ -120,6 +121,7 @@ test("each operation lists its scope and the connection header", () => {
   assert.deepEqual(spec.security, []);
   const catalogue = [
     getOperation(spec, "/v1/programs"),
+    getOperation(spec, "/v1/curricula"),
     getOperation(spec, "/v1/curricula/{id}"),
   ];
   for (const operation of catalogue)
@@ -132,6 +134,12 @@ test("each operation lists its scope and the connection header", () => {
     );
   }
   assert.deepEqual(getDocument.parameters, []);
+  assert.deepEqual(
+    getOperation(spec, "/v1/curricula")
+      .parameters.filter((p) => p.in === "query")
+      .map((p) => [p.name, p.required]),
+    [["ids", true]],
+  );
   assert.deepEqual(
     listCertificates.parameters
       .filter((p) => p.in === "query")
@@ -257,6 +265,7 @@ test("every endpoint behind the bearer carries a scope requirement", () => {
   assert.deepEqual(required, {
     listCertificates: "certificates:read",
     getCurriculum: null,
+    listCurricula: null,
     listPrograms: null,
     getConnection: null,
   });
@@ -388,6 +397,9 @@ const PartnerLive = HttpApiBuilder.group(NwdApi, "partner", (handlers) =>
       });
     })
     .handle("getCurriculum", () => Effect.die("unused"))
+    .handle("listCurricula", () =>
+      Effect.succeed({ items: [], nextCursor: null }),
+    )
     .handle("listPrograms", () =>
       Effect.succeed({ items: [], nextCursor: null }),
     )

@@ -7,7 +7,7 @@ A programme pairs a course with a level. A curriculum describes one revision
 of that programme. Every live school connection gives your app access to
 the published NWD catalogue, including the Dutch requirements
 (*eisomschrijvingen*). Use your [access token](/docs/api/authenticate) and
-the school's `NWD-Connection` header for both operations. Registration alone
+the school's `NWD-Connection` header for catalogue reads. Registration alone
 does not give access. The catalogue is the same across schools.
 
 ## Display a diploma
@@ -15,9 +15,17 @@ does not give access. The catalogue is the same across schools.
 1. Read the [certificates](/docs/api/certificates) the school issued.
    You need `certificates:read`. You can display the modules without asking
    for the holder's personal details.
-2. For each distinct `curriculumId`, [get the curriculum](/docs/api/reference/get-curriculum)
-   with `GET /v1/curricula/{id}`. Use its UUID. Several programmes can
-   share a revision label.
+2. Collect the distinct `curriculumId` values and [read curricula in batches](/docs/api/reference/list-curricula)
+   with `GET /v1/curricula?ids=<uuid>,<uuid>,…`. Send up to 50 comma-separated
+   UUIDs per request. The `ids` parameter is required. A request without it
+   returns [`validation_failed`](/docs/api/errors#validation_failed).
+   Match the returned items by ID. Use its UUID. Several programmes can share
+   a revision label. The order of items is unspecified. If a diploma's
+   `curriculumId` is missing from the response, treat the curriculum as
+   unavailable. You can still show the certificate, with its module details
+   marked unavailable.
+   To read a single revision, you can also [get the curriculum](/docs/api/reference/get-curriculum)
+   with `GET /v1/curricula/{id}`.
 3. For each diploma, keep only the modules listed in its `moduleIds`.
    Match by ID within this revision. Display the module title, classification
    and competencies in response order. Each competency includes a type

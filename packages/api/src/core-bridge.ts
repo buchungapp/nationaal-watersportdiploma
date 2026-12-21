@@ -36,6 +36,13 @@ export class CoreBridge extends Context.Service<
       ServiceUnavailable,
       RequestContext
     >;
+    readonly listCurricula: (
+      ids: readonly string[],
+    ) => Effect.Effect<
+      Awaited<ReturnType<typeof Api.Catalogue.listCurricula>>,
+      ServiceUnavailable,
+      RequestContext
+    >;
     readonly getCurriculum: (
       id: string,
     ) => Effect.Effect<
@@ -140,6 +147,7 @@ export const coreBridgeLayer = Layer.succeed(
   CoreBridge,
   CoreBridge.of({
     listPrograms: (input) => runCore(() => Api.Catalogue.listPrograms(input)),
+    listCurricula: (ids) => runCore(() => Api.Catalogue.listCurricula(ids)),
     getCurriculum: (id) => runCore(() => Api.Catalogue.getCurriculum(id)),
     listIssued: (input) => runCore(() => listIssued(input)),
   }),

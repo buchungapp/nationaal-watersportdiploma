@@ -65,6 +65,13 @@ const program = sql`jsonb_build_object(
   ),'[]'))`;
 
 export async function getCurriculum(id: string) {
+  return (await listCurricula([id])).at(0);
+}
+
+export async function listCurricula(ids: readonly string[]) {
+  // PostgreSQL UUID comparisons are case-insensitive.
+  const orderedIds = [...new Set(ids.map((id) => id.toLowerCase()))];
+  if (orderedIds.length === 0) return [];
   const result = await useQuery().execute<Curriculum>(sql`
     select r.id,r.revision,to_char(r.started_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "startedAt",
       ${program} as program,
@@ -84,9 +91,17 @@ export async function getCurriculum(id: string) {
           where cc.curriculum_id=r.id and cc.module_id=m.id and cc.deleted_at is null and k.deleted_at is null
         ) skills
         where cm.curriculum_id=r.id and cm.deleted_at is null and m.deleted_at is null),'[]') as modules
-    from ${catalogue} where ${published} and r.id=${id}
+    from ${catalogue} where ${published}
+      and r.id in (${sql.join(
+        orderedIds.map((id) => sql`${id}`),
+        sql`, `,
+      )})
   `);
-  return result.rows.at(0);
+  const byId = new Map(result.rows.map((row) => [row.id, row]));
+  return orderedIds.flatMap((id) => {
+    const row = byId.get(id);
+    return row === undefined ? [] : [row];
+  });
 }
 
 // Resolve only the IDs in the authorized page. Group multiple competencies

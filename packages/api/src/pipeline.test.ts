@@ -523,6 +523,47 @@ test("precedence: the per-connection rate limit before the scope", async () => {
   );
 });
 
+test("curriculum batches require one list of 1 to 50 UUIDs", async () => {
+  const harness = await createHarness();
+  const id = "00000000-0000-4000-8000-000000000001";
+  const path = "/v1/curricula";
+  await expectError(
+    await harness.request(path, { token: "unknown-token" }),
+    401,
+    "unauthorized",
+  );
+  await expectError(
+    await harness.request(`${path}?ids=${id}`, {
+      connection: ids.connectionOtherApp,
+    }),
+    403,
+    "connection_inactive",
+  );
+  for (const [query, field] of [
+    ["", "ids"],
+    ["?ids=", "ids"],
+    ["?ids=bad", "ids"],
+    [`?ids=${id},`, "ids"],
+    [`?ids=${id}&ids=${id}`, "ids"],
+    [`?ids=${id}&limit=1`, "limit"],
+    [`?ids=${Array(51).fill(id).join(",")}`, "ids"],
+  ]) {
+    const error = await expectError(
+      await harness.request(path + query),
+      400,
+      "validation_failed",
+    );
+    assert.equal(error.details?.[0]?.path, `query.${field}`);
+  }
+  const response = await harness.request(
+    `${path}?ids=${Array(50).fill(id).join(",")}`,
+    { connection: ids.connectionNoScope },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("X-RateLimit-Remaining"), "59");
+  assert.deepEqual(await response.json(), { items: [], nextCursor: null });
+});
+
 test("precedence: path validation before query validation", async () => {
   const harness = await createHarness();
   const error = await expectError(

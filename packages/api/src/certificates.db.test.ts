@@ -7,6 +7,7 @@ import {
   CertificatePage,
   CertificateWithHolder,
   Curriculum,
+  CurriculumBatch,
   filterHash,
   ProgramPage,
 } from "@nawadi/api-contract";
@@ -275,6 +276,66 @@ test("curriculum falls back to handles for blank titles and breaks weight ties b
     }
   }));
 
+test("a full batch returns 50 distinct curricula in the single-read shape", () =>
+  withTestTransaction(async () => {
+    const { program } = await seed();
+    const query = useQuery();
+    const revisions = Array.from({ length: 50 }, (_, index) => ({
+      id: randomUUID(),
+      programId: program,
+      revision: `batch-${index}`,
+      startedAt: "2025-01-01",
+    }));
+    await query.insert(s.curriculum).values(revisions);
+
+    const moduleId = randomUUID();
+    await query
+      .insert(s.module)
+      .values({ id: moduleId, handle: "batch-module", weight: 1 });
+    const skills = Array.from({ length: 20 }, (_, index) => ({
+      id: randomUUID(),
+      handle: `batch-skill-${index}`,
+      weight: index,
+      type: "skill" as const,
+    }));
+    await query.insert(s.competency).values(skills);
+    await query
+      .insert(s.curriculumModule)
+      .values(revisions.map(({ id }) => ({ curriculumId: id, moduleId })));
+    // 20 requirements of about 500 bytes approximate the observed median revision.
+    const requirement =
+      "Toon de manoeuvre onder wisselende omstandigheden. ".repeat(10);
+    await query.insert(s.curriculumCompetency).values(
+      revisions.flatMap(({ id }) =>
+        skills.map((skill) => ({
+          curriculumId: id,
+          moduleId,
+          competencyId: skill.id,
+          isRequired: true,
+          requirement,
+        })),
+      ),
+    );
+
+    const h = await createHarness({ core: coreBridgeLayer });
+    const requestedIds = revisions.map(({ id }) => id).reverse();
+    const response = await h.request(
+      `/v1/curricula?ids=${requestedIds.join(",")}`,
+    );
+    assert.equal(response.status, 200);
+    const { items, nextCursor } = Schema.decodeUnknownSync(CurriculumBatch)(
+      await response.json(),
+    );
+    assert.deepEqual(items.map((item) => item.id).sort(), requestedIds.sort());
+    const detail = await h.request(`/v1/curricula/${requestedIds[0]}`);
+    assert.equal(detail.status, 200);
+    assert.deepEqual(
+      items.find((item) => item.id === requestedIds[0]),
+      await detail.json(),
+    );
+    assert.equal(nextCursor, null);
+  }));
+
 test("curriculum lookup validates after authentication and keeps superseded revisions", () =>
   withTestTransaction(async () => {
     const { curriculum, program } = await seed();
@@ -286,12 +347,16 @@ test("curriculum lookup validates after authentication and keeps superseded revi
       revision: String(i),
       deletedAt: i === 2 ? "2025-01-01" : null,
     }));
-    await query
-      .insert(s.curriculum)
-      .values([
-        ...hidden,
-        { programId: program, revision: "latest", startedAt: "2025-02-01" },
-      ]);
+    const latest = randomUUID();
+    await query.insert(s.curriculum).values([
+      ...hidden,
+      {
+        id: latest,
+        programId: program,
+        revision: "latest",
+        startedAt: "2025-02-01",
+      },
+    ]);
     const h = await createHarness({ core: coreBridgeLayer });
     const path = "/v1/curricula/";
     assert.equal((await h.request(`${path}bad/extra`)).status, 404);
@@ -339,6 +404,37 @@ test("curriculum lookup validates after authentication and keeps superseded revi
     const body = Schema.decodeUnknownSync(Curriculum)(await response.json());
     assert.equal(body.program.id, program);
     assert.equal(body.gearTypes[0]?.title, "Valk");
+
+    const absent = [randomUUID(), ...hidden.map((row) => row.id)];
+    const batch = await h.request(
+      `/v1/curricula?ids=${[latest, ...absent, curriculum, latest.toUpperCase()].join(",")}`,
+      { connection: ids.connectionNoScope },
+    );
+    assert.equal(batch.status, 200);
+    const latestDetail = await (await h.request(path + latest)).json();
+    const { items, nextCursor } = Schema.decodeUnknownSync(CurriculumBatch)(
+      await batch.json(),
+    );
+    assert.equal(nextCursor, null);
+    assert.equal(items.length, 2);
+    assert.deepEqual(
+      new Map(items.map((item) => [item.id, item])),
+      new Map([
+        [latest, latestDetail],
+        [curriculum, body],
+      ]),
+    );
+    const empty = await h.request(`/v1/curricula?ids=${absent.join(",")}`);
+    assert.equal(empty.status, 200);
+    assert.deepEqual(await empty.json(), { items: [], nextCursor: null });
+    assert.equal(
+      (
+        await h.request(`/v1/curricula?ids=${curriculum}`, {
+          connection: ids.connectionRevoked,
+        })
+      ).status,
+      403,
+    );
   }));
 
 test("individual diplomas keep distinct awards including merge duplicates", () =>
