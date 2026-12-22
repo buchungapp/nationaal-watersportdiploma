@@ -97,6 +97,11 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/20240124-statuten-nationaal-watersportdiploma.pdf",
+        destination: "/vereniging/statuten-reglementen",
+        permanent: true,
+      },
+      {
         source: "/vereniging/tarieven",
         destination: "/vereniging/tarieven-en-declaraties",
         permanent: true,
