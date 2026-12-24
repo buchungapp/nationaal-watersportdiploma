@@ -80,11 +80,9 @@ jobs:
           exit "$(cat "$RUNNER_TEMP/db-status")"
       - name: Migrate the database
         run: pnpm --filter @nawadi/db execute-migration --pg-uri postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      - run: pnpm test
-        env:
-          # The certificate export's database test only runs when it is
-          # pointed at a disposable database: the local stack started above.
-          CERTIFICATE_EXPORT_TEST_PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # The same tests as `pnpm test`, side by side, each lane on its own copy
+      # of the database. Includes the certificate export's database test.
+      - run: pnpm test:parallel
       # The web app's one database test. It is skipped without PGURI, so the
       # test-web job does not run it. It rolls its transaction back.
       - run: pnpm --filter @nawadi/web test:components src/lib/api-connect.db.test.tsx

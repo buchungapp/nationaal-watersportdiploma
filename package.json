@@ -12,7 +12,8 @@
     "watch:packages": "turbo run dev --filter=./packages/*",
     "db:reset": "node ./scripts/reset-migrate-local-db.js",
     "db:seed": "node ./scripts/seed-local-db.js",
-    "test": "turbo run test --concurrency=1 --filter=@nawadi/core --filter=@nawadi/db --filter=@nawadi/lib --filter=@nawadi/scripts --filter=@nawadi/emails --filter=@nawadi/api-contract --filter=@nawadi/api"
+    "test": "turbo run test --concurrency=1 --filter=@nawadi/core --filter=@nawadi/db --filter=@nawadi/lib --filter=@nawadi/scripts --filter=@nawadi/emails --filter=@nawadi/api-contract --filter=@nawadi/api",
+    "test:parallel": "node ./scripts/test-parallel.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.3.13",
