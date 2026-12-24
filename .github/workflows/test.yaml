@@ -56,13 +56,30 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
-      - uses: ./.github/actions/setup-node-pnpm
       - uses: supabase/setup-cli@v1
         with:
           version: 2.33.9
+      # The tests only talk to Postgres, so the rest of the Supabase stack
+      # stays off: https://supabase.com/docs/guides/deployment/ci/testing
+      # Starts in the background while the dependencies install.
+      - name: Start the database in the background
+        run: |
+          (
+            set +e
+            supabase db start
+            echo "$?" > "$RUNNER_TEMP/db-status"
+          ) > "$RUNNER_TEMP/db.log" 2>&1 < /dev/null &
+      - uses: ./.github/actions/setup-node-pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter supabase run start
-      - run: pnpm db:reset
+      - name: Wait for the database
+        run: |
+          # It takes about a minute; 5 minutes means it is stuck.
+          for _ in $(seq 300); do test -s "$RUNNER_TEMP/db-status" && break; sleep 1; done
+          cat "$RUNNER_TEMP/db.log"
+          test -s "$RUNNER_TEMP/db-status" || { echo "::error::The database did not start in 5 minutes"; exit 1; }
+          exit "$(cat "$RUNNER_TEMP/db-status")"
+      - name: Migrate the database
+        run: pnpm --filter @nawadi/db execute-migration --pg-uri postgresql://postgres:postgres@127.0.0.1:54322/postgres
       - run: pnpm test
         env:
           # The certificate export's database test only runs when it is
@@ -74,8 +91,6 @@ jobs:
       - run: pnpm --filter @nawadi/web test:components
         env:
           PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      - run: pnpm --filter supabase run stop
-        if: always()
 
   docs:
     runs-on: ubuntu-latest
