@@ -102,6 +102,11 @@ const nextConfig = {
         permanent: true,
       },
       {
+        source: "/diplomalijn/instructeur/overgang-cwo",
+        destination: "/erkenningen",
+        permanent: true,
+      },
+      {
         source: "/vereniging/tarieven",
         destination: "/vereniging/tarieven-en-declaraties",
         permanent: true,

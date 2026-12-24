@@ -1,10 +1,12 @@
 import { constants } from "@nawadi/lib";
 import Image from "next/image";
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import { Prose } from "~/app/(public)/_components/prose";
 import { TekstButton } from "~/app/(public)/_components/style/buttons";
 import PageHero from "~/app/(public)/_components/style/page-hero";
 import { formatDate } from "~/app/(public)/_utils/format-date";
 import { type Article, getAllArticles } from "~/lib/articles";
+import { ORGANIZATION } from "~/lib/structured-data";
 import { Container } from "./container";
 
 export async function ArticleLayout({
@@ -25,28 +27,21 @@ export async function ArticleLayout({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        suppressHydrationWarning
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: intentional
-        dangerouslySetInnerHTML={{
-          // Escape "<" so metadata can never terminate the script element.
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "NewsArticle",
-            headline: article.title,
-            datePublished: article.date,
-            dateModified: article.date,
-            description: article.description,
-            ...(slug
-              ? { url: `${constants.WEBSITE_URL}/actueel/${slug}` }
-              : {}),
-            author: {
-              "@type": "Organization",
-              name: "Nationaal Watersportdiploma",
-              url: constants.WEBSITE_URL,
-            },
-          }).replace(/</g, "\\u003c"),
+      <JsonLd
+        data={{
+          "@type": "NewsArticle",
+          headline: article.title,
+          datePublished: article.date,
+          dateModified: article.date,
+          description: article.description,
+          ...(slug ? { url: `${constants.WEBSITE_URL}/actueel/${slug}` } : {}),
+          ...(article.featuredImage
+            ? {
+                image: `${constants.WEBSITE_URL}${article.featuredImage.src}`,
+              }
+            : {}),
+          author: ORGANIZATION,
+          publisher: ORGANIZATION,
         }}
       />
 

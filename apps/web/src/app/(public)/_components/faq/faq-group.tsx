@@ -1,26 +1,21 @@
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import type { Faq as FaqType } from "~/lib/faqs";
 import Faq from "./faq";
 
 export default function FaqGroup({ faqs }: { faqs: FaqType[] }) {
   return (
     <>
-      <script
-        type="application/ld+json"
-        suppressHydrationWarning
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: intentional
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: faqs.map(({ answer, question }) => ({
-              "@type": "Question",
-              name: question,
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: answer,
-              },
-            })),
-          }),
+      <JsonLd
+        data={{
+          "@type": "FAQPage",
+          mainEntity: faqs.map(({ answer, question }) => ({
+            "@type": "Question",
+            name: question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: answer,
+            },
+          })),
         }}
       />
 
