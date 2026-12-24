@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { ComponentType, SVGProps } from "react";
 import Double from "~/app/_components/brand/double-line";
 import FaqDisclosure from "~/app/(public)/_components/faq/faq";
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import QualificationRoles from "~/app/(public)/_components/qualification-roles";
 import { BoxedButton } from "~/app/(public)/_components/style/buttons";
 import PageHero from "~/app/(public)/_components/style/page-hero";
@@ -120,23 +121,17 @@ export async function generateMetadata(
 export default function Page() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        suppressHydrationWarning
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: intentional
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: faqItems.map((item) => ({
-              "@type": "Question",
-              name: item.question,
-              acceptedAnswer: {
-                "@type": "Answer",
-                text: item.answer,
-              },
-            })),
-          }),
+      <JsonLd
+        data={{
+          "@type": "FAQPage",
+          mainEntity: faqItems.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.answer,
+            },
+          })),
         }}
       />
 

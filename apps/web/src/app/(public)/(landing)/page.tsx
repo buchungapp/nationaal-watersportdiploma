@@ -1,4 +1,6 @@
 import type { Metadata, ResolvingMetadata } from "next";
+import { ORGANIZATION_DETAILS, WEBSITE } from "~/lib/structured-data";
+import { JsonLd } from "../_components/json-ld";
 import PageHero from "../_components/style/page-hero";
 import Comparison from "./_components/comparison";
 import Diplomalijn from "./_components/diplomalijn";
@@ -31,6 +33,8 @@ export async function generateMetadata(
 export default function Home() {
   return (
     <main className="flex flex-col items-center">
+      <JsonLd data={ORGANIZATION_DETAILS} />
+      <JsonLd data={WEBSITE} />
       <PageHero>
         <Welcome />
       </PageHero>

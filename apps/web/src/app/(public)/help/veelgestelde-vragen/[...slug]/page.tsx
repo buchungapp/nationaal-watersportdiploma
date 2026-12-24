@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { FindNWDCourse } from "~/app/(public)/_components/cta";
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import { Prose } from "~/app/(public)/_components/prose";
 import { formatDate } from "~/app/(public)/_utils/format-date";
 import { getHelpFaqs } from "~/lib/article-2";
@@ -84,26 +85,20 @@ export default async function Page(props: Props) {
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        suppressHydrationWarning
-        // biome-ignore lint/security/noDangerouslySetInnerHtml: intentional
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "FAQPage",
-            mainEntity: [
-              {
-                "@type": "Question",
-                name: question.metadata.question,
-                acceptedAnswer: {
-                  "@type": "Answer",
-                  text: marked.parse(question.content),
-                },
+      <JsonLd
+        data={{
+          "@type": "FAQPage",
+          mainEntity: [
+            {
+              "@type": "Question",
+              name: question.metadata.question,
+              acceptedAnswer: {
+                "@type": "Answer",
+                text: marked.parse(question.content),
               },
-            ],
-            url: `${constants.WEBSITE_URL}/help/veelgestelde-vragen/${question.slug}`,
-          }),
+            },
+          ],
+          url: `${constants.WEBSITE_URL}/help/veelgestelde-vragen/${question.slug}`,
         }}
       />
 

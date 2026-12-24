@@ -1,6 +1,8 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
+import { constants } from "@nawadi/lib";
 import clsx from "clsx";
 import Link from "next/link";
+import { JsonLd } from "./json-ld";
 
 export default function Breadcrumb({
   items,
@@ -9,6 +11,17 @@ export default function Breadcrumb({
 }) {
   return (
     <nav aria-label="Breadcrumb" className="flex max-w-full not-prose">
+      <JsonLd
+        data={{
+          "@type": "BreadcrumbList",
+          itemListElement: items.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: item.label,
+            item: `${constants.WEBSITE_URL}${item.href}`,
+          })),
+        }}
+      />
       <ol className="flex items-center space-x-4 overflow-x-auto">
         {items.map((item, index) => (
           <li key={item.href} className="flex items-center">
