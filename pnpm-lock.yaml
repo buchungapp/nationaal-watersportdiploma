@@ -28,8 +28,8 @@ catalogs:
       specifier: 4.2.1
       version: 4.2.1
     next:
-      specifier: 16.5.1
-      version: 16.5.1
+      specifier: 16.5.3
+      version: 16.5.3
     nuqs:
       specifier: 2.4.3
       version: 2.4.3
@@ -82,19 +82,19 @@ importers:
         version: link:../../packages/api-contract
       fumadocs-core:
         specifier: 16.17.5
-        version: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+        version: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
       fumadocs-mdx:
         specifier: 15.4.7
-        version: 15.4.7(@types/mdast@4.0.4)(@types/mdx@2.0.13)(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))
+        version: 15.4.7(@types/mdast@4.0.4)(@types/mdx@2.0.13)(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))
       fumadocs-openapi:
         specifier: 12.5.2
-        version: 12.5.2(dewtkceawtejmcrmu6aaod5es4)
+        version: 12.5.2(cyebtejm6735ntt4cn5oruhcdi)
       fumadocs-ui:
         specifier: 16.17.5
-        version: 16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3)
+        version: 16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3)
       next:
         specifier: 'catalog:'
-        version: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react:
         specifier: 'catalog:'
         version: 19.2.4
@@ -178,8 +178,8 @@ importers:
         specifier: 3.6.1
         version: 3.6.1(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@next/mdx':
-        specifier: 16.5.1
-        version: 16.5.1(@mdx-js/loader@3.1.1(acorn@8.14.0)(webpack@5.106.2(esbuild@0.28.2)))(@mdx-js/react@3.1.1(@types/react@19.2.10)(react@19.2.4))
+        specifier: 16.5.3
+        version: 16.5.3(@mdx-js/loader@3.1.1(acorn@8.14.0)(webpack@5.106.2(esbuild@0.28.2)))(@mdx-js/react@3.1.1(@types/react@19.2.10)(react@19.2.4))
       '@opentelemetry/api':
         specifier: 1.9.0
         version: 1.9.0
@@ -203,7 +203,7 @@ importers:
         version: 1.28.0
       '@posthog/nextjs-config':
         specifier: 1.9.8
-        version: 1.9.8(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(webpack@5.106.2(esbuild@0.28.2))
+        version: 1.9.8(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(webpack@5.106.2(esbuild@0.28.2))
       '@react-google-maps/api':
         specifier: 2.20.8
         version: 2.20.8(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -257,7 +257,7 @@ importers:
         version: 2.1.0(@opentelemetry/api-logs@0.211.0)(@opentelemetry/api@1.9.0)(@opentelemetry/instrumentation@0.211.0(@opentelemetry/api@1.9.0))(@opentelemetry/resources@2.5.0(@opentelemetry/api@1.9.0))(@opentelemetry/sdk-logs@0.211.0(@opentelemetry/api@1.9.0))(@opentelemetry/sdk-metrics@2.5.0(@opentelemetry/api@1.9.0))(@opentelemetry/sdk-trace-base@2.5.0(@opentelemetry/api@1.9.0))
       '@vercel/speed-insights':
         specifier: 1.2.0
-        version: 1.2.0(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 1.2.0(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       '@vis.gl/react-google-maps':
         specifier: 1.5.2
         version: 1.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -266,7 +266,7 @@ importers:
         version: 6.0.168(zod@3.25.76)
       better-auth:
         specifier: 'catalog:'
-        version: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
+        version: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
       clsx:
         specifier: 2.1.1
         version: 2.1.1
@@ -287,7 +287,7 @@ importers:
         version: 3.7.2
       flags:
         specifier: 4.0.2
-        version: 4.0.2(@opentelemetry/api@1.9.0)(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 4.0.2(@opentelemetry/api@1.9.0)(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       flat:
         specifier: 6.0.1
         version: 6.0.1
@@ -334,20 +334,20 @@ importers:
         specifier: 12.7.2
         version: 12.7.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       next:
-        specifier: 16.5.1
-        version: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        specifier: 16.5.3
+        version: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       next-mdx-remote:
         specifier: '>=6.0.0'
         version: 6.0.0(@types/react@19.2.10)(acorn@8.14.0)(react@19.2.4)
       next-safe-action:
         specifier: 8.0.11
-        version: 8.0.11(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+        version: 8.0.11(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       node-forge:
         specifier: 1.3.1
         version: 1.3.1
       nuqs:
         specifier: 'catalog:'
-        version: 2.4.3(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 2.4.3(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       p-limit:
         specifier: 7.2.0
         version: 7.2.0
@@ -518,8 +518,8 @@ importers:
         specifier: 9.27.0
         version: 9.27.0(jiti@2.7.0)
       eslint-config-next:
-        specifier: 16.5.1
-        version: 16.5.1(@typescript-eslint/parser@8.76.0(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3))(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3)
+        specifier: 16.5.3
+        version: 16.5.3(@typescript-eslint/parser@8.76.0(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3))(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3)
       jsdom:
         specifier: ^29.0.2
         version: 29.0.2(@noble/hashes@2.5.1)
@@ -608,7 +608,7 @@ importers:
     dependencies:
       '@better-auth/oauth-provider':
         specifier: 'catalog:'
-        version: 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))))(better-call@1.4.6(zod@3.25.76))
+        version: 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))))(better-call@1.4.6(zod@3.25.76))
       '@nawadi/api-contract':
         specifier: workspace:*
         version: link:../api-contract
@@ -626,7 +626,7 @@ importers:
         version: 22.15.3
       better-auth:
         specifier: 'catalog:'
-        version: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
+        version: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
       dayjs:
         specifier: 1.11.19
         version: 1.11.19
@@ -2498,14 +2498,14 @@ packages:
       '@emnapi/core': ^1.7.1
       '@emnapi/runtime': ^1.7.1
 
-  '@next/env@16.5.1':
-    resolution: {integrity: sha512-D1m3eyvnEKz7i2HtYrcghprEvR5WGLI1AfVaWRmJzdWy2glqibp9r03UGhdqyR5XVKmLVvn7eABIvDDe622CgA==}
+  '@next/env@16.5.3':
+    resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
 
-  '@next/eslint-plugin-next@16.5.1':
-    resolution: {integrity: sha512-3OZEjHBzhqx7EdtYsF0H+u4uDoebQoCsZvnMudKtLV03CYk8dCf2RO+JrvneQHjjlSckQT8QAY7dDE9JRraqrg==}
+  '@next/eslint-plugin-next@16.5.3':
+    resolution: {integrity: sha512-n4h3UnNTOGCuab2o9msLmXKU/mWU8dkUeNzsVdq0tgRBgY3vvhR1W01vE3TfUkqvZdDnLQPd9WW4WjVgGRiqpw==}
 
-  '@next/mdx@16.5.1':
-    resolution: {integrity: sha512-80mMw6RNq/gtKuf/ME5mML9h6zyIFn03s/s/0OTNRgGO2WTy5tkwiMvNrLvA6G/jox+dHJIZ2bbYX6Ss9s3ndQ==}
+  '@next/mdx@16.5.3':
+    resolution: {integrity: sha512-7jJmJsKDKh7h8GGpIE3Fi6MVOSG63qm7QWGNgEa+wNlF/I0jhkzdJ7fJQ3JClyx1+XICv8wbudFHwordl2RTYg==}
     peerDependencies:
       '@mdx-js/loader': '>=0.15.0'
       '@mdx-js/react': '>=0.15.0'
@@ -2577,50 +2577,50 @@ packages:
       '@next/safe-image-optimization-wasm32':
         optional: true
 
-  '@next/swc-darwin-arm64@16.5.1':
-    resolution: {integrity: sha512-6FqbasT2/e2spNL/4aBe9OkeKTry6CMqHQ6IFpOLNP6tZCxYoppAIQpXaKb2z35to+JotXh312OG6RGtp0KWXw==}
+  '@next/swc-darwin-arm64@16.5.3':
+    resolution: {integrity: sha512-xo53+fVGnnL/jeFeLj0UvT9b1DV7g7MMok5prtyeyfZTITRXwEJCTZbD1i1GMB/imHrhgdRHoPyo7fZKxmIb4w==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [darwin]
 
-  '@next/swc-darwin-x64@16.5.1':
-    resolution: {integrity: sha512-Oo4Opvz+vVZEtIa8aMd8VngQswuCv+9T/erwkWQk503qTTv+x0e7X+JOF7/JeQRLiDM8W/MlWlKkr0BcsN9Y1Q==}
+  '@next/swc-darwin-x64@16.5.3':
+    resolution: {integrity: sha512-UvvF2wy1pJ/wWflVN5JyfGv2LZjJis9DkubPA3sEtEs6VQ6iYYycmCo4E90BluPY18QVm6cBgRShrpMAKpzzkA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [darwin]
 
-  '@next/swc-linux-arm64-gnu@16.5.1':
-    resolution: {integrity: sha512-HwPS+z+G1hHtme6dZoFRGRc6ftYWKUE0vTUKw4UOAB3eZwQ7xDG07nqpe9r77CC3VCCE44/D6zKT+EUS5/M9VA==}
+  '@next/swc-linux-arm64-gnu@16.5.3':
+    resolution: {integrity: sha512-WkT2WuWhFtTstXYxzg+v3tHkZb/+9ju4+ymnkUfcVGEFq7/gMFHTkgytLeirT8H9F3sHPvruCqIvrjfDoK2zTg==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
 
-  '@next/swc-linux-arm64-musl@16.5.1':
-    resolution: {integrity: sha512-EUDi0kB0vikVzg7u9ptYnhcNIn5k3EkmsAr1VB5TTLoXNoKukzPClFQpZo+l6sSUj1PYUFbeq98mci46LC94tQ==}
+  '@next/swc-linux-arm64-musl@16.5.3':
+    resolution: {integrity: sha512-SE6N1V+VNpyubI5A0ubBsFs2KLqyUoGLWdR79Wbm5K1xyzOO/37LbYREyQ+8DZtkZajTqDd0trj/9WMV7NNb7g==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [linux]
 
-  '@next/swc-linux-x64-gnu@16.5.1':
-    resolution: {integrity: sha512-YmxdXdsqOhG78kaoU4XWi5nIurt3QMEr4W1lK/e3NSnDVkfN8V7HZezk61omXtB1D4nxrfVv9l39Zd2L+kkzXQ==}
+  '@next/swc-linux-x64-gnu@16.5.3':
+    resolution: {integrity: sha512-a4NaZ57dpkNJdm82l+tzHht5LzPuM5zlHQ1dQfBAP2WMNSREJc9DGI34QHCHuKb6i5CrrvtG0nyaeTTdZoMLMA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
 
-  '@next/swc-linux-x64-musl@16.5.1':
-    resolution: {integrity: sha512-2d8Sa5sZDOBtsPFZs4PonzFU6Od5uVLWofba7ZbUVVIBk6mDnimAtyYoU8RK9JfgUJYolBRJWRaAL7lmATh8xA==}
+  '@next/swc-linux-x64-musl@16.5.3':
+    resolution: {integrity: sha512-fTRp3ylpYTflgPS0mK5JI0zQVpux2wO8plcuXA/NUb1QsvfGejG4uQREWtiGLwYePQy12UL/QbtUEUXPEbCC1Q==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [linux]
 
-  '@next/swc-win32-arm64-msvc@16.5.1':
-    resolution: {integrity: sha512-e1WqZja1QchFf4U25ltA8gSWzhkd7TVRHfd3K4QMTo9iOG0zWKI5Pz/2dp+ENabh5JtE+uv7XQNfWu9AenDXTw==}
+  '@next/swc-win32-arm64-msvc@16.5.3':
+    resolution: {integrity: sha512-zcyCKbHd5ICLWYVSxZlbexmkMsnMk0p+1n7/ZU2YiVOQ1A/hYBuxcJJxNBzb+DyTn09hxSpFiO7psgbBT0dxNg==}
     engines: {node: '>= 10'}
     cpu: [arm64]
     os: [win32]
 
-  '@next/swc-win32-x64-msvc@16.5.1':
-    resolution: {integrity: sha512-xWyqkDtS21d3PyKdQSHb6EqLAeCePWSADum3rbkEuYsY/ZYoJtS0dJ+qLum4Z8CAMrGRUvDKru+/+5LOH8BC+A==}
+  '@next/swc-win32-x64-msvc@16.5.3':
+    resolution: {integrity: sha512-TwnpMTU8jLdN/bPCQpCebVV/8piHpVtp8hbKWoowMWNJnclFgWAgO9kfdqiFTes8E7CofNZSgOL6rgHh8NodUA==}
     engines: {node: '>= 10'}
     cpu: [x64]
     os: [win32]
@@ -6192,8 +6192,8 @@ packages:
     resolution: {integrity: sha512-/veY75JbMK4j1yjvuUxuVsiS/hr/4iHs9FTT6cgTexxdE0Ly/glccBAkloH/DofkjRbZU3bnoj38mOmhkZ0lHw==}
     engines: {node: '>=12'}
 
-  eslint-config-next@16.5.1:
-    resolution: {integrity: sha512-FaF8p6DX2js9Ividy+lba/T4BtCiqOnNrpgEM8/3KvYN8+D/8uR+3TExNRBGXdV/BsSnyGkMVDqGDZhObCbJmg==}
+  eslint-config-next@16.5.3:
+    resolution: {integrity: sha512-MItL1xNBNFF9dakKh/m9JVb6vq767G7nN3YgpWSZ2zohvj6ihlXSrz94r0GUMBGuohEgyM1MxxUgDLNHM96ySA==}
     peerDependencies:
       eslint: '>=9.0.0'
       typescript: '>=4.8.4 <6.1.0'
@@ -8207,8 +8207,8 @@ packages:
       react: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
       react-dom: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
 
-  next@16.5.1:
-    resolution: {integrity: sha512-xGxfPz9+YECp/Cc9ayKaIYvAJ9QvsHIcI3EI2dffX0f4XRN6JJTOGuys7zZVvQPfYCC5turaww9qfpUjrhGCHw==}
+  next@16.5.3:
+    resolution: {integrity: sha512-B70cRnJcU6bYtTNOp3dA2kQypTQ1hLvqUvKqK/nsuRDXOj6dMpsC3KLk2AFCE3ZAM22/9ZRRbnOkuonQN4k1tA==}
     engines: {node: '>=20.9.0'}
     hasBin: true
     peerDependencies:
@@ -10532,46 +10532,46 @@ snapshots:
     optionalDependencies:
       '@opentelemetry/api': 1.9.0
 
-  '@better-auth/drizzle-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))':
+  '@better-auth/drizzle-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
     optionalDependencies:
       drizzle-orm: 0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1)
 
-  '@better-auth/kysely-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)':
+  '@better-auth/kysely-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
     optionalDependencies:
       kysely: 0.29.10
 
-  '@better-auth/memory-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
+  '@better-auth/memory-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
 
-  '@better-auth/mongo-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
+  '@better-auth/mongo-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
 
-  '@better-auth/oauth-provider@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))))(better-call@1.4.6(zod@3.25.76))':
+  '@better-auth/oauth-provider@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))))(better-call@1.4.6(zod@3.25.76))':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
       '@better-fetch/fetch': 1.3.3
-      better-auth: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
+      better-auth: 1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)))
       better-call: 1.4.6(zod@3.25.76)
       jose: 6.3.1
       zod: 4.6.7
 
-  '@better-auth/prisma-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
+  '@better-auth/prisma-adapter@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
 
-  '@better-auth/telemetry@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)':
+  '@better-auth/telemetry@1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)':
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.1
@@ -11726,7 +11726,7 @@ snapshots:
   '@napi-rs/wasm-runtime@0.2.12':
     dependencies:
       '@emnapi/core': 1.9.2
-      '@emnapi/runtime': 1.9.2
+      '@emnapi/runtime': 1.11.3
       '@tybys/wasm-util': 0.10.1
     optional: true
 
@@ -11737,16 +11737,16 @@ snapshots:
       '@tybys/wasm-util': 0.10.1
     optional: true
 
-  '@next/env@16.5.1': {}
+  '@next/env@16.5.3': {}
 
-  '@next/eslint-plugin-next@16.5.1(eslint@9.27.0(jiti@2.7.0))':
+  '@next/eslint-plugin-next@16.5.3(eslint@9.27.0(jiti@2.7.0))':
     dependencies:
       '@eslint-community/eslint-utils': 4.9.1(eslint@9.27.0(jiti@2.7.0))
       fast-glob: 3.3.1
     transitivePeerDependencies:
       - eslint
 
-  '@next/mdx@16.5.1(@mdx-js/loader@3.1.1(acorn@8.14.0)(webpack@5.106.2(esbuild@0.28.2)))(@mdx-js/react@3.1.1(@types/react@19.2.10)(react@19.2.4))':
+  '@next/mdx@16.5.3(@mdx-js/loader@3.1.1(acorn@8.14.0)(webpack@5.106.2(esbuild@0.28.2)))(@mdx-js/react@3.1.1(@types/react@19.2.10)(react@19.2.4))':
     dependencies:
       source-map: 0.7.4
     optionalDependencies:
@@ -11800,28 +11800,28 @@ snapshots:
       '@next/safe-image-optimization-win32-arm64-msvc': 0.0.5
       '@next/safe-image-optimization-win32-x64-msvc': 0.0.5
 
-  '@next/swc-darwin-arm64@16.5.1':
+  '@next/swc-darwin-arm64@16.5.3':
     optional: true
 
-  '@next/swc-darwin-x64@16.5.1':
+  '@next/swc-darwin-x64@16.5.3':
     optional: true
 
-  '@next/swc-linux-arm64-gnu@16.5.1':
+  '@next/swc-linux-arm64-gnu@16.5.3':
     optional: true
 
-  '@next/swc-linux-arm64-musl@16.5.1':
+  '@next/swc-linux-arm64-musl@16.5.3':
     optional: true
 
-  '@next/swc-linux-x64-gnu@16.5.1':
+  '@next/swc-linux-x64-gnu@16.5.3':
     optional: true
 
-  '@next/swc-linux-x64-musl@16.5.1':
+  '@next/swc-linux-x64-musl@16.5.3':
     optional: true
 
-  '@next/swc-win32-arm64-msvc@16.5.1':
+  '@next/swc-win32-arm64-msvc@16.5.3':
     optional: true
 
-  '@next/swc-win32-x64-msvc@16.5.1':
+  '@next/swc-win32-x64-msvc@16.5.3':
     optional: true
 
   '@noble/ciphers@2.5.0': {}
@@ -12554,12 +12554,12 @@ snapshots:
     dependencies:
       '@posthog/types': 1.371.3
 
-  '@posthog/nextjs-config@1.9.8(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(webpack@5.106.2(esbuild@0.28.2))':
+  '@posthog/nextjs-config@1.9.8(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(webpack@5.106.2(esbuild@0.28.2))':
     dependencies:
       '@posthog/cli': 0.7.10
       '@posthog/plugin-utils': 1.1.1
       '@posthog/webpack-plugin': 1.4.8(webpack@5.106.2(esbuild@0.28.2))
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       semver: 7.7.3
     transitivePeerDependencies:
       - debug
@@ -14111,7 +14111,7 @@ snapshots:
       '@typescript-eslint/visitor-keys': 8.76.0
       debug: 4.4.3
       minimatch: 11.0.18
-      semver: 7.7.3
+      semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(typescript@5.8.3)
       typescript: 5.8.3
@@ -14225,9 +14225,9 @@ snapshots:
       '@opentelemetry/sdk-metrics': 2.5.0(@opentelemetry/api@1.9.0)
       '@opentelemetry/sdk-trace-base': 2.5.0(@opentelemetry/api@1.9.0)
 
-  '@vercel/speed-insights@1.2.0(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)':
+  '@vercel/speed-insights@1.2.0(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)':
     optionalDependencies:
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4
 
   '@vis.gl/react-google-maps@1.5.2(react-dom@19.2.4(react@19.2.4))(react@19.2.4)':
@@ -14658,15 +14658,15 @@ snapshots:
 
   baseline-browser-mapping@2.9.19: {}
 
-  better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))):
+  better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
-      '@better-auth/drizzle-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))
-      '@better-auth/kysely-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)
-      '@better-auth/memory-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/mongo-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/prisma-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/telemetry': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
+      '@better-auth/drizzle-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))
+      '@better-auth/kysely-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)
+      '@better-auth/memory-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/mongo-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/prisma-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/telemetry': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
       '@better-auth/utils': 0.5.1
       '@better-fetch/fetch': 1.3.3
       '@noble/ciphers': 2.5.0
@@ -14680,7 +14680,7 @@ snapshots:
     optionalDependencies:
       drizzle-kit: 0.31.8
       drizzle-orm: 0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1)
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       pg: 8.13.1
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
@@ -14688,15 +14688,15 @@ snapshots:
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))):
+  better-auth@1.8.0-beta.11(@opentelemetry/api@1.9.0)(drizzle-kit@0.31.8)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(pg@8.13.1)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(vitest@4.1.4(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(jsdom@29.0.2(@noble/hashes@2.5.1))(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
-      '@better-auth/drizzle-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))
-      '@better-auth/kysely-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)
-      '@better-auth/memory-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/mongo-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/prisma-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
-      '@better-auth/telemetry': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
+      '@better-auth/drizzle-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(drizzle-orm@0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1))
+      '@better-auth/kysely-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(kysely@0.29.10)
+      '@better-auth/memory-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/mongo-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/prisma-adapter': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)
+      '@better-auth/telemetry': 1.8.0-beta.11(@better-auth/core@1.8.0-beta.11(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.0)(better-call@1.4.6(zod@3.25.76))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)
       '@better-auth/utils': 0.5.1
       '@better-fetch/fetch': 1.3.3
       '@noble/ciphers': 2.5.0
@@ -14710,7 +14710,7 @@ snapshots:
     optionalDependencies:
       drizzle-kit: 0.31.8
       drizzle-orm: 0.45.2(@opentelemetry/api@1.9.0)(@types/pg@8.16.0)(gel@2.2.0)(kysely@0.29.10)(pg@8.13.1)
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       pg: 8.13.1
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
@@ -15810,9 +15810,9 @@ snapshots:
 
   escape-string-regexp@5.0.0: {}
 
-  eslint-config-next@16.5.1(@typescript-eslint/parser@8.76.0(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3))(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3):
+  eslint-config-next@16.5.3(@typescript-eslint/parser@8.76.0(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3))(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3):
     dependencies:
-      '@next/eslint-plugin-next': 16.5.1(eslint@9.27.0(jiti@2.7.0))
+      '@next/eslint-plugin-next': 16.5.3(eslint@9.27.0(jiti@2.7.0))
       eslint: 9.27.0(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.9
       eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(@typescript-eslint/parser@8.76.0(eslint@9.27.0(jiti@2.7.0))(typescript@5.8.3))(eslint@9.27.0(jiti@2.7.0)))(eslint@9.27.0(jiti@2.7.0))
@@ -16170,13 +16170,13 @@ snapshots:
       locate-path: 6.0.0
       path-exists: 4.0.0
 
-  flags@4.0.2(@opentelemetry/api@1.9.0)(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  flags@4.0.2(@opentelemetry/api@1.9.0)(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
       '@edge-runtime/cookies': 5.0.2
       jose: 5.10.0
     optionalDependencies:
       '@opentelemetry/api': 1.9.0
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
 
@@ -16257,7 +16257,7 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7):
+  fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7):
     dependencies:
       '@fumari/image-size': 0.1.1
       estree-util-value-to-estree: 3.5.0
@@ -16287,21 +16287,21 @@ snapshots:
       '@types/react': 19.2.10
       flexsearch: 0.7.43
       lucide-react: 1.94.0(@types/react@19.2.10)(react@19.2.4)
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
 
-  fumadocs-mdx@15.4.7(@types/mdast@4.0.4)(@types/mdx@2.0.13)(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)):
+  fumadocs-mdx@15.4.7(@types/mdast@4.0.4)(@types/mdx@2.0.13)(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)(vite@8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)):
     dependencies:
       '@mdx-js/mdx': 3.1.1
       '@standard-schema/spec': 1.1.0
       chokidar: 5.0.0
       esbuild: 0.28.2
       estree-util-value-to-estree: 3.5.0
-      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
       github-slugger: 2.0.0
       magic-string: 1.5.1
       mdast-util-mdx: 3.0.0
@@ -16319,13 +16319,13 @@ snapshots:
       '@types/mdast': 4.0.4
       '@types/mdx': 2.0.13
       '@types/react': 19.2.10
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4
       vite: 8.0.8(@types/node@22.15.3)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.46.2)(tsx@4.19.4)(yaml@2.9.1)
     transitivePeerDependencies:
       - supports-color
 
-  fumadocs-openapi@12.5.2(dewtkceawtejmcrmu6aaod5es4):
+  fumadocs-openapi@12.5.2(cyebtejm6735ntt4cn5oruhcdi):
     dependencies:
       '@base-ui/react': 1.10.0(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@fuma-translate/react': 1.0.2(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -16337,8 +16337,8 @@ snapshots:
       chokidar: 5.0.0
       class-variance-authority: 0.7.1
       cn: 0.4.0
-      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
-      fumadocs-ui: 16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3)
+      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+      fumadocs-ui: 16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3)
       github-slugger: 2.0.0
       hast-util-to-jsx-runtime: 2.3.6
       lucide-react: 1.94.0(@types/react@19.2.10)(react@19.2.4)
@@ -16357,7 +16357,7 @@ snapshots:
       - date-fns
       - supports-color
 
-  fumadocs-ui@16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3):
+  fumadocs-ui@16.17.5(@types/mdx@2.0.13)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(fumadocs-core@16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(tailwindcss@4.3.3):
     dependencies:
       '@fuma-translate/react': 1.0.2(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@fumadocs/tailwind': 0.1.4(tailwindcss@4.3.3)
@@ -16373,7 +16373,7 @@ snapshots:
       '@radix-ui/react-tabs': 1.2.6(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       class-variance-authority: 0.7.1
       cn: 0.4.0
-      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.1(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
+      fumadocs-core: 16.17.5(@mdx-js/mdx@3.1.1)(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.2.10)(flexsearch@0.7.43)(lucide-react@1.94.0(@types/react@19.2.10)(react@19.2.4))(next@16.5.3(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4)(zod@4.6.7)
       hast-util-to-jsx-runtime: 2.3.6
       lucide-react: 1.94.0(@types/react@19.2.10)(react@19.2.4)
       motion: 14.14.0(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -16386,7 +16386,7 @@ snapshots:
     optionalDependencies:
       '@types/mdx': 2.0.13
       '@types/react': 19.2.10
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
     transitivePeerDependencies:
       - '@types/react-dom'
       - remix
@@ -16987,7 +16987,7 @@ snapshots:
 
   is-bun-module@2.0.0:
     dependencies:
-      semver: 7.7.3
+      semver: 7.8.6
 
   is-callable@1.2.7: {}
 
@@ -18414,9 +18414,9 @@ snapshots:
       - acorn
       - supports-color
 
-  next-safe-action@8.0.11(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  next-safe-action@8.0.11(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
 
@@ -18425,9 +18425,9 @@ snapshots:
       react: 19.2.4
       react-dom: 19.2.4(react@19.2.4)
 
-  next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
+  next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4):
     dependencies:
-      '@next/env': 16.5.1
+      '@next/env': 16.5.3
       '@next/safe-image-optimization': 0.0.5
       '@swc/helpers': 0.5.24
       baseline-browser-mapping: 2.9.19
@@ -18437,14 +18437,14 @@ snapshots:
       react-dom: 19.2.4(react@19.2.4)
       styled-jsx: 5.1.6(@babel/core@7.29.0)(react@19.2.4)
     optionalDependencies:
-      '@next/swc-darwin-arm64': 16.5.1
-      '@next/swc-darwin-x64': 16.5.1
-      '@next/swc-linux-arm64-gnu': 16.5.1
-      '@next/swc-linux-arm64-musl': 16.5.1
-      '@next/swc-linux-x64-gnu': 16.5.1
-      '@next/swc-linux-x64-musl': 16.5.1
-      '@next/swc-win32-arm64-msvc': 16.5.1
-      '@next/swc-win32-x64-msvc': 16.5.1
+      '@next/swc-darwin-arm64': 16.5.3
+      '@next/swc-darwin-x64': 16.5.3
+      '@next/swc-linux-arm64-gnu': 16.5.3
+      '@next/swc-linux-arm64-musl': 16.5.3
+      '@next/swc-linux-x64-gnu': 16.5.3
+      '@next/swc-linux-x64-musl': 16.5.3
+      '@next/swc-win32-arm64-msvc': 16.5.3
+      '@next/swc-win32-x64-msvc': 16.5.3
       '@opentelemetry/api': 1.9.0
       sharp: 0.35.6(@types/node@22.15.3)
     transitivePeerDependencies:
@@ -18481,12 +18481,12 @@ snapshots:
 
   npm-to-yarn@3.2.0: {}
 
-  nuqs@2.4.3(next@16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
+  nuqs@2.4.3(next@16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
     dependencies:
       mitt: 3.0.1
       react: 19.2.4
     optionalDependencies:
-      next: 16.5.1(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      next: 16.5.3(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@22.15.3)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
 
   nypm@0.6.6:
     dependencies:
@@ -19565,8 +19565,7 @@ snapshots:
 
   semver@7.7.3: {}
 
-  semver@7.8.6:
-    optional: true
+  semver@7.8.6: {}
 
   server-only@0.0.1: {}
 
