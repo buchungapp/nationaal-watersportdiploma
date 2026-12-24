@@ -5,7 +5,17 @@ import { cacheLife } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listCourses, retrieveDisciplineByHandle } from "~/lib/nwd";
+import {
+  listCourses,
+  listDisciplines,
+  retrieveDisciplineByHandle,
+} from "~/lib/nwd";
+
+export async function generateStaticParams() {
+  const disciplines = await listDisciplines();
+
+  return disciplines.map((discipline) => ({ discipline: discipline.handle }));
+}
 
 export default async function Page(props: {
   params: Promise<{

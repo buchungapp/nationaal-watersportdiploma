@@ -18,18 +18,25 @@ interface ImpersonationBarProps {
     displayName?: string;
     id: string;
   };
+  /** Called after impersonation started or stopped. */
+  onChange?: () => void;
 }
 
 export function ImpersonationBar({
   isImpersonating,
   impersonatedUser,
+  onChange,
 }: ImpersonationBarProps) {
   const [userId, setUserId] = useState("");
   const [isSearching, setIsSearching] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const startAction = useAction(startImpersonationAction);
-  const stopAction = useAction(stopImpersonationAction);
+  const startAction = useAction(startImpersonationAction, {
+    onSuccess: () => onChange?.(),
+  });
+  const stopAction = useAction(stopImpersonationAction, {
+    onSuccess: () => onChange?.(),
+  });
 
   const handleStartImpersonation = () => {
     if (!userId.trim()) {

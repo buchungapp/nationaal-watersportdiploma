@@ -5,7 +5,11 @@ import {
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Breadcrumb from "~/app/(public)/_components/breadcrumb";
-import { listCourses, retrieveDisciplineByHandle } from "~/lib/nwd";
+import {
+  listCourses,
+  listDisciplines,
+  retrieveDisciplineByHandle,
+} from "~/lib/nwd";
 import { EigenvaardigheidCourseDetail } from "../../_components/eigenvaardigheid-course-detail";
 import { InfoCard } from "../../_components/info-card";
 import { EIGENVAARDIGHEID_DISCIPLINES } from "../../_data/eigenvaardigheid-disciplines";
@@ -13,6 +17,18 @@ import {
   JACHTZEILEN_EV_BASE,
   JACHTZEILEN_EV_HANDLE,
 } from "../../_data/jachtzeilen-ev";
+
+export async function generateStaticParams() {
+  const disciplines = await listDisciplines();
+  const handles = new Set([
+    ...EIGENVAARDIGHEID_DISCIPLINES.map((discipline) => discipline.handle),
+    ...disciplines.map((discipline) => discipline.handle),
+  ]);
+  // Has a page of its own.
+  handles.delete(JACHTZEILEN_EV_HANDLE);
+
+  return [...handles].map((discipline) => ({ discipline }));
+}
 
 export const generateMetadata = async (props: {
   params: Promise<{ discipline: string }>;

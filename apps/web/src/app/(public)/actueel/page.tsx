@@ -1,8 +1,6 @@
 import type { Metadata, ResolvingMetadata } from "next";
-import { Suspense } from "react";
 import PageHero from "../_components/style/page-hero";
 import ArticlesList from "./_components/articles-list";
-import ArticlesLoading from "./_components/articles-loading";
 import SideNavActueel from "./_components/side-nav";
 
 export async function generateMetadata(
@@ -28,9 +26,7 @@ export async function generateMetadata(
   };
 }
 
-export default function Page(props: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default function Page() {
   return (
     <main>
       <PageHero>
@@ -49,9 +45,7 @@ export default function Page(props: {
         <div className="flex justify-end">
           <SideNavActueel />
         </div>
-        <Suspense fallback={<ArticlesLoading />}>
-          <ArticlesList searchParams={props.searchParams} />
-        </Suspense>
+        <ArticlesList />
       </div>
     </main>
   );
