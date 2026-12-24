@@ -45,10 +45,9 @@ jobs:
         run: pnpm --filter @nawadi/api check:effect-diagnostics
 
   test:
-    strategy:
-      matrix:
-        runs-on: [ubuntu-latest]
-    runs-on: ${{ matrix.runs-on }}
+    # Blacksmith keeps the pulled Supabase images between runs and its cores
+    # are faster: https://docs.blacksmith.sh/blacksmith-caching/docker-container-caching
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
       TURBO_TEAM: ${{ secrets.TURBO_TOKEN && vars.TURBO_TEAM || '' }}
