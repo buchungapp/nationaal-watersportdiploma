@@ -1,9 +1,5 @@
-import { ArrowRightIcon } from "@heroicons/react/16/solid";
 import { constants } from "@nawadi/lib";
 import Link from "next/link";
-import { Suspense } from "react";
-import { Link as InteractiveLink } from "~/app/(dashboard)/_components/link";
-import { getUserOrThrow } from "~/lib/nwd";
 import {
   Facebook,
   Instagram,
@@ -11,27 +7,7 @@ import {
   TikTok,
   YouTube,
 } from "../../../_components/socials";
-
-async function AccountButton() {
-  const user = await getUserOrThrow().catch(() => null);
-
-  const primaryPerson = user?.persons.find((person) => person.isPrimary);
-
-  return (
-    <InteractiveLink
-      href={
-        user
-          ? primaryPerson
-            ? `/profiel/${primaryPerson.handle}`
-            : "/account"
-          : "/login"
-      }
-      className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
-    >
-      {user ? "Account" : "Login"} <ArrowRightIcon className="size-4" />
-    </InteractiveLink>
-  );
-}
+import { AccountLink } from "./account-link";
 
 const socials = [
   {
@@ -86,18 +62,7 @@ export default function Trustbar() {
       </p>
 
       <div className="flex-1 flex justify-end max-lg:hidden">
-        <Suspense
-          fallback={
-            <InteractiveLink
-              href="/login"
-              className="flex items-center text-sm font-semibold uppercase gap-x-1.5"
-            >
-              Login <ArrowRightIcon className="size-4" />
-            </InteractiveLink>
-          }
-        >
-          <AccountButton />
-        </Suspense>
+        <AccountLink />
       </div>
     </section>
   );

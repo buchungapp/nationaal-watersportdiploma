@@ -9,9 +9,9 @@ import { Inter } from "next/font/google";
 import { BASE_URL } from "~/constants";
 import Analytics from "../_components/analytics";
 import { CommonProviders, MarketingProviders } from "../_components/providers";
-import { ImpersonationBarWrapper } from "../(dashboard)/_components/impersonation-bar-wrapper";
 import Footer from "./_components/footer/footer";
 import Header from "./_components/header/header";
+import { PublicImpersonationBar } from "./_components/public-impersonation-bar";
 import "../globals.css";
 import { Suspense } from "react";
 
@@ -68,7 +68,7 @@ export default function RootLayout({
           <CommonProviders />
         </Suspense>
         <MarketingProviders>
-          <ImpersonationBarWrapper />
+          <PublicImpersonationBar />
           {/* Wrap in a div because of: https://github.com/tailwindlabs/headlessui/issues/2752#issuecomment-1724096430 */}
           <div>
             <Header />

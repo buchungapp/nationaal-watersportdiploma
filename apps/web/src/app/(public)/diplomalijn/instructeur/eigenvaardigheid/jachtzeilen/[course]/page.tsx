@@ -1,11 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { retrieveCourseByHandle, retrieveDisciplineByHandle } from "~/lib/nwd";
+import {
+  listCourses,
+  retrieveCourseByHandle,
+  retrieveDisciplineByHandle,
+} from "~/lib/nwd";
 import { EigenvaardigheidCourseDetail } from "../../../_components/eigenvaardigheid-course-detail";
 import {
   JACHTZEILEN_EV_BASE,
   JACHTZEILEN_EV_HANDLE,
 } from "../../../_data/jachtzeilen-ev";
+
+export async function generateStaticParams() {
+  const courses = await listCourses("instructeur");
+
+  return courses
+    .filter((course) => course.discipline.handle === JACHTZEILEN_EV_HANDLE)
+    .map((course) => ({ course: course.handle }));
+}
 
 export const generateMetadata = async (props: {
   params: Promise<{ course: string }>;

@@ -11,6 +11,12 @@ interface PageProps {
   }>;
 }
 
+export async function generateStaticParams() {
+  const categories = await getHelpCategories();
+
+  return categories.map((category) => ({ slug: category.slug }));
+}
+
 async function findCategory(slug: string) {
   const categories = await getHelpCategories();
 

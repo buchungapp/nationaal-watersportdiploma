@@ -7,7 +7,9 @@ import { listAllLocations } from "~/lib/nwd";
 
 async function retrieveLocationsWithAllMeta() {
   "use cache";
-  cacheLife("weeks");
+  // The pages with this list are prerendered. Locations are added outside the
+  // app, which clears no cache tag, so the list is also refreshed every hour.
+  cacheLife("hours");
   cacheTag("locations");
 
   const locations = await listAllLocations();
