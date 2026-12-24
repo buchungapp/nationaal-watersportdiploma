@@ -2,7 +2,6 @@ import {
   ChevronRightIcon,
   ClipboardDocumentCheckIcon,
 } from "@heroicons/react/24/outline";
-import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +11,7 @@ import {
   listProgramsForCourse,
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
+import { createPageMetadata } from "~/lib/page-metadata";
 import { InfoCard } from "../../_components/info-card";
 import { EIGENVAARDIGHEID_DISCIPLINES } from "../../_data/eigenvaardigheid-disciplines";
 import {
@@ -20,10 +20,12 @@ import {
   sortJachtzeilenCourses,
 } from "../../_data/jachtzeilen-ev";
 
-export const metadata: Metadata = {
+export const generateMetadata = createPageMetadata({
   title: "Eigenvaardigheid Jachtzeilen",
-  description: "NWD-A/B/C per vaarwater voor instructeurs jachtzeilen",
-};
+  description:
+    "Bij jachtzeilen hangt de eigenvaardigheidslijn voor instructeurs af van het vaarwater waarin je lesgeeft. Bekijk de vaarwateren op de kaart.",
+  path: JACHTZEILEN_EV_BASE,
+});
 
 const EV_RANG = { a: 5, b: 6, c: 7 } as const;
 

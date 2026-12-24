@@ -1,27 +1,15 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import Image from "next/image";
 import { InlineButton } from "~/app/(public)/_components/style/buttons";
 import CopyToClipboard from "~/app/(public)/_components/style/copy-to-clipboard";
+import { createPageMetadata } from "~/lib/page-metadata";
 import vertrouwenspersoon from "./_assets/IMG_3314.jpg";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Vertrouwenspersoon",
-    alternates: {
-      canonical: "/vereniging/vertrouwenspersoon",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Vertrouwenspersoon",
-      url: "/vereniging/vertrouwenspersoon",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Vertrouwenspersoon",
+  description:
+    "Heb je te maken met ongewenst gedrag of een integriteitskwestie? De vertrouwenspersoon van het NWD biedt opvang, steun en advies.",
+  path: "/vereniging/vertrouwenspersoon",
+});
 
 export default function Page() {
   return (

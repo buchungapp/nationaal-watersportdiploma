@@ -1,11 +1,16 @@
-import { B5_PAGE } from "../../_data/kwalificatieprofiel-page-meta";
+import {
+  B5_PAGE,
+  KWALIFICATIEPROFIEL_DESCRIPTIONS,
+} from "../../_data/kwalificatieprofiel-page-meta";
 import { KwalificatieprofielPageContent } from "../../_components/kwalificatieprofiel-page";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = B5_PAGE;
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: KWALIFICATIEPROFIEL_DESCRIPTIONS.B5,
+  path: "/diplomalijn/instructeur/pvb-beoordelaar/niveau-5",
+});
 
 <KwalificatieprofielPageContent profielId="B5" />

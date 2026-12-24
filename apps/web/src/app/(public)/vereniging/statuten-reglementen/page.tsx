@@ -1,25 +1,13 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Statuten en Reglementen",
-    alternates: {
-      canonical: "/vereniging/statuten-reglementen",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Statuten en Reglementen",
-      url: "/vereniging/statuten-reglementen",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Statuten en Reglementen",
+  description:
+    "Download de statuten van de vereniging Nationaal Watersportdiploma, met de doelstellingen, het bestuur en de besluitvorming.",
+  path: "/vereniging/statuten-reglementen",
+});
 export default function Page() {
   return (
     <article className="prose max-w-prose">

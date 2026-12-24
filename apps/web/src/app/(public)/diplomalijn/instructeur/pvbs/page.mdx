@@ -1,13 +1,16 @@
+import { createPageMetadata } from "~/lib/page-metadata";
+
 export const page = {
   title: "Proeven van Bekwaamheid",
   order: 3,
   description: "Wat is een PvB, hoe werkt het en welke soorten zijn er?",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Wat een Proeve van Bekwaamheid (PvB) is, hoe de beoordeling verloopt en welke soorten er zijn voor instructeurs en leercoaches.",
+  path: "/diplomalijn/instructeur/pvbs",
+});
 
 ## Wat is een PvB?
 

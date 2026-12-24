@@ -1,15 +1,17 @@
 import Image from "next/image";
 import consumentenEigenvaardigheid from "./_assets/consumenten-eigenvaardigheid.png";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Overgang CWO",
   order: 2,
 };
 
-export const metadata = {
-  title: page.title,
-  description: page.description,
-};
+export const generateMetadata = createPageMetadata({
+  title: "Van CWO naar NWD: de overgangsregeling",
+  description: "Heb je een CWO-diploma en wil je verder met het NWD? Lees over de overgangsregeling en bekijk hoe de niveaus zich tot elkaar verhouden.",
+  path: "/diplomalijn/consument/overgang-cwo",
+});
 
 ## Van CWO naar NWD
 

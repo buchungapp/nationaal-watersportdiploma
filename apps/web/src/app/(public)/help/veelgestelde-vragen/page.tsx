@@ -1,35 +1,14 @@
 import { ArrowLongRightIcon } from "@heroicons/react/24/outline";
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { getHelpFaqs } from "~/lib/article-2";
+import { createPageMetadata } from "~/lib/page-metadata";
 import Breadcrumb from "../../_components/breadcrumb";
 
-interface PageProps {
-  params: Promise<{
-    slug: string;
-  }>;
-}
-
-export async function generateMetadata(
-  _: PageProps,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const [parentMeta] = await Promise.all([parent]);
-
-  return {
-    title: "Veelgestelde vragen",
-    description: "Ontdek antwoorden op veelgestelde vragen.",
-    alternates: {
-      canonical: "/help/veelgestelde-vragen",
-    },
-    openGraph: {
-      ...parentMeta.openGraph,
-      title: "Veelgestelde vragen",
-      description: parentMeta.openGraph?.description,
-      url: "/help/veelgestelde-vragen",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Veelgestelde vragen",
+  description: "Ontdek antwoorden op veelgestelde vragen.",
+  path: "/help/veelgestelde-vragen",
+});
 
 export default async function Page() {
   const [questions] = await Promise.all([getHelpFaqs()]);

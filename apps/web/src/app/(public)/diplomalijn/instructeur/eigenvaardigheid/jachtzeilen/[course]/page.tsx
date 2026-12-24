@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import {
   listCourses,
   retrieveCourseByHandle,
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
+import { resolvePageMetadata } from "~/lib/page-metadata";
 import { EigenvaardigheidCourseDetail } from "../../../_components/eigenvaardigheid-course-detail";
 import {
   JACHTZEILEN_EV_BASE,
@@ -19,17 +20,24 @@ export async function generateStaticParams() {
     .map((course) => ({ course: course.handle }));
 }
 
-export const generateMetadata = async (props: {
-  params: Promise<{ course: string }>;
-}): Promise<Metadata> => {
+export const generateMetadata = async (
+  props: { params: Promise<{ course: string }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> => {
   const { course: courseHandle } = await props.params;
   const course = await retrieveCourseByHandle(courseHandle);
   if (!course) return {};
 
-  return {
-    title: `Eigenvaardigheid ${course.title ?? courseHandle}`,
-    description: `NWD-A/B/C voor ${course.title ?? courseHandle}`,
-  };
+  const title = course.title ?? courseHandle;
+
+  return resolvePageMetadata(
+    {
+      title: `Eigenvaardigheid ${title}`,
+      description: `De eigenvaardigheid voor instructeurs in ${title}: NWD-A en NWD-B toon je aan met een examen, NWD-C in een afrondingsweekend.`,
+      path: `${JACHTZEILEN_EV_BASE}/${courseHandle}`,
+    },
+    parent,
+  );
 };
 
 export default async function Page(props: {

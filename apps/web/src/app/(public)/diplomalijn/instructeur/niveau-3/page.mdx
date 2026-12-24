@@ -1,11 +1,16 @@
-import { I3_PAGE } from "../_data/kwalificatieprofiel-page-meta";
+import {
+  I3_PAGE,
+  KWALIFICATIEPROFIEL_DESCRIPTIONS,
+} from "../_data/kwalificatieprofiel-page-meta";
 import { KwalificatieprofielPageContent } from "../_components/kwalificatieprofiel-page";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = I3_PAGE;
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: KWALIFICATIEPROFIEL_DESCRIPTIONS.I3,
+  path: "/diplomalijn/instructeur/niveau-3",
+});
 
 <KwalificatieprofielPageContent profielId="I3" />

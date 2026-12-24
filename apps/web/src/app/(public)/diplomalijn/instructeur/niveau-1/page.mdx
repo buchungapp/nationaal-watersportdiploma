@@ -1,11 +1,16 @@
-import { I1_PAGE } from "../_data/kwalificatieprofiel-page-meta";
+import {
+  I1_PAGE,
+  KWALIFICATIEPROFIEL_DESCRIPTIONS,
+} from "../_data/kwalificatieprofiel-page-meta";
 import { KwalificatieprofielPageContent } from "../_components/kwalificatieprofiel-page";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = I1_PAGE;
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: KWALIFICATIEPROFIEL_DESCRIPTIONS.I1,
+  path: "/diplomalijn/instructeur/niveau-1",
+});
 
 <KwalificatieprofielPageContent profielId="I1" />

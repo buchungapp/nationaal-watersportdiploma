@@ -1,13 +1,16 @@
+import { createPageMetadata } from "~/lib/page-metadata";
+
 export const page = {
   title: "Erkenningen",
   description: "De NWD-eigenvaardigheidslijn is erkend door het Watersportverbond. Lees wat deze erkenning betekent en hoe zij verschilt van NLQF-inschaling.",
   order: 3,
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
   description: page.description,
-};
+  path: "/diplomalijn/consument/erkenningen",
+});
 
 Het Koninklijk Nederlands Watersportverbond heeft de NWD-diplomalijn erkend als
 standaard voor opleidingen in eigen vaardigheid. NWD en Watersport Academy

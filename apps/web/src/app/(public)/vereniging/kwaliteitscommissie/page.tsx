@@ -1,24 +1,12 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Kwaliteitscommissie",
-    alternates: {
-      canonical: "/vereniging/kwaliteitscommissie",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Kwaliteitscommissie",
-      url: "/vereniging/kwaliteitscommissie",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Kwaliteitscommissie",
+  description:
+    "De kwaliteitscommissie borgt en verbetert de kwaliteit van de activiteiten op de vaarlocaties van het Nationaal Watersportdiploma.",
+  path: "/vereniging/kwaliteitscommissie",
+});
 
 export default function Page() {
   return (

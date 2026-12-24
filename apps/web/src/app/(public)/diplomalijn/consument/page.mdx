@@ -1,15 +1,17 @@
 import Image from "next/image";
 import structuurDiplomalijn from "./_assets/structuur-diplomalijn.png";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Introductie",
   order: 1,
 };
 
-export const metadata = {
-  title: page.title,
-  description: page.description,
-};
+export const generateMetadata = createPageMetadata({
+  title: "Diplomalijn: niveaus en disciplines",
+  description: "Zo werkt de diplomalijn van het Nationaal Watersportdiploma: drie leeftijdscategorieën, vier niveaus en modules per discipline.",
+  path: "/diplomalijn/consument",
+});
 
 Het Nationaal Watersportdiploma (NWD) biedt een moderne en flexibele manier om watersport te leren. We maken het leren makkelijker door:
 

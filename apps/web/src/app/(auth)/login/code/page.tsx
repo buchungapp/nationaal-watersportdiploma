@@ -1,9 +1,16 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import Logo from "~/app/_components/brand/logo";
 import { safeNextPath } from "~/lib/auth/next-path";
 import { OtpForm, ResendCode } from "../_components/login-form";
+
+// A step in the login that only works with an address in the query string.
+export const metadata: Metadata = {
+  title: "Inlogcode invoeren",
+  robots: { index: false },
+};
 
 export default async function Page(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -22,9 +29,9 @@ export default async function Page(props: {
     <div className="mx-auto w-full max-w-sm lg:w-96">
       <div>
         <Logo className="h-20 w-auto text-white" />
-        <h2 className="mt-8 text-2xl font-bold leading-8 tracking-tight text-slate-900">
+        <h1 className="mt-8 text-2xl font-bold leading-8 tracking-tight text-slate-900">
           Laten we je e-mailadres verifiëren
-        </h2>
+        </h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
           Controleer je inbox voor de pincode die we je hebben gestuurd.
         </p>

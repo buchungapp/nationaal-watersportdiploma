@@ -1,23 +1,11 @@
-import type { Metadata, ResolvingMetadata } from "next";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Manifest",
-    alternates: {
-      canonical: "/vereniging/manifest",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Manifest",
-      url: "/vereniging/manifest",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Manifest",
+  description:
+    "Waar het Nationaal Watersportdiploma in gelooft: een scherpe focus op veiligheid, kwaliteit en plezier voor elke watersporter.",
+  path: "/vereniging/manifest",
+});
 export default function Page() {
   return (
     <article className="prose max-w-prose">

@@ -3,6 +3,29 @@ export const JACHTZEILEN_EV_HANDLE = "jachtzeilen" as const;
 
 export const JACHTZEILEN_EV_BASE = `/diplomalijn/instructeur/eigenvaardigheid/${JACHTZEILEN_EV_HANDLE}`;
 
+type InstructeurCourse = { handle: string; discipline: { handle: string } };
+
+/**
+ * The page of an instructor course, or `null` when it has none. Jachtzeilen has
+ * a page per course. Any other discipline has one page, for its only course;
+ * with more courses that page answers 404.
+ */
+export function getEigenvaardigheidPath(
+  { handle, discipline }: InstructeurCourse,
+  instructeurCourses: InstructeurCourse[],
+) {
+  if (discipline.handle === JACHTZEILEN_EV_HANDLE) {
+    return `${JACHTZEILEN_EV_BASE}/${handle}`;
+  }
+
+  const siblings = instructeurCourses.filter(
+    (course) => course.discipline.handle === discipline.handle,
+  );
+  return siblings.length === 1
+    ? `/diplomalijn/instructeur/eigenvaardigheid/${discipline.handle}`
+    : null;
+}
+
 /** Sort order for vaarwater courses on the hub (matches consument discipline page). */
 export const JACHTZEILEN_VAARWATER_ORDER = [
   "binnenwater",

@@ -2,7 +2,7 @@ import {
   ClipboardDocumentCheckIcon,
   InformationCircleIcon,
 } from "@heroicons/react/24/outline";
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import Breadcrumb from "~/app/(public)/_components/breadcrumb";
 import {
@@ -10,6 +10,7 @@ import {
   listDisciplines,
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
+import { resolvePageMetadata } from "~/lib/page-metadata";
 import { EigenvaardigheidCourseDetail } from "../../_components/eigenvaardigheid-course-detail";
 import { InfoCard } from "../../_components/info-card";
 import { EIGENVAARDIGHEID_DISCIPLINES } from "../../_data/eigenvaardigheid-disciplines";
@@ -30,9 +31,10 @@ export async function generateStaticParams() {
   return [...handles].map((discipline) => ({ discipline }));
 }
 
-export const generateMetadata = async (props: {
-  params: Promise<{ discipline: string }>;
-}): Promise<Metadata> => {
+export const generateMetadata = async (
+  props: { params: Promise<{ discipline: string }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> => {
   const params = await props.params;
   const discipline = await retrieveDisciplineByHandle(params.discipline);
   const title =
@@ -40,10 +42,14 @@ export const generateMetadata = async (props: {
     EIGENVAARDIGHEID_DISCIPLINES.find((d) => d.handle === params.discipline)
       ?.title;
   if (!title) return {};
-  return {
-    title: `Eigenvaardigheid ${title}`,
-    description: `NWD-A/B/C voor ${title}`,
-  };
+  return resolvePageMetadata(
+    {
+      title: `Eigenvaardigheid ${title}`,
+      description: `De eigenvaardigheid voor instructeurs in de discipline ${title}: NWD-A en NWD-B toon je aan met een examen, NWD-C in een afrondingsweekend.`,
+      path: `/diplomalijn/instructeur/eigenvaardigheid/${params.discipline}`,
+    },
+    parent,
+  );
 };
 
 function EigenvaardigheidEmptyState({

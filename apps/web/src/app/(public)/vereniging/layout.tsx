@@ -1,31 +1,14 @@
 import { constants } from "@nawadi/lib";
 
-import type { Metadata } from "next";
+import { createSectionMetadata } from "~/lib/page-metadata";
 import MdxPageHeader from "../_components/mdx-page-header";
 import SideNavVereniging from "./_components/side-nav";
 import { verenigingSegments } from "./_utils/segments";
 
-export const metadata: Metadata = {
-  title: {
-    template: `%s | Verenigingszaken | ${constants.APP_NAME}`,
-    default: "Verenigingszaken",
-  },
-  description: "Opzet en werking van de vereniging.",
-  alternates: {
-    canonical: "/vereniging",
-  },
-  openGraph: {
-    title: {
-      template: `%s | Verenigingszaken | ${constants.APP_NAME}`,
-      default: "Verenigingszaken",
-    },
-    description: "Opzet en werking van de vereniging.",
-    url: "/vereniging",
-    siteName: constants.APP_NAME,
-    locale: "nl_NL",
-    type: "website",
-  },
-};
+export const generateMetadata = createSectionMetadata({
+  template: `%s | Verenigingszaken | ${constants.APP_NAME}`,
+  default: "Verenigingszaken",
+});
 
 export default function Layout({
   children,

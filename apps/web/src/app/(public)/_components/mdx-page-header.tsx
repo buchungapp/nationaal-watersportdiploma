@@ -24,13 +24,19 @@ export default function MdxPageHeader({ pages }: { pages: PageWithMeta[] }) {
       )
       .sort((a, b) => b.segments.length - a.segments.length)[0];
 
+    // Pages below the active one, such as a discipline, bring their own h1.
+    const Heading =
+      activePage && activePage.segments.length < currentSegments.length
+        ? "p"
+        : "h1";
+
     return (
       <PageHero>
         <div className="px-4 lg:px-16">
           <div className="grid gap-6 text-white">
-            <h1 className="text-4xl font-bold lg:text-5xl xl:text-6xl">
+            <Heading className="text-4xl font-bold lg:text-5xl xl:text-6xl">
               {activePage?.title}
-            </h1>
+            </Heading>
             {activePage?.description ? (
               <p className="text-xl">{activePage.description}</p>
             ) : null}
@@ -40,13 +46,16 @@ export default function MdxPageHeader({ pages }: { pages: PageWithMeta[] }) {
     );
   }
 
+  // `disciplines` as the last segment is a page without an h1 of its own.
+  const Heading = currentSegments.at(-1) === "disciplines" ? "h1" : "p";
+
   return (
     <PageHero>
       <div className="px-4 lg:px-16">
         <div className="grid gap-6 text-white">
-          <h1 className="text-4xl font-bold lg:text-5xl xl:text-6xl">
+          <Heading className="text-4xl font-bold lg:text-5xl xl:text-6xl">
             {"Disciplines"}
-          </h1>
+          </Heading>
         </div>
       </div>
     </PageHero>

@@ -7,6 +7,7 @@ import {
   UserGroupIcon,
 } from "@heroicons/react/24/outline";
 import { InfoCard } from "../_components/info-card";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "KSS-structuur",
@@ -15,10 +16,11 @@ export const page = {
     "Kwalificatiestructuur Sport (KSS), kwalificatierichtingen, centrale niveau-5-opleiding en her- en bijscholing",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Hoe de Kwalificatiestructuur Sport (KSS) werkt voor watersportinstructeurs: richtingen, de opleiding op niveau 5 en bijscholing.",
+  path: "/diplomalijn/instructeur/didactiek",
+});
 
 Didactiek is het deel van de instructeurslijn waarin je aantoont dat je anderen
 kunt opleiden, begeleiden en beoordelen. Dat gebeurt volgens de

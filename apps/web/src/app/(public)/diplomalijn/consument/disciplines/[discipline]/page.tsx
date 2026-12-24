@@ -1,6 +1,7 @@
 "use cache";
 
 import { ChevronRightIcon } from "@heroicons/react/24/outline";
+import type { Metadata, ResolvingMetadata } from "next";
 import { cacheLife } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
@@ -10,11 +11,37 @@ import {
   listDisciplines,
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
+import { resolvePageMetadata } from "~/lib/page-metadata";
 
 export async function generateStaticParams() {
   const disciplines = await listDisciplines();
 
   return disciplines.map((discipline) => ({ discipline: discipline.handle }));
+}
+
+export async function generateMetadata(
+  props: { params: Promise<{ discipline: string }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  cacheLife("days");
+
+  const params = await props.params;
+  const discipline = await retrieveDisciplineByHandle(params.discipline);
+
+  if (!discipline) {
+    notFound();
+  }
+
+  const title = discipline.title ?? discipline.handle;
+
+  return resolvePageMetadata(
+    {
+      title,
+      description: `Bekijk welke cursussen er zijn binnen de discipline ${title} van het Nationaal Watersportdiploma.`,
+      path: `/diplomalijn/consument/disciplines/${discipline.handle}`,
+    },
+    parent,
+  );
 }
 
 export default async function Page(props: {

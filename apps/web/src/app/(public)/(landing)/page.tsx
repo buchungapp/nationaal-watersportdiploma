@@ -1,3 +1,4 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import PageHero from "../_components/style/page-hero";
 import Comparison from "./_components/comparison";
 import Diplomalijn from "./_components/diplomalijn";
@@ -8,6 +9,24 @@ import Photos from "./_components/photos";
 import Seperator from "./_components/seperator";
 import Stats from "./_components/stats";
 import Welcome from "./_components/welcome";
+
+// Title and description come from the layout.
+export async function generateMetadata(
+  _props: unknown,
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const { title, openGraph } = await parent;
+
+  return {
+    alternates: { canonical: "/" },
+    openGraph: {
+      ...openGraph,
+      // As a plain string it would get the site name appended again.
+      title: { absolute: title?.absolute ?? "" },
+      url: "/",
+    },
+  };
+}
 
 export default function Home() {
   return (
