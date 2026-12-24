@@ -92,12 +92,20 @@ jobs:
           # The certificate export's database test only runs when it is
           # pointed at a disposable database: the local stack started above.
           CERTIFICATE_EXPORT_TEST_PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-      # The web app's component and server-action tests. Its database test
-      # (the connect page's locations) is skipped without PGURI and writes
-      # in a transaction it rolls back; here it uses the local stack above.
-      - run: pnpm --filter @nawadi/web test:components
+      # The web app's one database test. It is skipped without PGURI, so the
+      # test-web job does not run it. It rolls its transaction back.
+      - run: pnpm --filter @nawadi/web test:components src/lib/api-connect.db.test.tsx
         env:
           PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+  # The web app's component and server-action tests, which need no database.
+  test-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-node-pnpm
+      - run: pnpm install --frozen-lockfile --filter "@nawadi/web..."
+      - run: pnpm --filter @nawadi/web test:components
 
   docs:
     runs-on: ubuntu-latest
