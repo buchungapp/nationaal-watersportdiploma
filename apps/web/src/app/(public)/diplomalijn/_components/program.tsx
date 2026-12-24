@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { Weight } from "~/app/_components/weight";
 import {
   CompetencyTypeBadge,
@@ -8,23 +7,11 @@ import {
 import Disclosure from "~/app/(public)/_components/disclosure";
 import type { retrieveCourseByHandle } from "~/lib/nwd";
 import {
-  getIsActiveInstructor,
   listCurriculaByDiscipline,
   listGearTypesByCurriculum,
   listProgramsForCourse,
 } from "~/lib/nwd";
-
-async function Requirement({ requirement }: { requirement: string | null }) {
-  const isActiveInstructor = await getIsActiveInstructor();
-
-  if (!isActiveInstructor) {
-    return null;
-  }
-
-  return (
-    <p className="text-base/6 text-zinc-500 sm:text-sm/6">{requirement}</p>
-  );
-}
+import { Requirement } from "./requirement";
 
 export default async function Program({
   course,
@@ -113,9 +100,10 @@ export default async function Program({
                               {competency.title}
                             </p>
                           </dt>
-                          <Suspense fallback={null}>
-                            <Requirement requirement={competency.requirement} />
-                          </Suspense>
+                          <Requirement
+                            courseId={course.id}
+                            competencyId={competency.id}
+                          />
                         </div>
                       </div>
                     ))}

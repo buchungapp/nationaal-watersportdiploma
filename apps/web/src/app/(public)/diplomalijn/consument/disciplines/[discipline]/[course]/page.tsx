@@ -14,6 +14,15 @@ import {
 } from "~/lib/nwd";
 import { resolvePageMetadata } from "~/lib/page-metadata";
 
+export async function generateStaticParams() {
+  const courses = await listCourses("consument");
+
+  return courses.map((course) => ({
+    discipline: course.discipline.handle,
+    course: course.handle,
+  }));
+}
+
 export async function generateMetadata(
   props: { params: Promise<{ discipline: string; course: string }> },
   parent: ResolvingMetadata,
