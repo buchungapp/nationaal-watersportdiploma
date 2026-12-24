@@ -1,25 +1,13 @@
 import { ArrowDownTrayIcon } from "@heroicons/react/24/solid";
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Gedragscode",
-    alternates: {
-      canonical: "/vereniging/gedragscode",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Gedragscode",
-      url: "/vereniging/gedragscode",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Gedragscode",
+  description:
+    "De gedragscode van het NWD stelt minimale eisen aan gedrag, omgang en verantwoordelijkheden binnen de aangesloten vaarlocaties.",
+  path: "/vereniging/gedragscode",
+});
 export default function Page() {
   return (
     <article className="prose max-w-prose">

@@ -2,6 +2,7 @@ import { DoorstroomSchema } from "./_components/doorstroom-schema";
 import { HubCardGrid } from "./_components/hub-card-grid";
 import { KssVsEvCards } from "./_components/kss-vs-ev-cards";
 import { TwoSporen } from "./_components/two-sporen";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Introductie",
@@ -9,10 +10,11 @@ export const page = {
   description: "Kaderopleidingen volgens de Kwalificatiestructuur Sport (KSS)",
 };
 
-export const metadata = {
-  title: page.title,
-  description: page.description,
-};
+export const generateMetadata = createPageMetadata({
+  title: "Instructeurslijn: kaderopleidingen in de watersport",
+  description: "Word instructeur, leercoach of PvB-beoordelaar in de watersport, met kaderopleidingen volgens de Kwalificatiestructuur Sport (KSS).",
+  path: "/diplomalijn/instructeur",
+});
 
 De instructeurslijn van het NWD is een landelijk erkende kaderopleiding
 volgens de Kwalificatiestructuur Sport (KSS), ontwikkeld door

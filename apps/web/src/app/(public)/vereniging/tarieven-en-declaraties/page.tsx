@@ -1,25 +1,13 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import CopyToClipboard from "~/app/(public)/_components/style/copy-to-clipboard";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Tarieven en declaraties",
-    alternates: {
-      canonical: "/vereniging/tarieven-en-declaraties",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Tarieven en declaraties",
-      url: "/vereniging/tarieven-en-declaraties",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Tarieven en declaraties",
+  description:
+    "Hoe je vergoedingen declareert bij het NWD, met een overzicht van vergoedingen, kosten voor locaties en opleidingskosten.",
+  path: "/vereniging/tarieven-en-declaraties",
+});
 
 export default function Page() {
   return (

@@ -1,24 +1,12 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Secretariaat",
-    alternates: {
-      canonical: "/vereniging/secretariaat",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Secretariaat",
-      url: "/vereniging/secretariaat",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Secretariaat",
+  description:
+    "Het secretariaat is het eerste aanspreekpunt van het Nationaal Watersportdiploma voor instructeurs, leden, consumenten, pers en relaties.",
+  path: "/vereniging/secretariaat",
+});
 
 export default function Page() {
   return (

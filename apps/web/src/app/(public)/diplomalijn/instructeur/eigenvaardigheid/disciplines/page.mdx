@@ -1,5 +1,6 @@
 import { CompareEigenvaardigheidSection } from "../../_components/compare-eigenvaardigheid/compare-eigenvaardigheid-section";
 import { Suspense } from "react";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Disciplines",
@@ -7,10 +8,11 @@ export const page = {
   description: "Programmaoverzicht en niveauvergelijking per discipline",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Bekijk per discipline het programma van NWD-A en NWD-B en vergelijk de niveaus van twee disciplines naast elkaar.",
+  path: "/diplomalijn/instructeur/eigenvaardigheid/disciplines",
+});
 
 Kies een discipline en niveau voor het programmaoverzicht, en optioneel een
 tweede niveau via 'Vergelijken met', binnen dezelfde discipline of een andere.

@@ -1,5 +1,6 @@
 import DiplomalijnFaq from "../../_components/diplomalijn-faq";
 import { GlossaryList } from "../_components/glossary-list";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Veelgestelde vragen",
@@ -7,10 +8,11 @@ export const page = {
   description: "Antwoorden op veelgestelde vragen over de instructeurslijn",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Antwoorden op veelgestelde vragen over de instructeurslijn van het NWD, met uitleg van begrippen als KSS, PvB en NLQF.",
+  path: "/diplomalijn/instructeur/veelgestelde-vragen",
+});
 
 ## Veelgestelde vragen
 

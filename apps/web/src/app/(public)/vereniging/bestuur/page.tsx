@@ -1,24 +1,12 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import CopyToClipboard from "~/app/(public)/_components/style/copy-to-clipboard";
+import { createPageMetadata } from "~/lib/page-metadata";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Bestuur",
-    alternates: {
-      canonical: "/vereniging/bestuur",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Bestuur",
-      url: "/vereniging/bestuur",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Bestuur",
+  description:
+    "Maak kennis met het bestuur van de vereniging Nationaal Watersportdiploma en lees hoe het is samengesteld.",
+  path: "/vereniging/bestuur",
+});
 
 export default function Page() {
   return (

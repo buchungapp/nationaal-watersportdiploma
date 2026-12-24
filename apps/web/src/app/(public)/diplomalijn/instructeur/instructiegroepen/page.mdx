@@ -1,4 +1,5 @@
 import { InstructiegroepOverview } from "../_components/instructiegroep-overview";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Instructiegroepen",
@@ -7,10 +8,11 @@ export const page = {
     "Groepering van disciplines binnen instructiegroepen en vrijstellingen bij uitbreiden",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Welke disciplines samen een instructiegroep vormen en welke vrijstellingen je krijgt als je in een andere discipline gaat lesgeven.",
+  path: "/diplomalijn/instructeur/instructiegroepen",
+});
 
 Bij de PvB's van instructeurs bestaan er grote overeenkomsten tussen een
 aantal disciplines. Daarom zijn deze disciplines samengevoegd in zogenoemde

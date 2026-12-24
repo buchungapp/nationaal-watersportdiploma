@@ -1,14 +1,59 @@
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "~/app/(public)/_components/breadcrumb";
 import { ModuleOverview } from "~/app/(public)/diplomalijn/_components/module-overview";
 import Program from "~/app/(public)/diplomalijn/_components/program";
+import { getEigenvaardigheidPath } from "~/app/(public)/diplomalijn/instructeur/_data/jachtzeilen-ev";
 import {
+  listCourses,
   listCurriculaByDiscipline,
   listProgramsForCourse,
   retrieveCourseByHandle,
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
+import { resolvePageMetadata } from "~/lib/page-metadata";
+
+export async function generateMetadata(
+  props: { params: Promise<{ discipline: string; course: string }> },
+  parent: ResolvingMetadata,
+): Promise<Metadata> {
+  const params = await props.params;
+  const [course, instructeurCourses] = await Promise.all([
+    retrieveCourseByHandle(params.course),
+    listCourses("instructeur"),
+  ]);
+
+  if (!course) {
+    notFound();
+  }
+
+  const title = course.title ?? course.handle;
+  const path = `/diplomalijn/consument/disciplines/${course.discipline.handle}/${course.handle}`;
+
+  // This page shows levels 1 to 4 only, so for an instructor course the page
+  // with its content is the one under eigenvaardigheid.
+  if (instructeurCourses.some(({ id }) => id === course.id)) {
+    return resolvePageMetadata(
+      {
+        title,
+        description: `De eigenvaardigheid voor instructeurs in de discipline ${course.discipline.title ?? course.discipline.handle} van het Nationaal Watersportdiploma.`,
+        path: getEigenvaardigheidPath(course, instructeurCourses) ?? path,
+      },
+      parent,
+    );
+  }
+
+  return resolvePageMetadata(
+    {
+      title,
+      description: `Bekijk de modules en competenties per niveau van de cursus ${title} van het Nationaal Watersportdiploma.`,
+      // The course's own discipline, whatever discipline the address names.
+      path,
+    },
+    parent,
+  );
+}
 
 export default async function Page(props: {
   params: Promise<{

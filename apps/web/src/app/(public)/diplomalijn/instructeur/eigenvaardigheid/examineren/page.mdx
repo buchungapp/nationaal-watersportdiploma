@@ -1,4 +1,5 @@
 import { ExamProtocolSection } from "../../_components/exam-protocol-section";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Examineren",
@@ -7,10 +8,11 @@ export const page = {
     "Examenvoorwaarden en toetsprotocollen voor NWD-A/B/C per discipline",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "De toetsprotocollen voor NWD-A en NWD-B per discipline en het algemene protocol voor NWD-C, te downloaden door ingelogde instructeurs.",
+  path: "/diplomalijn/instructeur/eigenvaardigheid/examineren",
+});
 
 ## Toetsprotocollen
 

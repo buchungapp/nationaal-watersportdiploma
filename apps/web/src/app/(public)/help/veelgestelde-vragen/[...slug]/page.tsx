@@ -8,6 +8,7 @@ import { FindNWDCourse } from "~/app/(public)/_components/cta";
 import { Prose } from "~/app/(public)/_components/prose";
 import { formatDate } from "~/app/(public)/_utils/format-date";
 import { getHelpFaqs } from "~/lib/article-2";
+import { excerpt } from "~/lib/excerpt";
 import Breadcrumb from "../../../_components/breadcrumb";
 import { HelpArticle } from "../../_components/article";
 
@@ -43,13 +44,17 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound();
   }
 
+  const description = excerpt(question.content);
+
   return {
     title: `${question.metadata.question}`,
+    description,
     alternates: {
       canonical: `/help/veelgestelde-vragen/${question.slug}`,
     },
     openGraph: {
       title: `${question.metadata.question}`,
+      description,
       type: "article",
       url: `/help/veelgestelde-vragen/${question.slug}`,
       images: [

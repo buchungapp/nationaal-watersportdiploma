@@ -1,30 +1,14 @@
-import type { Metadata, ResolvingMetadata } from "next";
+import { createPageMetadata } from "~/lib/page-metadata";
 import PageHero from "../_components/style/page-hero";
 import ArticlesList from "./_components/articles-list";
 import SideNavActueel from "./_components/side-nav";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Actueel",
-    description:
-      "Blijf op de hoogte van het laatste nieuws en vereniging updates.",
-    alternates: {
-      canonical: "/actueel",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Actueel",
-      description:
-        "Blijf op de hoogte van het laatste nieuws en vereniging updates.",
-      url: "/actueel",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Actueel: nieuws over het NWD",
+  description:
+    "Nieuws, achtergronden en persberichten van het Nationaal Watersportdiploma, voor watersporters, instructeurs en vaarscholen.",
+  path: "/actueel",
+});
 
 export default function Page() {
   return (

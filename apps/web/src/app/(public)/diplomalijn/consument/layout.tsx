@@ -1,21 +1,28 @@
 "use cache";
 import { constants } from "@nawadi/lib";
 
-import type { Metadata } from "next";
+import type { ResolvingMetadata } from "next";
 import { cacheLife } from "next/cache";
 import MdxPageHeader from "~/app/(public)/_components/mdx-page-header";
 import { Prose } from "~/app/(public)/_components/prose";
 import { getAllDiplomalijnConsumentenPages } from "~/lib/mdx-pages";
 import { listDisciplines } from "~/lib/nwd";
+import { createSectionMetadata } from "~/lib/page-metadata";
 import SideNavDiplomalijn from "./_components/side-nav";
 
-export const metadata: Metadata = {
-  title: {
-    template: `%s - Diplomalijn consumenten | ${constants.APP_NAME}`,
-    default: `Diplomalijn consumenten | ${constants.APP_NAME}`,
-  },
-  alternates: null,
-};
+const sectionMetadata = createSectionMetadata({
+  template: `%s - Diplomalijn consumenten | ${constants.APP_NAME}`,
+  default: "Diplomalijn consumenten",
+});
+
+export async function generateMetadata(
+  props: unknown,
+  parent: ResolvingMetadata,
+) {
+  cacheLife("days");
+
+  return sectionMetadata(props, parent);
+}
 
 export default async function Layout({
   children,

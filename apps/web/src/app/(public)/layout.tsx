@@ -33,9 +33,6 @@ export const metadata: Metadata = {
   icons: {
     shortcut: "/favicon.ico",
   },
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     title: {
       default: `${constants.APP_NAME} | ${constants.APP_SLOGAN}`,
@@ -43,7 +40,6 @@ export const metadata: Metadata = {
     },
     description:
       "Dé standaard voor veiligheid, kwaliteit en plezier op het water. Diplomalijn erkend door het Watersportverbond, met hoge kwaliteitseisen aan vaarlocaties.",
-    url: "/",
     siteName: constants.APP_NAME,
     locale: "nl_NL",
     type: "website",

@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import type { PropsWithChildren } from "react";
 import { getHelpArticles, getHelpFaqs } from "~/lib/article-2";
 import PageHero from "../_components/style/page-hero";
+import { HelpHeading } from "./_components/help-heading";
 import SearchClient from "./_components/search-client";
 
 export default async function Layout({ children }: PropsWithChildren) {
@@ -17,9 +18,7 @@ export default async function Layout({ children }: PropsWithChildren) {
     <main className="flex flex-col items-center">
       <PageHero>
         <div className="max-w-5xl w-full container mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 className="text-3xl font-bold lg:text-4xl xl:text-5xl text-white">
-            Hoe kunnen we helpen?
-          </h2>
+          <HelpHeading />
           <div className="mt-6">
             <SearchClient questions={questions} articles={articles} />
           </div>

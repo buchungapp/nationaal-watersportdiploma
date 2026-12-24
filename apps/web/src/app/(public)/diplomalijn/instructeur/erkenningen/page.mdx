@@ -8,6 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { InfoCard } from "../_components/info-card";
 import { NlqfSummary } from "../_components/nlqf-summary";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Erkenningen",
@@ -15,10 +16,11 @@ export const page = {
   description: "Erkenning van kaderopleidingen en de NLQF/EQF-niveaus van instructeurs, leercoaches en PvB-beoordelaars.",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
   description: page.description,
-};
+  path: "/diplomalijn/instructeur/erkenningen",
+});
 
 Het Watersportverbond geeft de kaderdiploma’s uit en houdt toezicht op opleidingen
 van instructeurs, leercoaches en PvB-beoordelaars. Deze opleidingen volgen de

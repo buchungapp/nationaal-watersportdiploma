@@ -5,6 +5,7 @@ import {
 import { EigenvaardigheidDisciplineCards } from "../_components/eigenvaardigheid-discipline-cards";
 import { EvBVsCTable } from "../_components/ev-b-vs-c-table";
 import { InfoCard } from "../_components/info-card";
+import { createPageMetadata } from "~/lib/page-metadata";
 
 export const page = {
   title: "Eigenvaardigheid",
@@ -13,10 +14,11 @@ export const page = {
     "Over de eigenvaardigheid van instructeurs en het NWD-C-traject",
 };
 
-export const metadata = {
+export const generateMetadata = createPageMetadata({
   title: page.title,
-  description: page.description,
-};
+  description: "Welke eigenvaardigheid je als instructeur nodig hebt per niveau, wat NWD-A, B en C inhouden en hoe het NWD-C-traject werkt.",
+  path: "/diplomalijn/instructeur/eigenvaardigheid",
+});
 
 ## Wat is eigenvaardigheid?
 

@@ -1,8 +1,8 @@
-import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { Badge } from "~/app/(dashboard)/_components/badge";
 import { TouchTarget } from "~/app/(dashboard)/_components/button";
 import type { SocialPlatform } from "~/lib/nwd";
+import { createPageMetadata } from "~/lib/page-metadata";
 import { normalizeUrl } from "~/utils/normalize-url";
 import { shuffle } from "~/utils/shuffle";
 import {
@@ -25,26 +25,12 @@ import LocationCard, {
 } from "./_components/location-card";
 import { type Location, retrieveLocations } from "./_lib/retrieve-locations";
 
-export async function generateMetadata(
-  _props: unknown,
-  parent: ResolvingMetadata,
-): Promise<Metadata> {
-  const parentOpenGraph = (await parent).openGraph;
-
-  return {
-    title: "Vaarlocaties",
-    description: "Vind een NWD vaarlocatie bij jou in de buurt.",
-    alternates: {
-      canonical: "/vaarlocaties",
-    },
-    openGraph: {
-      ...parentOpenGraph,
-      title: "Vaarlocaties",
-      description: "Vind een NWD vaarlocatie bij jou in de buurt.",
-      url: "/vaarlocaties",
-    },
-  };
-}
+export const generateMetadata = createPageMetadata({
+  title: "Vaarlocaties: vind een vaarschool bij jou in de buurt",
+  description:
+    "Bekijk op de kaart welke vaarlocaties zijn aangesloten bij het Nationaal Watersportdiploma en vind een vaarschool bij jou in de buurt.",
+  path: "/vaarlocaties",
+});
 
 const platformComponents = {
   whatsapp: Whatsapp,
