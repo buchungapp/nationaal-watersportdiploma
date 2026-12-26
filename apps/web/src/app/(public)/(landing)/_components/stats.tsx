@@ -1,26 +1,29 @@
 import Double from "~/app/_components/brand/double-line";
+import { retrieveLocations } from "../../vaarlocaties/_lib/retrieve-locations";
 
-const stats = [
-  {
-    value: "11",
-    label: "Erkende vaarlocaties",
-    description: "Van Friesland tot Zeeland: overal dezelfde hoge standaard.",
-  },
-  {
-    value: "804",
-    label: "Actieve instructeurs",
-    description:
-      "Een groeiende community van gedreven professionals op het water.",
-  },
-  {
-    value: "5.500+",
-    label: "Diploma's in 2025",
-    description:
-      "In ons tweede vaarseizoen behaalden duizenden cursisten hun NWD-diploma.",
-  },
-];
+export default async function Stats() {
+  const locations = await retrieveLocations();
 
-export default function Stats() {
+  const stats = [
+    {
+      value: String(locations.length),
+      label: "Erkende vaarlocaties",
+      description: "Van Friesland tot Zeeland: overal dezelfde hoge standaard.",
+    },
+    {
+      value: "804",
+      label: "Actieve instructeurs",
+      description:
+        "Een groeiende community van gedreven professionals op het water.",
+    },
+    {
+      value: "5.500+",
+      label: "Diploma's in 2025",
+      description:
+        "In ons tweede vaarseizoen behaalden duizenden cursisten hun NWD-diploma.",
+    },
+  ];
+
   return (
     <section className="relative z-10 overflow-hidden rounded-2xl bg-branding-dark py-12 sm:rounded-[3rem] sm:py-24">
       <div className="mx-auto max-w-(--breakpoint-xl) px-6 sm:px-8 lg:px-16">

@@ -91,13 +91,18 @@ describe("excerpt", () => {
 
 describe("one main heading per page", () => {
   const pages = [
-    { title: "Introductie", slug: null, pathSegments: [] },
+    {
+      title: "Introductie",
+      heading: "Diplomalijn consumenten",
+      slug: null,
+      pathSegments: [],
+    },
     { title: "Eigenvaardigheid", slug: "eigenvaardigheid", pathSegments: [] },
   ];
 
   it.each([
     // [layout segments, hero text, whether the hero is the page's h1]
-    [[], "Introductie", true],
+    [[], "Diplomalijn consumenten", true],
     [["eigenvaardigheid"], "Eigenvaardigheid", true],
     [["eigenvaardigheid", "disciplines"], "Disciplines", true],
     [["eigenvaardigheid", "kielboot"], "Eigenvaardigheid", false],

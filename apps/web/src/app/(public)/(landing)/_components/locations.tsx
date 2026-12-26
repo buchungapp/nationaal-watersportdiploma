@@ -37,9 +37,9 @@ export default async function Locations() {
               <span className="whitespace-nowrap">Drie stappen</span>
               <Double className="text-white/40" />
             </div>
-            <h3 className="text-2xl font-bold text-white">
+            <h2 className="text-2xl font-bold text-white">
               Van kaart naar diploma
-            </h3>
+            </h2>
           </div>
 
           <div className="grid gap-6">
@@ -49,7 +49,7 @@ export default async function Locations() {
                   {step.number}
                 </span>
                 <div className="grid gap-1">
-                  <h4 className="font-bold text-white text-sm">{step.title}</h4>
+                  <h3 className="font-bold text-white text-sm">{step.title}</h3>
                   <p className="text-orange-100/80 text-sm leading-relaxed">
                     {step.description}
                   </p>

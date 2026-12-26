@@ -42,25 +42,21 @@ export default function DiplomaTabs({
   courses: Course[];
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const active = disciplines[activeIndex];
 
-  if (!active) return null;
-
-  const displayTitle = active.title ?? active.handle;
-  const description =
-    disciplineDescriptions[active.handle] ??
-    `Bekijk de cursussen binnen ${displayTitle}.`;
-
-  const activeCourses = courses.filter((c) => c.disciplineId === active.id);
+  if (disciplines.length === 0) return null;
 
   return (
     <div className="grid gap-6">
       {/* Discipline pills */}
-      <div className="flex flex-wrap gap-2">
+      <div role="tablist" className="flex flex-wrap gap-2">
         {disciplines.map((d, i) => (
           <button
             key={d.id}
             type="button"
+            role="tab"
+            id={`discipline-tab-${d.handle}`}
+            aria-selected={i === activeIndex}
+            aria-controls={`discipline-panel-${d.handle}`}
             onClick={() => setActiveIndex(i)}
             className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
               i === activeIndex
@@ -73,56 +69,81 @@ export default function DiplomaTabs({
         ))}
       </div>
 
-      {/* Two-column content area */}
-      <div className="rounded-xl border border-slate-200 p-5 sm:p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10">
-          {/* Left: discipline info */}
-          <div className="grid content-start gap-4">
-            <div className="grid gap-2">
-              <h3 className="text-lg font-bold text-slate-900">
-                {displayTitle}
-              </h3>
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {description}
-              </p>
-            </div>
-            <Link
-              href={`/diplomalijn/consument/disciplines/${active.handle}`}
-              className="self-start rounded-full bg-branding-dark/5 px-4 py-2 text-sm font-bold text-branding-dark hover:bg-branding-dark/10 inline-flex items-center gap-1.5 transition-colors"
-            >
-              Alle cursussen bekijken
-              <span aria-hidden="true">{"\u2192"}</span>
-            </Link>
-          </div>
+      {/* Render every discipline panel in the HTML so crawlers can read all
+          disciplines and course links without executing client state. */}
+      {disciplines.map((discipline, i) => {
+        const displayTitle = discipline.title ?? discipline.handle;
+        const description =
+          disciplineDescriptions[discipline.handle] ??
+          `Bekijk de cursussen binnen ${displayTitle}.`;
+        const disciplineCourses = courses.filter(
+          (c) => c.disciplineId === discipline.id,
+        );
+        const isActive = i === activeIndex;
 
-          {/* Right: courses for this discipline */}
-          <div className="border-t pt-5 lg:border-t-0 lg:border-l lg:border-slate-200 lg:pl-10 lg:pt-0">
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">
-              Cursussen
-            </p>
-            {activeCourses.length > 0 ? (
-              <div className="grid gap-1">
-                {activeCourses.map((course) => (
-                  <Link
-                    key={course.id}
-                    href={`/diplomalijn/consument/disciplines/${active.handle}/${course.handle}`}
-                    className="group flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 -mx-3 transition-colors hover:bg-slate-50"
-                  >
-                    <span className="text-sm font-medium text-slate-700 group-hover:text-branding-dark transition-colors">
-                      {course.title ?? course.handle}
-                    </span>
-                    <ChevronRightIcon className="size-4 shrink-0 text-slate-300 group-hover:text-branding-dark transition-colors" />
-                  </Link>
-                ))}
+        return (
+          <div
+            key={discipline.id}
+            role="tabpanel"
+            id={`discipline-panel-${discipline.handle}`}
+            aria-labelledby={`discipline-tab-${discipline.handle}`}
+            hidden={!isActive}
+            className={
+              isActive
+                ? "rounded-xl border border-slate-200 p-5 sm:p-6"
+                : "hidden"
+            }
+          >
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-10">
+              {/* Left: discipline info */}
+              <div className="grid content-start gap-4">
+                <div className="grid gap-2">
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {displayTitle}
+                  </h3>
+                  <p className="text-sm text-slate-600 leading-relaxed">
+                    {description}
+                  </p>
+                </div>
+                <Link
+                  href={`/diplomalijn/consument/disciplines/${discipline.handle}`}
+                  className="self-start rounded-full bg-branding-dark/5 px-4 py-2 text-sm font-bold text-branding-dark hover:bg-branding-dark/10 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  Alle cursussen bekijken
+                  <span aria-hidden="true">{"\u2192"}</span>
+                </Link>
               </div>
-            ) : (
-              <p className="text-sm text-slate-500">
-                Nog geen cursussen beschikbaar.
-              </p>
-            )}
+
+              {/* Right: courses for this discipline */}
+              <div className="border-t pt-5 lg:border-t-0 lg:border-l lg:border-slate-200 lg:pl-10 lg:pt-0">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-400 mb-3">
+                  Cursussen
+                </p>
+                {disciplineCourses.length > 0 ? (
+                  <div className="grid gap-1">
+                    {disciplineCourses.map((course) => (
+                      <Link
+                        key={course.id}
+                        href={`/diplomalijn/consument/disciplines/${discipline.handle}/${course.handle}`}
+                        className="group flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 -mx-3 transition-colors hover:bg-slate-50"
+                      >
+                        <span className="text-sm font-medium text-slate-700 group-hover:text-branding-dark transition-colors">
+                          {course.title ?? course.handle}
+                        </span>
+                        <ChevronRightIcon className="size-4 shrink-0 text-slate-300 group-hover:text-branding-dark transition-colors" />
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Nog geen cursussen beschikbaar.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 }
