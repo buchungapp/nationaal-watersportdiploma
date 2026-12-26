@@ -12,6 +12,7 @@ import {
   retrieveDisciplineByHandle,
 } from "~/lib/nwd";
 import { resolvePageMetadata } from "~/lib/page-metadata";
+import { getConsumerDisciplineContent } from "../_data/discipline-content";
 
 export async function generateStaticParams() {
   const disciplines = await listDisciplines();
@@ -33,11 +34,14 @@ export async function generateMetadata(
   }
 
   const title = discipline.title ?? discipline.handle;
+  const content = getConsumerDisciplineContent(discipline.handle);
 
   return resolvePageMetadata(
     {
       title,
-      description: `Bekijk welke cursussen er zijn binnen de discipline ${title} van het Nationaal Watersportdiploma.`,
+      description:
+        content?.metaDescription ??
+        `Bekijk welke cursussen en NWD-niveaus (1 t/m 4) er zijn binnen de discipline ${title} van het Nationaal Watersportdiploma.`,
       path: `/diplomalijn/consument/disciplines/${discipline.handle}`,
     },
     parent,
@@ -64,31 +68,73 @@ export default async function Page(props: {
   const coursesForDiscipline = courses.filter(
     (c) => c.discipline.id === discipline.id,
   );
+  const disciplineContent = getConsumerDisciplineContent(discipline.handle);
 
   return (
     <div className="w-full">
       <h1 className="text-lg sm:text-xl lg:text-2xl font-semibold text-slate-900">
         {discipline.title ?? discipline.handle}
       </h1>
-      <p>
-        Op deze pagina vind je een overzicht van de cursussen die onder de
-        discipline <strong>{discipline.title}</strong> vallen.
-      </p>
-      <ul className="list-none pl-0">
-        {coursesForDiscipline.map((course) => (
-          <li key={course.id} className="pl-0">
-            <Link
-              href={`/diplomalijn/consument/disciplines/${params.discipline}/${course.handle}`}
-              className="flex justify-between items-center"
-            >
-              <h2 className="text-lg/6 font-semibold my-0 text-slate-900">
-                {course.title}
-              </h2>
-              <ChevronRightIcon className="size-6 text-slate-900" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+
+      {disciplineContent ? (
+        <section className="mt-4 space-y-6">
+          <div>
+            <h2 className="text-lg/6 font-semibold text-slate-900 mt-0 mb-2">
+              {disciplineContent.overviewHeading}
+            </h2>
+            <p className="mt-0">{disciplineContent.overview}</p>
+          </div>
+
+          <div className="not-prose grid gap-4 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {disciplineContent.typicalVesselsLabel}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                {disciplineContent.typicalVessels}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Voor wie?
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                {disciplineContent.audience}
+              </p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <p>
+          Op deze pagina vind je een overzicht van de cursussen die onder de
+          discipline <strong>{discipline.title}</strong> vallen.
+        </p>
+      )}
+
+      <section className="mt-8">
+        <h2 className="text-lg/6 font-semibold text-slate-900 mb-3">
+          Cursussen binnen {discipline.title ?? discipline.handle}
+        </h2>
+        <p className="mt-0">
+          Kies een cursus hieronder om de vereisten, modules en niveaus (NWD 1
+          t/m 4) te bekijken.
+        </p>
+        <ul className="list-none pl-0">
+          {coursesForDiscipline.map((course) => (
+            <li key={course.id} className="pl-0">
+              <Link
+                href={`/diplomalijn/consument/disciplines/${params.discipline}/${course.handle}`}
+                className="flex justify-between items-center"
+              >
+                <h3 className="text-lg/6 font-semibold my-0 text-slate-900">
+                  {course.title}
+                </h3>
+                <ChevronRightIcon className="size-6 text-slate-900" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {params.discipline === "jachtzeilen" && (
         <div className="mt-12 border-t border-slate-200">
@@ -166,6 +212,44 @@ export default async function Page(props: {
           </table>
         </div>
       )}
+
+      <div className="not-prose mt-10 rounded-xl border border-slate-200 bg-slate-50 p-5">
+        <h2 className="text-base font-semibold text-slate-900">
+          Starten of vergelijken
+        </h2>
+        <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+          Benieuwd waar je deze discipline kunt volgen of twijfel je nog tussen
+          verschillende boottypen?
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium">
+          <li>
+            <Link
+              href="/vaarlocaties"
+              className="text-branding-dark hover:underline"
+            >
+              Vind een erkende NWD-vaarlocatie →
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/help/artikel/welke-discipline-past-bij-jou"
+              className="text-branding-dark hover:underline"
+            >
+              Vergelijk alle disciplines →
+            </Link>
+          </li>
+          {disciplineContent?.showKidsGuideLink ? (
+            <li>
+              <Link
+                href="/help/artikel/zeildiploma-voor-kinderen"
+                className="text-branding-dark hover:underline"
+              >
+                Zeildiploma voor kinderen (6–14 jaar) →
+              </Link>
+            </li>
+          ) : null}
+        </ul>
+      </div>
     </div>
   );
 }
