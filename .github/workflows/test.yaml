@@ -28,8 +28,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+      # On macOS and Windows, unpacking the cached store takes longer than
+      # downloading the packages.
       - uses: ./.github/actions/setup-node-pnpm
-      - run: pnpm install --frozen-lockfile
+        with:
+          cache: ${{ matrix.runs-on == 'ubuntu-latest' && 'pnpm' || '' }}
+      # Only what the packages built here need; not the web app and the docs.
+      - run: pnpm install --frozen-lockfile --workspace-root --filter "@nawadi/scripts..." --filter "@nawadi/api..."
       - name: Build Project Artifacts
         run: >
           pnpm -w turbo run build
@@ -97,7 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-node-pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --filter "@nawadi/docs..."
       - run: pnpm --filter @nawadi/docs typecheck
       - run: pnpm --filter @nawadi/docs test
       - run: pnpm --filter @nawadi/docs build
