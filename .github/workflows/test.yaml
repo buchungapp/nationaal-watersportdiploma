@@ -56,13 +56,12 @@ jobs:
 
   test:
     strategy:
+      # Let the other half finish, so one run shows every failure.
+      fail-fast: false
       matrix:
-        runs-on: [ubuntu-latest]
-    runs-on: ${{ matrix.runs-on }}
+        shard: [1, 2]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_TEAM: ${{ secrets.TURBO_TOKEN && vars.TURBO_TEAM || '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,13 +91,9 @@ jobs:
       - name: Migrate the database
         run: pnpm --filter @nawadi/db execute-migration --pg-uri postgresql://postgres:postgres@127.0.0.1:54322/postgres
       # The same tests as `pnpm test`, side by side, each lane on its own copy
-      # of the database. Includes the certificate export's database test.
-      - run: pnpm test:parallel
-      # The web app's one database test. It is skipped without PGURI, so the
-      # test-web job does not run it. It rolls its transaction back.
-      - run: pnpm --filter @nawadi/web test:components src/lib/api-connect.db.test.tsx
-        env:
-          PGURI: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+      # of the database. Includes the certificate export's database test and
+      # the web app's one database test, which test-web skips without PGURI.
+      - run: pnpm test:parallel --shard=${{ matrix.shard }}/2
 
   # The web app's component and server-action tests, which need no database.
   test-web:

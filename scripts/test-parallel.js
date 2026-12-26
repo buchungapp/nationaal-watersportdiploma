@@ -9,12 +9,16 @@
 //
 // Needs a disposable local database that is already migrated. Every lane runs
 // to the end; the exit code is 1 when any of them failed.
+//
+// `--shard=1/2` runs every second lane, starting at the first. CI uses it to
+// spread the lanes over two machines.
 
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { Client } = createRequire(resolve(root, "packages/db/package.json"))(
@@ -51,16 +55,35 @@ const shards = (filter, total) =>
     args: nodeTest(`--test-shard=${index + 1}/${total}`),
   }));
 
-// core and api hold nearly all of the time, so they are split further.
-const lanes = [
+// core and api hold nearly all of the time, so they are split further. The
+// order matters for --shard: it alternates, so that both halves take as long.
+const allLanes = [
   ...shards("@nawadi/core", 4),
   ...shards("@nawadi/api", 3),
   { name: "db", filter: "@nawadi/db", args: ["test"] },
+  { name: "emails", filter: "@nawadi/emails", args: ["test"] },
   { name: "scripts", filter: "@nawadi/scripts", args: ["test"] },
   { name: "lib", filter: "@nawadi/lib", args: ["test"] },
-  { name: "emails", filter: "@nawadi/emails", args: ["test"] },
+  // The web app's one database test. The others run without a database.
+  {
+    name: "web",
+    filter: "@nawadi/web",
+    args: ["test:components", "src/lib/api-connect.db.test.tsx"],
+  },
   { name: "api_contract", filter: "@nawadi/api-contract", args: ["test"] },
 ];
+
+const { values: options } = parseArgs({
+  options: { shard: { type: "string", default: "1/1" } },
+});
+const [, shard, shardCount] = (
+  /^([1-9]\d*)\/([1-9]\d*)$/.exec(options.shard) ?? []
+).map(Number);
+if (!(shard <= shardCount && shardCount <= allLanes.length)) {
+  console.error(`--shard=${options.shard} should look like --shard=1/2.`);
+  process.exit(1);
+}
+const lanes = allLanes.filter((_, index) => index % shardCount === shard - 1);
 
 const uriFor = (database, user) => {
   const uri = new URL(PGURI);
