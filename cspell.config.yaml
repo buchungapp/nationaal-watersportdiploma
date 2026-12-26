@@ -186,6 +186,7 @@ words:
   - scur
   - Vires
   - repointed
+  - llms
 ignoreWords:
   - TERMS
   - transform

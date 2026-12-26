@@ -3,6 +3,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import Breadcrumb from "~/app/(public)/_components/breadcrumb";
 import { JsonLd } from "~/app/(public)/_components/json-ld";
+import DiplomaTabs from "~/app/(public)/(landing)/_components/diplomalijn-tabs";
+import { buildLlmsTxt } from "~/lib/llms-txt";
+import {
+  buildLocationsItemList,
+  ORGANIZATION_DETAILS,
+} from "~/lib/structured-data";
 
 const mocks = vi.hoisted(() => ({ listCourses: vi.fn() }));
 
@@ -114,5 +120,115 @@ describe("sitemap", () => {
       pages.find((page) => page.url.endsWith("/actueel/abc-nieuws"))
         ?.lastModified,
     ).toEqual(new Date("2026-03-16T10:00:00Z"));
+  });
+});
+
+describe("ORGANIZATION_DETAILS and locations ItemList", () => {
+  it("describes Vereniging Nationaal Watersportdiploma with KvK and address", () => {
+    expect(ORGANIZATION_DETAILS.legalName).toBe(
+      "Vereniging Nationaal Watersportdiploma",
+    );
+    expect(ORGANIZATION_DETAILS.identifier).toEqual({
+      "@type": "PropertyValue",
+      propertyID: "KvK",
+      value: "92327249",
+    });
+    expect(ORGANIZATION_DETAILS.address.addressLocality).toBe("Den Haag");
+  });
+
+  it("sorts locations deterministically in ItemList structured data", () => {
+    const list = buildLocationsItemList([
+      {
+        name: "Zeilschool Pean",
+        websiteUrl: "https://pean.nl",
+        city: "Nes",
+        province: "Friesland",
+      },
+      {
+        name: "De Brielse Zeilschool",
+        websiteUrl: "https://debrielsezeilschool.nl",
+      },
+    ]);
+
+    expect(list.numberOfItems).toBe(2);
+    expect(list.itemListElement.map((entry) => entry.item.name)).toEqual([
+      "De Brielse Zeilschool",
+      "Zeilschool Pean",
+    ]);
+    expect(list.itemListElement[1]?.item.address).toEqual({
+      "@type": "PostalAddress",
+      addressLocality: "Nes",
+      addressRegion: "Friesland",
+      addressCountry: "NL",
+    });
+  });
+});
+
+describe("DiplomaTabs SSR output", () => {
+  it("keeps all disciplines and course links in the rendered HTML", () => {
+    const html = renderToStaticMarkup(
+      <DiplomaTabs
+        disciplines={[
+          { id: "1", handle: "kielboot", title: "Kielboot" },
+          { id: "2", handle: "windsurfen", title: "Windsurfen" },
+        ]}
+        courses={[
+          {
+            id: "c1",
+            handle: "kielboot-jeugd",
+            title: "Kielboot Jeugd",
+            disciplineId: "1",
+          },
+          {
+            id: "c2",
+            handle: "windsurfen-jeugd",
+            title: "Windsurfen Jeugd",
+            disciplineId: "2",
+          },
+        ]}
+      />,
+    );
+
+    expect(html).toContain(
+      "/diplomalijn/consument/disciplines/kielboot/kielboot-jeugd",
+    );
+    expect(html).toContain(
+      "/diplomalijn/consument/disciplines/windsurfen/windsurfen-jeugd",
+    );
+  });
+});
+
+describe("buildLlmsTxt", () => {
+  it("lists legal identity, separated disciplines, and sorted locations", () => {
+    const text = buildLlmsTxt({
+      consumerDisciplines: [{ handle: "kielboot", title: "Kielboot" }],
+      instructorOnlyDisciplines: [{ handle: "bijboot", title: "Bijboot" }],
+      locations: [
+        { name: "Zeilschool Pean", city: "Nes", province: "Friesland" },
+        {
+          name: "De Brielse Zeilschool",
+          websiteUrl: "https://debrielsezeilschool.nl",
+        },
+      ],
+      helpArticles: [
+        {
+          slug: "nwd-of-cwo-wat-is-het-beste-voor-jou",
+          title: "NWD vs CWO",
+          summary: "Vergelijking tussen NWD en CWO.",
+        },
+      ],
+    });
+
+    expect(text).toContain("Vereniging Nationaal Watersportdiploma");
+    expect(text).toContain("KvK 92327249");
+    expect(text).toContain(
+      `${SITE}/diplomalijn/consument/disciplines/kielboot`,
+    );
+    expect(text).toContain(
+      `${SITE}/diplomalijn/instructeur/eigenvaardigheid/bijboot`,
+    );
+    expect(text.indexOf("De Brielse Zeilschool")).toBeLessThan(
+      text.indexOf("Zeilschool Pean"),
+    );
   });
 });

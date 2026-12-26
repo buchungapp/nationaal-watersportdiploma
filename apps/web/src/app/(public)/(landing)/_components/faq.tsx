@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Double from "~/app/_components/brand/double-line";
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import { getHelpArticles, getHelpFaqs } from "~/lib/article-2";
 import FaqAccordion from "./faq-accordion";
 import FaqSearch from "./faq-search";
@@ -27,6 +28,19 @@ export default async function Faq() {
 
   return (
     <section className="mx-auto grid w-full max-w-(--breakpoint-xl) gap-8 lg:gap-12">
+      <JsonLd
+        data={{
+          "@type": "FAQPage",
+          mainEntity: faqItems.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.answer,
+            },
+          })),
+        }}
+      />
       {/* Header */}
       <div className="grid gap-3">
         <div className="flex items-center gap-x-3 font-bold uppercase text-branding-dark">
