@@ -9,7 +9,7 @@ export default function MdxPageHeader({ pages }: { pages: PageWithMeta[] }) {
 
   if (!currentSegments.includes("disciplines")) {
     const normalizedPages = pages.map((page) => ({
-      title: page.title,
+      title: page.heading ?? page.title,
       segments: [...page.pathSegments, page.slug].filter(Boolean),
       description: page.description,
     }));

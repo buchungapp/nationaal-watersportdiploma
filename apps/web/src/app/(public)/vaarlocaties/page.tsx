@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { Badge } from "~/app/(dashboard)/_components/badge";
 import { TouchTarget } from "~/app/(dashboard)/_components/button";
+import { JsonLd } from "~/app/(public)/_components/json-ld";
 import type { SocialPlatform } from "~/lib/nwd";
 import { createPageMetadata } from "~/lib/page-metadata";
+import { buildLocationsItemList } from "~/lib/structured-data";
 import { normalizeUrl } from "~/utils/normalize-url";
 import { shuffle } from "~/utils/shuffle";
 import {
@@ -47,6 +49,7 @@ export default async function Page() {
 
   return (
     <>
+      <JsonLd data={buildLocationsItemList(locations)} />
       <PageHero>
         <div className="px-4 lg:px-16">
           <div className="grid gap-6 text-white">

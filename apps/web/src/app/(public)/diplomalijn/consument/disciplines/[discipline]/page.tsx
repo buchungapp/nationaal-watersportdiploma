@@ -68,7 +68,7 @@ export default async function Page(props: {
   return (
     <div className="w-full">
       <h1 className="text-lg sm:text-xl lg:text-2xl font-semibold text-slate-900">
-        Cursussen
+        {discipline.title ?? discipline.handle}
       </h1>
       <p>
         Op deze pagina vind je een overzicht van de cursussen die onder de

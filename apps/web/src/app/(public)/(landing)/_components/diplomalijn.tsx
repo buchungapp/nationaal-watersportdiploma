@@ -75,6 +75,12 @@ export default async function Diplomalijn() {
     listCourses("consument"),
   ]);
 
+  // Only show disciplines that have consumer courses on the homepage, so
+  // instructor-only disciplines (such as Bijboot) do not render empty tabs.
+  const consumerDisciplines = disciplines.filter((discipline) =>
+    courses.some((course) => course.discipline.id === discipline.id),
+  );
+
   return (
     <section className="mx-auto w-full max-w-(--breakpoint-xl)">
       <div className="grid gap-8 lg:gap-12">
@@ -134,7 +140,7 @@ export default async function Diplomalijn() {
 
         {/* Interactive discipline tabs */}
         <DiplomaTabs
-          disciplines={disciplines}
+          disciplines={consumerDisciplines}
           courses={courses.map((c) => ({
             id: c.id,
             handle: c.handle,

@@ -61,6 +61,7 @@ const nextConfig = {
     ],
     "/api/og": ["./src/assets/fonts/**/*"],
     "/": ["./src/app/(public)/**/*.mdx"],
+    "/llms.txt": ["./src/app/(public)/help/artikel/_content/**/*.mdx"],
   },
   images: {
     remotePatterns: [

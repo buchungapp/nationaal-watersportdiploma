@@ -142,7 +142,7 @@ export default function About() {
             </svg>
           }
           title="Flexibele en modulaire diplomalijn"
-          description="Stel je eigen leertraject samen. Of je nu wilt leren zeilen, surfen of motorboot varen, je leert precies wat jij wilt op jouw tempo."
+          description="Stel je eigen leertraject samen. Of je nu wilt leren zeilen in een zwaardboot, kielboot, catamaran of zeiljacht, of wilt windsurfen: je leert precies wat jij wilt op jouw tempo."
         />
       </div>
 
