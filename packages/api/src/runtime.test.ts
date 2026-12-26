@@ -3,8 +3,9 @@ import { once } from "node:events";
 import { createServer, type Server, type Socket } from "node:net";
 import test from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { Duration } from "effect";
 
-import { createLimiter, redisStoreLayer } from "./limiter.ts";
+import { createLimiter, LIMITER_TIMEOUT, redisStoreLayer } from "./limiter.ts";
 import type { AdmissionPorts } from "./ports.ts";
 import {
   API_HOST,
@@ -133,7 +134,7 @@ async function until(ready: () => boolean) {
 }
 
 /** A limiter on a client of the fake Redis, connected and with its script loaded. */
-async function setup(options: { timeout?: number } = {}) {
+async function setup() {
   const redis = fakeRedis();
   const port = await redis.listen();
   const client = createRedisClient(`redis://127.0.0.1:${port}`);
@@ -142,26 +143,32 @@ async function setup(options: { timeout?: number } = {}) {
   const limiter = await createLimiter({
     primary: redisStoreLayer(client),
     log: (_event, fields) => degraded.push(fields.reason),
-    timeout: options.timeout,
   });
-  assert.equal((await limiter.consume("connection:setup", 60)).allowed, true);
-  assert.equal(redis.counted.length, 1);
   const dispose = async () => {
     await limiter.dispose();
     client.disconnect();
     await redis.stop();
   };
+  try {
+    assert.equal((await limiter.consume("connection:setup", 60)).allowed, true);
+    assert.equal(redis.counted.length, 1);
+  } catch (error) {
+    // An open client or server keeps the process alive, so the run would hang
+    // instead of fail.
+    await dispose();
+    throw error;
+  }
   return { redis, client, limiter, degraded, dispose };
 }
 
 test("a request counted in memory while Redis reconnects is not counted again once it is back", async () => {
-  // The reconnect's ready check is answered after 100 ms; the limiter gives
-  // up after 50.
-  const { redis, client, limiter, degraded, dispose } = await setup({
-    timeout: 50,
-  });
+  const { redis, client, limiter, degraded, dispose } = await setup();
   try {
-    redis.delayReady(100);
+    // The reconnect's ready check is answered well after the limiter gives
+    // up. That check is a command too, so it gets longer than the usual limit.
+    const limiterTimeout = Duration.toMillis(LIMITER_TIMEOUT);
+    client.options.commandTimeout = 5 * limiterTimeout;
+    redis.delayReady(2 * limiterTimeout);
     redis.drop();
     await until(() => client.status !== "ready");
     assert.equal((await limiter.consume("connection:a", 60)).allowed, true);
