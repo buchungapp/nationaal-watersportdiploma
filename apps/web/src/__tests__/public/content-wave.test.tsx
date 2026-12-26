@@ -1,4 +1,6 @@
 // Run by vitest (`pnpm --filter @nawadi/web test:components`).
+import fs from "node:fs";
+import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { JsonLd } from "~/app/(public)/_components/json-ld";
@@ -148,5 +150,51 @@ describe("help articles loading", () => {
     expect(kidsGuide?.content).toContain("Jongeren (10–14 jaar)");
     expect(kidsGuide?.content).toContain("/vaarlocaties/kwaliteitsgarantie");
     expect(kidsGuide?.content).toContain("<Faq question=");
+  });
+});
+
+function collectMdxFiles(dir: string): string[] {
+  const results: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectMdxFiles(fullPath));
+    } else if (entry.name.endsWith(".mdx")) {
+      results.push(fullPath);
+    }
+  }
+  return results;
+}
+
+describe("public MDX table rendering guard", () => {
+  const publicDir = path.resolve(process.cwd(), "src/app/(public)");
+  const pipeTableSeparator = /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/m;
+
+  it("does not use Markdown pipe tables in public MDX files (neither mdxRs nor HelpArticle enable GFM tables)", () => {
+    const mdxFiles = collectMdxFiles(publicDir);
+    expect(mdxFiles.length).toBeGreaterThan(0);
+
+    for (const filePath of mdxFiles) {
+      const content = fs.readFileSync(filePath, "utf8");
+      expect(content, `Markdown pipe table found in ${filePath}`).not.toMatch(
+        pipeTableSeparator,
+      );
+    }
+  });
+
+  it("renders CWO comparison tables as semantic HTML tables", () => {
+    const files = [
+      path.join(publicDir, "diplomalijn/consument/overgang-cwo/page.mdx"),
+      path.join(
+        publicDir,
+        "help/artikel/_content/diplomalijn/nwd-of-cwo-wat-is-het-beste-voor-jou.mdx",
+      ),
+    ];
+
+    for (const filePath of files) {
+      const content = fs.readFileSync(filePath, "utf8");
+      expect(content).toContain("<table>");
+      expect(content).not.toMatch(pipeTableSeparator);
+    }
   });
 });
