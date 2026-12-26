@@ -75,6 +75,10 @@ jobs:
       # Starts in the background while the dependencies install.
       - name: Start the database in the background
         run: |
+          # Linux may give the database's port to one of the downloads that run
+          # at the same time; a reserved port is never handed out:
+          # https://docs.kernel.org/networking/ip-sysctl.html
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54322
           (
             set +e
             supabase db start
