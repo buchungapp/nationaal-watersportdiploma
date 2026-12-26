@@ -19,7 +19,9 @@ jobs:
   build-lts:
     strategy:
       matrix:
-        runs-on: [ubuntu-latest, windows-latest, macos-latest]
+        # Windows and macOS only run after a merge. On a pull request they
+        # replayed the build that Linux had put in the Turborepo cache.
+        runs-on: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.runs-on }}
     env:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
